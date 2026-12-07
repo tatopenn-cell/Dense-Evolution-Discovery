@@ -1,6 +1,6 @@
 # hyp2f1 with large parameters and abs(z) > 1
 
-The Gauss function 2F1(a, b; c; z) of SciPy is wrong by many orders of magnitude for some large parameters. This page measures it, and tests one way to compute the case a = b with integers c > a. It is a diagnostic: it is not part of SciPy and it does not fix the general function.
+The Gauss function 2F1(a, b; c; z) of SciPy is wrong by many orders of magnitude for some large parameters. This page measures it, and tests one way to compute two families: a = b with integers c > a and abs(z) > 1, and positive integers a, b with a large negative c. It is a diagnostic: it is not part of SciPy and it does not fix the general function.
 
 ## Step 1: see the problem
 
@@ -19,7 +19,7 @@ The relative error is about 5e2: not one digit of the result is right.
 
 ## Step 2: what still fails in SciPy 1.18.1
 
-The cases of [scipy#1561](https://github.com/scipy/scipy/issues/1561), arguments `(a, b, c, z)`, relative error against mpmath at 100 digits.
+The cases of [scipy#1561](https://github.com/scipy/scipy/issues/1561), arguments `(a, b, c, z)`, relative error against mpmath at 300 digits.
 
 | Case | Arguments | Relative error |
 |---|---|---:|
@@ -27,7 +27,7 @@ The cases of [scipy#1561](https://github.com/scipy/scipy/issues/1561), arguments
 | b - a = 1 | `(1, 2, 4, 3+4j)` | 4.3e-16 |
 | a = 2, b = 5, c = 7 | `(2, 5, 7, -2+3j)` | 6.3e-16 |
 | real z close to 1 | `(0.5, -269.5, 1.5, 0.998001)` | 3.8e-13 |
-| large negative c, real z | `(10, 5, -300.5, 0.5)` | 7.1e+156 |
+| large negative c, real z | `(10, 5, -300.5, 0.5)` | 1.7e+124 |
 | large negative c, complex z | `(10, 5, -300.5, 0.5+0.3j)` | 1.5e+88 |
 | large parameters, abs(z) > 1 | `(30, 30, 70, 3+4j)` | 5.3e+02 |
 
@@ -85,6 +85,35 @@ z = 1.3 + 2.7j
 
 Both parts are needed. Without the second sum the error is large when m is small: from 2e-3 up to more than 1. In double precision the large parameters fail as SciPy does. With both, the error is at most 6e-14 at z = 3 + 4j, and grows to 2e-6 at z = 1.3 + 2.7j.
 
+## Step 5: large negative c
+
+For positive integers a, b and a large negative c the defining series is misleading. Its terms fall at first, and grow again near n = -c. A sum that stops when the terms become small returns a plausible number that can be wrong in every digit: for `(10, 5, -300.5, 0.5)` it returns 0.92, while the value is about -3.85e32.
+
+The transformation z to 1 - z, [DLMF 15.8.4](https://dlmf.nist.gov/15.8#E4), splits the function into two branches:
+
+$$
+F(a,b;c;z)=\frac{\Gamma(c)\,\Gamma(c-a-b)}{\Gamma(c-a)\,\Gamma(c-b)}F(a,b;a+b-c+1;1-z)
+$$
+
+$$
++\,(1-z)^{c-a-b}z^{1-c}\,\frac{\Gamma(c)\,\Gamma(a+b-c)}{\Gamma(a)\,\Gamma(b)}F(1-a,1-b;c-a-b+1;1-z)
+$$
+
+The second series is a polynomial of min(a, b) terms. In double precision, with the Gamma functions taken through their logarithms:
+
+SciPy 1.18.1, mpmath 1.4.1. The reference is the defining series summed term by term with no early stop, with the precision raised until two results agree to 100 digits. Relative errors:
+
+| `(a, b, c, z)` | size of F | SciPy | series stopped early | first branch | second branch | both | mpmath at 100 digits |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `(10, 5, -300.5, 0.1)` | 9.8e-01 | 2.0e+35 | 8.7e-17 | 2.0e-13 | 1.0e+00 | 2.0e-13 | 3.0e-102 |
+| `(10, 5, -300.5, 0.3)` | 9.5e-01 | 7.5e+91 | 4.2e-17 | 2.0e-13 | 1.0e+00 | 2.0e-13 | 4.0e-81 |
+| `(10, 5, -300.5, 0.5)` | 3.9e+32 | 1.7e+124 | 1.0e+00 | 1.0e+00 | 3.5e-13 | 3.5e-13 | 1.0e+00 |
+| `(10, 5, -300.5, 0.5+0.3j)` | 4.5e+31 | 1.5e+88 | 1.0e+00 | 1.0e+00 | 3.8e-13 | 3.8e-13 | 3.2e-10 |
+| `(10, 5, -300.5, 0.7+0.2j)` | 3.9e+126 | 1.4e+71 | 1.0e+00 | 1.0e+00 | 4.3e-13 | 4.3e-13 | 2.6e-27 |
+| `(8, 4, -500.25, 0.5+0.4j)` | 1.1e+28 | 9.8e+163 | 1.0e+00 | 1.0e+00 | 2.3e-13 | 2.3e-13 | 1.0e+00 |
+
+Each branch alone is right only where it dominates: the first for small z, the second elsewhere. With both, the error is between 2e-13 and 4e-13 on all these points. The last column matters for anyone who checks a result: at 100 digits mpmath also stops too early on some of these points.
+
 ## Details
 
 ### Limits
@@ -93,7 +122,8 @@ Both parts are needed. Without the second sum the error is large when m is small
 - The accuracy falls as the cancellation grows: 2e-6 for a = 30, c = 70, z = 1.3 + 2.7j.
 - log(-z) and the digammas of the double-double variant come from mpmath at 45 digits, and the prefactor is computed in double precision. It is not a self-contained implementation.
 - Close to abs(z) = 1 the second sum converges slowly; it is not measured there.
-- It does nothing for the large negative c cases of Step 2.
+- The large negative c method of Step 5 needs positive integers a, b, a non-integer c - a - b and abs(1 - z) < 1.
+- For `(10, 5, -300.5, 0.9)` the value is above the largest double, so it is left out of the table.
 
 ### The program
 
@@ -243,7 +273,7 @@ def eval_dd(a, c, z, tail, max_tail=2000):
 
 
 def rel_err(v, a, b, c, z):
-    with mp.workdps(100):
+    with mp.workdps(300):
         r = mp.hyp2f1(a, b, c, mp.mpmathify(z))
         if not np.isfinite(v):
             return float("inf")
@@ -276,7 +306,128 @@ out = "/kaggle/working/result.json" if sys.platform.startswith("linux") else "re
 json.dump(report, open(out, "w"), indent=1)
 ```
 
+### The program of Step 5
+
+```python
+"""hyp2f1(a, b; c; z) with positive integers a, b and a large negative non-integer c (scipy/scipy#1561)."""
+import json
+import platform
+import subprocess
+import sys
+
+subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-U", "scipy", "numpy", "mpmath"])
+
+import mpmath as mp
+import numpy as np
+import scipy
+import scipy.special as sc
+
+
+def series_reference(a, b, c, z):
+    """The defining series, term by term, with no early stop.
+
+    The precision and the number of terms grow until two results agree to
+    100 digits.
+    """
+    def run(dps, n_terms):
+        with mp.workdps(dps):
+            w, cm = mp.mpmathify(z), mp.mpf(c)
+            s = t = mp.mpf(1)
+            for n in range(1, n_terms):
+                t *= mp.mpf((a + n - 1) * (b + n - 1)) / ((cm + n - 1) * n) * w
+                s += t
+            return s
+    previous = run(300, 6000)
+    for dps, n_terms in [(500, 12000), (800, 24000), (1200, 48000)]:
+        current = run(dps, n_terms)
+        with mp.workdps(300):
+            if abs(previous - current) <= mp.mpf("1e-100") * abs(current):
+                return current
+        previous = current
+    raise RuntimeError("the reference did not converge for %r" % ((a, b, c, z),))
+
+
+def direct_series(a, b, c, z):
+    """The same series in double precision, stopped before the terms near n = -c."""
+    s = t = 1.0 + 0j
+    for n in range(1, max(1, int(abs(c) * 0.45))):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((c + n - 1.0) * n) * z
+        s += t
+        if abs(t) <= 1e-17 * abs(s):
+            break
+    return s
+
+
+def two_branches(a, b, c, z, max_terms=20000):
+    """DLMF 15.8.4 (z to 1 - z) in double precision; returns the two branches.
+
+    The second branch is a polynomial of min(a, b) terms by the Euler
+    transformation. The first series needs abs(1 - z) < 1.
+    """
+    w = 1.0 - z
+    s1 = t = 1.0 + 0j
+    for n in range(1, max_terms):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((a + b - c + n) * n) * w
+        s1 += t
+        if abs(t) <= 1e-17 * abs(s1):
+            break
+    else:
+        s1 = complex("nan")
+    s2 = t = 1.0 + 0j
+    for k in range(1, min(a, b)):
+        t *= (k - a) * (k - b) / ((c - a - b + k) * k) * w
+        s2 += t
+    lg, sg = sc.gammaln, sc.gammasgn
+    p1 = sg(c) * sg(c - a - b) * sg(c - a) * sg(c - b) * np.exp(lg(c) + lg(c - a - b) - lg(c - a) - lg(c - b))
+    with np.errstate(all="ignore"):
+        e2 = lg(c) + lg(a + b - c) - lg(a) - lg(b) + (c - a - b) * np.log(w + 0j) + (1 - c) * np.log(z + 0j)
+        return complex(p1 * s1), complex(sg(c) * np.exp(e2) * s2)
+
+
+def rel(v, ref):
+    with mp.workdps(300):
+        if not np.isfinite(v):
+            return float("inf")
+        return float(abs(mp.mpmathify(complex(v)) - ref) / abs(ref))
+
+
+report = {"scipy": scipy.__version__, "numpy": np.__version__, "mpmath": mp.__version__,
+          "python": platform.python_version(), "negative_c": [], "reference_check": []}
+print(report["scipy"], report["numpy"], report["mpmath"], report["python"])
+
+grid = [(10, 5, -300.5, 0.1), (10, 5, -300.5, 0.3), (10, 5, -300.5, 0.5), (10, 5, -300.5, 0.5 + 0.3j),
+        (10, 5, -300.5, 0.7 + 0.2j), (10, 5, -300.5, 0.9), (8, 4, -500.25, 0.5 + 0.4j)]
+for a, b, c, z in grid:
+    ref = series_reference(a, b, c, z)
+    b1, b2 = two_branches(a, b, c, complex(z))
+    with mp.workdps(100):
+        m100 = mp.hyp2f1(a, b, c, mp.mpmathify(z))
+    with mp.workdps(300):
+        e_mp = float(abs(m100 - ref) / abs(ref))
+        size = float(abs(ref))
+    row = [a, b, c, str(z), size, rel(sc.hyp2f1(a, b, c, z), ref), rel(direct_series(a, b, c, complex(z)), ref),
+           rel(b1, ref), rel(b2, ref), rel(b1 + b2, ref), e_mp]
+    report["negative_c"].append(row)
+    print("(%d,%d,%s,%s) size %.1e scipy %.1e direct %.1e b1 %.1e b2 %.1e both %.1e mpmath100 %.1e" % tuple(row))
+
+checks = [(1, 1, 4), (1, 2, 4), (2, 5, 7), (30, 30, 70), (1, 1, 70), (10, 10, 70), (15, 15, 70), (20, 20, 70),
+          (25, 25, 70), (2, 2, 5), (5, 5, 10)]
+points = [(a, b, c, z) for a, b, c in checks for z in (3 + 4j, 1.3 + 2.7j)]
+points += [(2, 5, 7, -2 + 3j), (0.5, -269.5, 1.5, 0.999**2)]
+for a, b, c, z in points:
+    with mp.workdps(100):
+        lo = mp.hyp2f1(a, b, c, mp.mpmathify(z))
+    with mp.workdps(500):
+        hi = mp.hyp2f1(a, b, c, mp.mpmathify(z))
+        d = float(abs(lo - hi) / abs(hi))
+    report["reference_check"].append([a, b, c, str(z), d])
+print("worst |mp@100 - mp@500| on the other cases: %.1e" % max(r[-1] for r in report["reference_check"]))
+
+out = "/kaggle/working/result.json" if sys.platform.startswith("linux") else "result.json"
+json.dump(report, open(out, "w"), indent=1)
+```
+
 ### References
 
 - SciPy issue 1561, "Errors in complex hyp2f1 values": <https://github.com/scipy/scipy/issues/1561>
-- NIST Digital Library of Mathematical Functions, equation 15.8.8: <https://dlmf.nist.gov/15.8#E8>
+- NIST Digital Library of Mathematical Functions, equations 15.8.4 and 15.8.8: <https://dlmf.nist.gov/15.8>
