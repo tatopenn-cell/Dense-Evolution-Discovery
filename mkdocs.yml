@@ -61,6 +61,7 @@ nav:
       - "Variance in float32: Shift, Centring and Compensated Tree Sum": dense_armor_float32_variance.md
   - Numerics:
       - "Float32 sums over outer axes": float32_outer_sum.md
+      - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
   - MPS GPU Optimization:
