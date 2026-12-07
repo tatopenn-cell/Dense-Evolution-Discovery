@@ -17,6 +17,8 @@ print(np.add.reduce(np.asfortranarray(a), axis=0, initial=s)[0])
 
 It prints `1.6777216e+07` and then `1.6778216e+07`, that is 16,777,216 and 16,778,216. A float32 has 24 bits of precision, so `16777216 + 1` is again `16777216`: adding one value at a time stops growing there.
 
+![Sum of ones against the number of ones added: the correct sum keeps growing, the float32 accumulator stays flat at 16,777,216](assets/float32_outer_sum/saturation.png)
+
 ## Step 2: why the memory order matters
 
 NumPy walks an array in the order it lies in memory. When the reduced axis is the contiguous one, the inner loop runs along it and uses pairwise summation. When the reduced axis is an outer one, the inner loop runs along the kept axis and adds one row at a time into the output, in float32. This is the case reported in [numpy#8869](https://github.com/numpy/numpy/issues/8869).
@@ -229,3 +231,7 @@ print(res["from_2_24_K10000"])
 print(subprocess.run(["lscpu"], capture_output=True, text=True).stdout[:1500])
 json.dump(res, open("result.json", "w"), indent=1)
 ```
+
+### References
+
+- NumPy issue 8869, "numpy.mean along multiple axis gives wrong result for large arrays": <https://github.com/numpy/numpy/issues/8869>
