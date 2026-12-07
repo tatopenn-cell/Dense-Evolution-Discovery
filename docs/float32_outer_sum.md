@@ -15,7 +15,7 @@ print(np.add.reduce(a, axis=0, initial=s)[0])
 print(np.add.reduce(np.asfortranarray(a), axis=0, initial=s)[0])
 ```
 
-It prints `16777216.0` and then `16778216.0`. A float32 has 24 bits of precision, so `16777216 + 1` is again `16777216`: adding one value at a time stops growing there.
+It prints `1.6777216e+07` and then `1.6778216e+07`, that is 16,777,216 and 16,778,216. A float32 has 24 bits of precision, so `16777216 + 1` is again `16777216`: adding one value at a time stops growing there.
 
 ## Step 2: why the memory order matters
 
