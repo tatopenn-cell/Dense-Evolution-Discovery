@@ -62,6 +62,7 @@ nav:
   - Numerics:
       - "Float32 sums over outer axes": float32_outer_sum.md
       - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
+      - "Bode diagrams from a table": bode_from_a_table.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
   - MPS GPU Optimization:
