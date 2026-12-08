@@ -99,7 +99,7 @@ $$
 +\,(1-z)^{c-a-b}z^{1-c}\,\frac{\Gamma(c)\,\Gamma(a+b-c)}{\Gamma(a)\,\Gamma(b)}F(1-a,1-b;c-a-b+1;1-z)
 $$
 
-The second series is a polynomial of min(a, b) terms. In double precision, with the Gamma functions taken through their logarithms:
+The second series is a polynomial of min(a, b) terms. For real z, Step 7 shows that summing the defining series far enough is already sufficient. In double precision, with the Gamma functions taken through their logarithms:
 
 SciPy 1.18.1, mpmath 1.4.1. The reference is the defining series summed term by term with no early stop, with the precision raised until two results agree to 100 digits. Relative errors:
 
@@ -155,6 +155,31 @@ z = 1.3 + 2.7j
 | (30, 70) | 2.2e-06 | 2.2e-06 |
 
 With the prefactor in double-double the easy cases reach the rounding of a float64, about 1e-17 to 1e-16. The hard cases do not change: their error comes from the cancellation in the sum. At (20, 70), z = 1.3 + 2.7j, the version with mpmath constants gave 5.6e-8 and this one gives 1.0e-6: where the cancellation is that strong, the last bits of the constants count. The program is in Details.
+
+## Step 7: a map for large negative c
+
+For `abs(z) < 0.9` and `Re z >= 0` the complex function of SciPy's special function library sums the defining series. On this region two methods are compared on 245 points: five pairs `(a, b)`, three of them not integers, c from -20.5 to -500.25, and ten values of z, five real and five complex. Five more points are left out because the value is outside the double range.
+
+- **Full series:** the defining series in double, not stopped before `n = -c / (1 - abs(z))`, where its terms stop rising for the second time.
+- **Two branches:** the transformation of Step 5.
+
+Points with a relative error below 1e-10, SciPy 1.18.1:
+
+| Case | Points | SciPy | Full series | Two branches | At least one of the two |
+|---|---:|---:|---:|---:|---:|
+| real z, all a, b | 120 | 18 | 120 | 77 | 120 |
+| complex z, integer a, b | 50 | 11 | 12 | 50 | 50 |
+| complex z, other a, b | 75 | 13 | 22 | 14 | 30 |
+
+- **Real z needs no new formula.** The full series is right on all 120 points, with a largest error of 6.6e-14, also at the threshold 1e-12.
+- **Complex z with integer a, b** is covered by the two branches.
+- **Complex z with other a, b is not solved.** On 6 of these points SciPy is right and both methods are not, so neither may replace SciPy without a condition.
+
+For real arguments SciPy uses a different kernel, the Cephes one, which for `c - a - b <= -1` applies Euler's transformation and turns c = -300.5 into parameters near -310. The whole path that produces its wrong value was not traced here.
+
+The number of terms of the full series grows as `-c / (1 - abs(z))`: at most about 3,300 on these points. For much larger `abs(c)` a limit on the iterations would be reached.
+
+The reference is the series summed in high precision, raised until two results agree to 30 digits. On a sample of 50 points it agrees with `mpmath.hyp2f1` at 1,200 digits to 1e-127. The program is in Details.
 
 ## Details
 
@@ -647,6 +672,112 @@ for z in (3 + 4j, 1.3 + 2.7j):
     for a, c in [(1, 4), (2, 5), (5, 10), (1, 70), (10, 70), (15, 70), (20, 70), (25, 70), (30, 70)]:
         print("(%d, %d) %s float64 prefactor %.1e | double-double prefactor %.1e"
               % (a, c, z, rel_err(hyp2f1_dd(a, c, z, False), a, c, z), rel_err(hyp2f1_dd(a, c, z), a, c, z)))
+```
+
+### The program of Step 7
+
+```python
+"""Map for large negative c, in the region where xsf uses the direct series (abs(z) < 0.9, Re z >= 0)."""
+import json
+import platform
+import subprocess
+import sys
+
+subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-U", "scipy", "numpy", "mpmath"])
+
+import mpmath as mp
+import numpy as np
+import scipy
+import scipy.special as sc
+
+
+def full_series(a, b, c, z, max_terms=400000):
+    """The defining series in double, not stopped before the second rise of its terms."""
+    s = t = 1.0 + 0j
+    start = -c / (1.0 - abs(z)) + 20.0
+    for n in range(1, max_terms):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((c + n - 1.0) * n) * z
+        s += t
+        if t == 0 or (n > start and abs(t) <= 1e-17 * abs(s)):
+            return s
+    return complex("nan")
+
+
+def two_branches(a, b, c, z):
+    """DLMF 15.8.4 in double, with Euler's transformation on the second series; abs(1-z) < 1."""
+    w = 1.0 - z
+    if abs(w) >= 1.0:
+        return complex("nan")
+    s1 = t = 1.0 + 0j
+    for n in range(1, 100000):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((a + b - c + n) * n) * w
+        s1 += t
+        if abs(t) <= 1e-17 * abs(s1):
+            break
+    s2 = full_series(1.0 - a, 1.0 - b, c - a - b + 1.0, w)
+    lg, sg = sc.gammaln, sc.gammasgn
+    with np.errstate(all="ignore"):
+        p1 = sg(c) * sg(c - a - b) * sg(c - a) * sg(c - b) * np.exp(lg(c) + lg(c - a - b) - lg(c - a) - lg(c - b))
+        e2 = lg(c) + lg(a + b - c) - lg(a) - lg(b) + (c - a - b) * np.log(w + 0j) + (1 - c) * np.log(z + 0j)
+        p2 = sg(c) * sg(a + b - c) * sg(a) * sg(b) * np.exp(e2)
+        return complex(p1 * s1 + p2 * s2)
+
+
+def reference(a, b, c, z):
+    """The series term by term in high precision, raised until two results agree."""
+    def run(dps):
+        with mp.workdps(dps):
+            am, bm, cm, zm = mp.mpf(a), mp.mpf(b), mp.mpf(c), mp.mpmathify(z)
+            s = t = mp.mpf(1)
+            start = -c / (1.0 - abs(z)) + 20.0
+            tiny = mp.mpf(10) ** (-dps + 20)
+            n = 1
+            while True:
+                t *= (am + n - 1) * (bm + n - 1) / ((cm + n - 1) * n) * zm
+                s += t
+                if n > start and abs(t) <= tiny * abs(s):
+                    return s
+                n += 1
+    first = run(120)
+    for dps in (200, 350, 600, 1000, 1600, 2400):
+        second = run(dps)
+        with mp.workdps(dps):
+            if abs(first - second) <= mp.mpf("1e-30") * abs(second):
+                return second
+        first = second
+    return None
+
+
+def rel(v, ref):
+    with mp.workdps(60):
+        if not np.isfinite(v):
+            return float("inf")
+        return float(abs(mp.mpmathify(complex(v)) - ref) / abs(ref))
+
+
+params = [(10, 5), (8, 4), (2.5, 3.7), (0.01, 0.3), (20.5, 1.5)]
+cs = [-20.5, -60.5, -150.5, -300.5, -500.25]
+zs = [0.1, 0.3, 0.5, 0.7, 0.85, 0.5 + 0.1j, 0.5 + 0.3j, 0.7 + 0.2j, 0.3 + 0.5j, 0.6 + 0.6j]
+report = {"scipy": scipy.__version__, "mpmath": mp.__version__, "python": platform.python_version(), "rows": []}
+for a, b in params:
+    for c in cs:
+        for z in zs:
+            ref = reference(a, b, c, z)
+            if ref is None:
+                report.setdefault("no_reference", []).append([a, b, c, str(z)])
+                continue
+            with mp.workdps(60):
+                size = float(mp.log10(abs(ref)))
+            if size > 300 or size < -300:
+                report.setdefault("outside_double", []).append([a, b, c, str(z)])
+                continue
+            real = not isinstance(z, complex)
+            v_sc = sc.hyp2f1(a, b, c, z)
+            row = [a, b, c, str(z), real, size, rel(v_sc, ref), rel(full_series(a, b, c, complex(z)), ref),
+                   rel(two_branches(a, b, c, complex(z)), ref)]
+            report["rows"].append(row)
+        print(a, b, c, len(report["rows"]), flush=True)
+        json.dump(report, open("/kaggle/working/result.json", "w"))
 ```
 
 ### References
