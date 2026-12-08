@@ -114,13 +114,55 @@ SciPy 1.18.1, mpmath 1.4.1. The reference is the defining series summed term by 
 
 Each branch alone is right only where it dominates: the first for small z, the second elsewhere. With both, the error is between 2e-13 and 4e-13 on all these points. The last column matters for anyone who checks a result: at 100 digits mpmath also stops too early on some of these points.
 
+## Step 6: without an arbitrary precision library
+
+The double-double variant above takes `log(-z)` and the digammas from mpmath. The same two-sum and two-product give them directly.
+
+- The digamma of a positive integer is minus the Euler constant, kept as two floats, plus 1 + 1/2 + ... + 1/(n-1) summed in double-double.
+- `log(-z)` starts from the float64 logarithm and angle and takes one Newton step in double-double, with the exponential, sine and cosine summed as series.
+- The ratio of Gamma functions in the prefactor is an integer, computed exactly, and `(-z)**(-a)` is a product of `a` factors `-1/z`.
+
+Against mpmath at 60 digits, the largest relative error is 5.7e-32 for the digammas of 1 to 200 and 6.6e-31 for `log(-z)` on 2,000 random points.
+
+Relative error of the final result, Python 3.12, with mpmath used only as the reference:
+
+z = 3 + 4j
+
+| (a, c) | prefactor in float64 | prefactor in double-double |
+|---|---:|---:|
+| (1, 4) | 8.0e-16 | 7.2e-17 |
+| (2, 5) | 5.5e-16 | 2.1e-17 |
+| (5, 10) | 1.5e-15 | 5.8e-17 |
+| (1, 70) | 2.4e-14 | 8.0e-17 |
+| (10, 70) | 1.5e-14 | 7.1e-17 |
+| (15, 70) | 5.5e-14 | 3.0e-15 |
+| (20, 70) | 6.1e-14 | 6.0e-14 |
+| (25, 70) | 1.0e-13 | 1.0e-13 |
+| (30, 70) | 5.3e-14 | 5.1e-14 |
+
+z = 1.3 + 2.7j
+
+| (a, c) | prefactor in float64 | prefactor in double-double |
+|---|---:|---:|
+| (1, 4) | 7.9e-16 | 2.1e-17 |
+| (2, 5) | 2.3e-16 | 3.0e-17 |
+| (5, 10) | 1.4e-15 | 1.9e-17 |
+| (1, 70) | 2.3e-14 | 9.8e-17 |
+| (10, 70) | 3.6e-11 | 3.6e-11 |
+| (15, 70) | 1.1e-08 | 1.1e-08 |
+| (20, 70) | 1.0e-06 | 1.0e-06 |
+| (25, 70) | 9.8e-07 | 9.8e-07 |
+| (30, 70) | 2.2e-06 | 2.2e-06 |
+
+With the prefactor in double-double the easy cases reach the rounding of a float64, about 1e-17 to 1e-16. The hard cases do not change: their error comes from the cancellation in the sum. At (20, 70), z = 1.3 + 2.7j, the version with mpmath constants gave 5.6e-8 and this one gives 1.0e-6: where the cancellation is that strong, the last bits of the constants count. The program is in Details.
+
 ## Details
 
 ### Limits
 
 - Only a = b, integers c > a >= 1, abs(z) > 1.
 - The accuracy falls as the cancellation grows: 2e-6 for a = 30, c = 70, z = 1.3 + 2.7j.
-- log(-z) and the digammas of the double-double variant come from mpmath at 45 digits, and the prefactor is computed in double precision. It is not a self-contained implementation.
+- In the program of Step 4, log(-z) and the digammas come from mpmath at 45 digits and the prefactor is in double precision. The program of Step 6 needs none of this.
 - Close to abs(z) = 1 the second sum converges slowly; it is not measured there.
 - The large negative c method of Step 5 needs positive integers a, b, a non-integer c - a - b and abs(1 - z) < 1.
 - For `(10, 5, -300.5, 0.9)` the value is above the largest double, so it is left out of the table.
@@ -425,6 +467,186 @@ print("worst |mp@100 - mp@500| on the other cases: %.1e" % max(r[-1] for r in re
 
 out = "/kaggle/working/result.json" if sys.platform.startswith("linux") else "result.json"
 json.dump(report, open(out, "w"), indent=1)
+```
+
+### The program of Step 6
+
+```python
+"""DLMF 15.8.8 for hyp2f1(a, a; c; z) in double-double, with no arbitrary precision library.
+
+mpmath is used only to judge the results.
+"""
+import math
+
+import mpmath as mp
+
+def two_sum(a, b):
+    s = a + b
+    v = s - a
+    return (s, (a - (s - v)) + (b - v))
+
+
+def veltkamp(a):
+    c = 134217729.0 * a
+    hi = c - (c - a)
+    return hi, a - hi
+
+
+def two_prod(a, b):
+    p = a * b
+    ah, al = veltkamp(a)
+    bh, bl = veltkamp(b)
+    return (p, ((ah * bh - p) + ah * bl + al * bh) + al * bl)
+
+
+def add(x, y):
+    s, e = two_sum(x[0], y[0])
+    return two_sum(s, e + x[1] + y[1])
+
+
+def neg(x):
+    return (-x[0], -x[1])
+
+
+def mul(x, y):
+    p, e = two_prod(x[0], y[0])
+    return two_sum(p, e + x[0] * y[1] + x[1] * y[0])
+
+
+def div(x, y):
+    q1 = x[0] / y[0]
+    r = add(x, neg(mul((q1, 0.0), y)))
+    q2 = r[0] / y[0]
+    r = add(r, neg(mul((q2, 0.0), y)))
+    q3 = r[0] / y[0]
+    return add(two_sum(q1, q2), (q3, 0.0))
+
+
+def cmul(a, b):
+    return (add(mul(a[0], b[0]), neg(mul(a[1], b[1]))),
+            add(mul(a[0], b[1]), mul(a[1], b[0])))
+
+
+def cscale(t, num, den):
+    return (div(mul(t[0], (num, 0.0)), (den, 0.0)),
+            div(mul(t[1], (num, 0.0)), (den, 0.0)))
+
+
+EULER_DD = (0.5772156649015329, -4.942915152430649e-18)
+LN2 = (0.6931471805599453, 2.3190468138462996e-17)
+
+
+def digamma_table(n):
+    out = {1: neg(EULER_DD)}
+    for k in range(1, n):
+        out[k + 1] = add(out[k], div((1.0, 0.0), (float(k), 0.0)))
+    return out
+
+
+def exp_dd(x):
+    k = round(x[0] / LN2[0])
+    r = add(x, neg(mul((float(k), 0.0), LN2)))
+    r = (r[0] / 64.0, r[1] / 64.0)
+    term, s = (1.0, 0.0), (1.0, 0.0)
+    for i in range(1, 18):
+        term = div(mul(term, r), (float(i), 0.0))
+        s = add(s, term)
+    for _ in range(6):
+        s = mul(s, s)
+    return (math.ldexp(s[0], k), math.ldexp(s[1], k))
+
+
+def log_dd(a):
+    y = math.log(a[0])
+    return add((y, 0.0), add(mul(a, exp_dd((-y, 0.0))), (-1.0, 0.0)))
+
+
+def sincos_dd(t):
+    h = t / 32.0
+    h2 = mul((h, 0.0), (h, 0.0))
+    st, s, ct, c = (h, 0.0), (h, 0.0), (1.0, 0.0), (1.0, 0.0)
+    for i in range(1, 10):
+        st = neg(div(mul(st, h2), (float(2 * i * (2 * i + 1)), 0.0)))
+        ct = neg(div(mul(ct, h2), (float((2 * i - 1) * 2 * i), 0.0)))
+        s, c = add(s, st), add(c, ct)
+    for _ in range(5):
+        s, c = mul((2.0, 0.0), mul(s, c)), add((1.0, 0.0), neg(mul((2.0, 0.0), mul(s, s))))
+    return s, c
+
+
+def arg_dd(x, y):
+    t = math.atan2(y, x)
+    s, c = sincos_dd(t)
+    num = add(mul((y, 0.0), c), neg(mul((x, 0.0), s)))
+    den = add(mul((x, 0.0), c), mul((y, 0.0), s))
+    return add((t, 0.0), div(num, den))
+
+
+def log_neg_z(z):
+    """``log(-z)`` as two double-doubles, real and imaginary part."""
+    x, y = -z.real, -z.imag
+    r2 = add(two_prod(x, x), two_prod(y, y))
+    lg = log_dd(r2)
+    return (lg[0] / 2.0, lg[1] / 2.0), arg_dd(x, y)
+
+
+def prefactor_dd(a, c, minus_inv):
+    """``Gamma(c) / (Gamma(a) Gamma(c-a)) * (-z)**(-a)`` as a complex double-double.
+
+    The Gamma ratio is an integer, computed exactly; the power is a product of
+    ``a`` factors ``-1/z``.
+    """
+    n = math.factorial(c - 1) // (math.factorial(a - 1) * math.factorial(c - a - 1))
+    hi = float(n)
+    p = ((hi, float(n - int(hi))), (0.0, 0.0))
+    for _ in range(a):
+        p = cmul(p, minus_inv)
+    return p
+
+
+def hyp2f1_dd(a, c, z, dd_prefactor=True, max_tail=2000):
+    """Integers ``c > a >= 1`` and ``abs(z) > 1``."""
+    z = complex(z)
+    m = c - a
+    x, y = (z.real, 0.0), (z.imag, 0.0)
+    d = add(mul(x, x), mul(y, y))
+    inv = (div(x, d), div(neg(y), d))
+    log_re, log_im = log_neg_z(z)
+    psi = digamma_table(c)
+    s_re, s_im = (0.0, 0.0), (0.0, 0.0)
+    t = ((1.0, 0.0), (0.0, 0.0))
+    for k in range(m):
+        if k > 0:
+            t = cmul(cscale(t, float((a + k - 1) * (k - m)), float(k * k)), inv)
+        br = add(add(add(psi[k + 1], psi[k + 1]), neg(psi[a + k])), add(neg(psi[m - k]), log_re))
+        u = cmul(t, (br, log_im))
+        s_re, s_im = add(s_re, u[0]), add(s_im, u[1])
+    u = cmul(cscale(t, float(-(a + m - 1)), float(m * m)), inv)
+    for n in range(max_tail):
+        s_re, s_im = add(s_re, u[0]), add(s_im, u[1])
+        if abs(u[0][0]) + abs(u[1][0]) <= 1e-32 * (abs(s_re[0]) + abs(s_im[0])):
+            break
+        k = m + n
+        u = cmul(cscale(u, float((a + k) * (n + 1)), float((k + 1) * (k + 1))), inv)
+    else:
+        return complex("nan")
+    if dd_prefactor:
+        re, im = cmul(prefactor_dd(a, c, (neg(inv[0]), neg(inv[1]))), (s_re, s_im))
+        return complex(re[0] + re[1], im[0] + im[1])
+    pref = math.exp(math.lgamma(c) - math.lgamma(a) - math.lgamma(m)) * (-z) ** (-a)
+    return pref * complex(s_re[0] + s_re[1], s_im[0] + s_im[1])
+
+
+def rel_err(v, a, c, z):
+    with mp.workdps(100):
+        r = mp.hyp2f1(a, a, c, mp.mpmathify(z))
+        return float(abs(mp.mpmathify(complex(v)) - r) / abs(r))
+
+
+for z in (3 + 4j, 1.3 + 2.7j):
+    for a, c in [(1, 4), (2, 5), (5, 10), (1, 70), (10, 70), (15, 70), (20, 70), (25, 70), (30, 70)]:
+        print("(%d, %d) %s float64 prefactor %.1e | double-double prefactor %.1e"
+              % (a, c, z, rel_err(hyp2f1_dd(a, c, z, False), a, c, z), rel_err(hyp2f1_dd(a, c, z), a, c, z)))
 ```
 
 ### References
