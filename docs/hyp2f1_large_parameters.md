@@ -181,6 +181,55 @@ The number of terms of the full series grows as `-c / (1 - abs(z))`: at most abo
 
 The reference is the series summed in high precision, raised until two results agree to 30 digits. On a sample of 50 points it agrees with `mpmath.hyp2f1` at 1,200 digits to 1e-127. The program is in Details.
 
+## Step 8: down in c, in double-double
+
+A relation of Gauss links the values at three neighbouring values of c ([DLMF 15.5.18](https://dlmf.nist.gov/15.5#E18)):
+
+$$
+c(c-1)(z-1)\,F(c-1)+c\,\big[c-1-(2c-a-b-1)z\big]F(c)+(c-a)(c-b)\,z\,F(c+1)=0
+$$
+
+So the long series is not needed. Sum the series at two values of c between 0.5 and 2.5, and step down to the large negative c, one step at a time, with a and b of any kind. Both the two sums and the steps are done in double-double, with two-sum and two-product.
+
+On the 245 points of Step 7 this is right on all of them, with a largest error of 9.5e-17. In plain double it is right on 209.
+
+### The map of Step 7 is not enough
+
+On random points with a, b between -30 and 60, c between -400 and -3, `abs(z) < 0.9` and `Re z >= 0`, double-double fails on part of them, by many orders of magnitude and without any sign. A limit on the parameters does not help: with `abs(a), abs(b) <= 20` there are still 2 wrong points out of 61.
+
+The cause is the number of digits, not the direction of the descent. The 40 failing points of one set of 150, computed again:
+
+| Computation | Points that become right |
+|---|---:|
+| exact start values, descent in double-double | 24 of 40 |
+| everything at 32 digits | 6 of 40 |
+| everything at 60 digits | 34 of 40 |
+| everything at 100 digits | 40 of 40 |
+
+### Two warnings that the code computes itself
+
+- **Two starts:** descend twice, from c between 0.5 and 1.5 and from c two units higher, and compare.
+- **Estimated error:** 1e-31 times the cancellation of the two start sums, times how much the descent amplifies each of them, measured by running the same relation in plain double.
+
+A result is accepted when both are at most 1e-12. The rule and the threshold were chosen on two sets of 150 points, then fixed and applied to a third set of 200 points never used before.
+
+| Set | Accepted | Wrong among the accepted | Largest error among the accepted |
+|---|---:|---:|---:|
+| first, used to choose the rule | 102 of 150 | 0 | 9.3e-14 |
+| second, used to choose the rule | 97 of 150 | 0 | 9.9e-11 |
+| third, blind | 129 of 200 | 0 | 5.3e-14 |
+
+"Wrong" means a relative error of 1e-10 or more. On the third set the descent is right on 141 points and SciPy 1.18.1 on 32. Of the 71 rejected points, 59 are wrong and 12 would have been right; SciPy is right on 11 of the rejected ones.
+
+### What this does not give
+
+- It is an empirical rule, tested on 500 random points, not a proof: it can still accept a wrong value somewhere not tried.
+- Where it rejects, about one point in three, the problem stays open here: those cases need about 100 digits.
+- Only the region and the ranges above. The code is Python, not a kernel for a C++ library.
+- The cost is two descents in double-double of about `abs(c)` steps each, plus two in plain double.
+
+The program of the blind test is in Details.
+
 ## Details
 
 ### Limits
@@ -780,7 +829,319 @@ for a, b in params:
         json.dump(report, open("/kaggle/working/result.json", "w"))
 ```
 
+### The program of Step 8
+
+```python
+"""Where the downward recurrence in c holds: cause of the failures and a warning that the code can compute itself."""
+import json
+import math
+import platform
+import random
+import subprocess
+import sys
+import time
+
+subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-U", "scipy", "numpy", "mpmath"])
+
+import mpmath as mp
+import numpy as np
+import scipy
+import scipy.special as sc
+
+def full_series(a, b, c, z, max_terms=400000):
+    """The defining series in double, not stopped before the second rise of its terms."""
+    s = t = 1.0 + 0j
+    start = -c / (1.0 - abs(z)) + 20.0
+    for n in range(1, max_terms):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((c + n - 1.0) * n) * z
+        s += t
+        if t == 0 or (n > start and abs(t) <= 1e-17 * abs(s)):
+            return s
+    return complex("nan")
+
+
+def two_branches(a, b, c, z):
+    """DLMF 15.8.4 in double, with Euler's transformation on the second series; abs(1-z) < 1."""
+    w = 1.0 - z
+    if abs(w) >= 1.0:
+        return complex("nan")
+    s1 = t = 1.0 + 0j
+    for n in range(1, 100000):
+        t *= (a + n - 1.0) * (b + n - 1.0) / ((a + b - c + n) * n) * w
+        s1 += t
+        if abs(t) <= 1e-17 * abs(s1):
+            break
+    s2 = full_series(1.0 - a, 1.0 - b, c - a - b + 1.0, w)
+    lg, sg = sc.gammaln, sc.gammasgn
+    with np.errstate(all="ignore"):
+        p1 = sg(c) * sg(c - a - b) * sg(c - a) * sg(c - b) * np.exp(lg(c) + lg(c - a - b) - lg(c - a) - lg(c - b))
+        e2 = lg(c) + lg(a + b - c) - lg(a) - lg(b) + (c - a - b) * np.log(w + 0j) + (1 - c) * np.log(z + 0j)
+        p2 = sg(c) * sg(a + b - c) * sg(a) * sg(b) * np.exp(e2)
+        return complex(p1 * s1 + p2 * s2)
+
+
+def reference(a, b, c, z):
+    """The series term by term in high precision, raised until two results agree."""
+    def run(dps):
+        with mp.workdps(dps):
+            am, bm, cm, zm = mp.mpf(a), mp.mpf(b), mp.mpf(c), mp.mpmathify(z)
+            s = t = mp.mpf(1)
+            start = -c / (1.0 - abs(z)) + 20.0
+            tiny = mp.mpf(10) ** (-dps + 20)
+            n = 1
+            while True:
+                t *= (am + n - 1) * (bm + n - 1) / ((cm + n - 1) * n) * zm
+                s += t
+                if n > start and abs(t) <= tiny * abs(s):
+                    return s
+                n += 1
+    first = run(120)
+    for dps in (200, 350, 600, 1000, 1600, 2400):
+        second = run(dps)
+        with mp.workdps(dps):
+            if abs(first - second) <= mp.mpf("1e-30") * abs(second):
+                return second
+        first = second
+    return None
+
+
+def rel(v, ref):
+    with mp.workdps(60):
+        if not np.isfinite(v):
+            return float("inf")
+        return float(abs(mp.mpmathify(complex(v)) - ref) / abs(ref))
+
+
+def two_sum(a, b):
+    s = a + b
+    v = s - a
+    return (s, (a - (s - v)) + (b - v))
+
+
+def veltkamp(a):
+    c = 134217729.0 * a
+    hi = c - (c - a)
+    return hi, a - hi
+
+
+def two_prod(a, b):
+    p = a * b
+    ah, al = veltkamp(a)
+    bh, bl = veltkamp(b)
+    return (p, ((ah * bh - p) + ah * bl + al * bh) + al * bl)
+
+
+def add(x, y):
+    s, e = two_sum(x[0], y[0])
+    return two_sum(s, e + x[1] + y[1])
+
+
+def neg(x):
+    return (-x[0], -x[1])
+
+
+def mul(x, y):
+    p, e = two_prod(x[0], y[0])
+    return two_sum(p, e + x[0] * y[1] + x[1] * y[0])
+
+
+def div(x, y):
+    q1 = x[0] / y[0]
+    r = add(x, neg(mul((q1, 0.0), y)))
+    q2 = r[0] / y[0]
+    r = add(r, neg(mul((q2, 0.0), y)))
+    q3 = r[0] / y[0]
+    return add(two_sum(q1, q2), (q3, 0.0))
+
+
+def cmul(a, b):
+    return (add(mul(a[0], b[0]), neg(mul(a[1], b[1]))),
+            add(mul(a[0], b[1]), mul(a[1], b[0])))
+
+
+def cscale(t, num, den):
+    return (div(mul(t[0], (num, 0.0)), (den, 0.0)),
+            div(mul(t[1], (num, 0.0)), (den, 0.0)))
+
+
+ZERO = (0.0, 0.0)
+
+def D(x):
+    return (float(x), 0.0)
+
+def cadd(x, y):
+    return (add(x[0], y[0]), add(x[1], y[1]))
+
+def rmul(r, x):
+    return (mul(r, x[0]), mul(r, x[1]))
+
+def inverse(x):
+    d = add(mul(x[0], x[0]), mul(x[1], x[1]))
+    return (div(x[0], d), div(neg(x[1]), d))
+
+def series_dd(a, b, c, z):
+    s = t = (D(1), ZERO)
+    for n in range(1, 4000):
+        r = div(mul(add(a, D(n - 1)), add(b, D(n - 1))), mul(add(c, D(n - 1)), D(n)))
+        t = cmul(rmul(r, t), z)
+        s = cadd(s, t)
+        if n > 30 and abs(t[0][0]) + abs(t[1][0]) <= 1e-33 * (abs(s[0][0]) + abs(s[1][0])):
+            return s
+    return s
+
+
+def series_dd_cond(a, b, c, z):
+    """The start series in double-double, with the ratio of the largest term to the sum."""
+    s = t = (D(1), ZERO)
+    big = 1.0
+    for n in range(1, 6000):
+        r = div(mul(add(a, D(n - 1)), add(b, D(n - 1))), mul(add(c, D(n - 1)), D(n)))
+        t = cmul(rmul(r, t), z)
+        s = cadd(s, t)
+        size = abs(t[0][0]) + abs(t[1][0])
+        big = max(big, size)
+        total = abs(s[0][0]) + abs(s[1][0])
+        if n > 80 and size <= 1e-33 * total:
+            break
+    return s, (big / total if total else float("inf"))
+
+
+def step(k, a, b, z, inv, mid, up):
+    kd, k1 = D(k), D(k - 1)
+    coef = add(add(mul(D(2), kd), neg(a)), add(neg(b), D(-1)))
+    first = cadd((k1, ZERO), rmul(neg(coef), z))
+    t1 = rmul(kd, cmul(first, mid))
+    t2 = rmul(mul(add(kd, neg(a)), add(kd, neg(b))), cmul(z, up))
+    low = cmul(cadd(t1, t2), inv)
+    scale = neg(mul(kd, k1))
+    return (div(low[0], scale), div(low[1], scale))
+
+
+def value(x):
+    return complex(x[0][0] + x[0][1], x[1][0] + x[1][1])
+
+
+def recur(a, b, c, z, shift=0, start=None):
+    """Downward recurrence in double-double from c + n in [0.5, 1.5) + shift; returns value and start data."""
+    n = math.ceil(0.5 - c) + shift
+    k = c + n
+    zz = (D(z.real), D(z.imag))
+    ad, bd = D(a), D(b)
+    inv = inverse((two_sum(z.real, -1.0), D(z.imag)))
+    if start is None:
+        up, ku = series_dd_cond(ad, bd, D(k + 1), zz)
+        mid, km = series_dd_cond(ad, bd, D(k), zz)
+    else:
+        up, mid = start(k + 1), start(k)
+        ku = km = 1.0
+    info = (k, n, value(up), value(mid), ku, km)
+    for _ in range(n):
+        up, mid = mid, step(k, ad, bd, zz, inv, mid, up)
+        k -= 1
+    return value(mid), info
+
+
+def propagate(a, b, z, k, n, up, mid):
+    """The same recurrence in plain double, to see how a start error is amplified."""
+    for _ in range(n):
+        low = -(k * (k - 1 - (2 * k - a - b - 1) * z) * mid + (k - a) * (k - b) * z * up) / (k * (k - 1) * (z - 1))
+        up, mid = mid, low
+        k -= 1
+    return mid
+
+
+def estimate(a, b, z, result, info):
+    """Estimated relative error: start cancellation times amplification of the descent."""
+    k, n, up, mid, ku, km = info
+    alpha = propagate(a, b, z, k, n, 1.0 + 0j, 0j)
+    beta = propagate(a, b, z, k, n, 0j, 1.0 + 0j)
+    num = abs(alpha) * abs(up) * max(ku, 1.0) + abs(beta) * abs(mid) * max(km, 1.0)
+    e = 1e-31 * num / abs(result) if result else float("inf")
+    return e if math.isfinite(e) else float("inf")
+
+
+def exact_start(a, b, z):
+    def f(k):
+        with mp.workdps(80):
+            v = mp.hyp2f1(a, b, k, mp.mpc(z))
+            re, im = mp.re(v), mp.im(v)
+            hr, hi = float(re), float(im)
+            return ((hr, float(re - hr)), (hi, float(im - hi)))
+    return f
+
+
+def recur_mp(a, b, c, z, digits):
+    """Start and descent both in mpmath at the given number of digits."""
+    with mp.workdps(digits):
+        n = math.ceil(0.5 - c)
+        am, bm, zm = mp.mpf(a), mp.mpf(b), mp.mpc(z)
+        k = mp.mpf(c) + n
+
+        def series(cc):
+            s = t = mp.mpf(1)
+            tiny = mp.mpf(10) ** (-digits)
+            m = 1
+            while True:
+                t *= (am + m - 1) * (bm + m - 1) / ((cc + m - 1) * m) * zm
+                s += t
+                if m > 200 and abs(t) <= tiny * abs(s):
+                    return s
+                m += 1
+
+        up, mid = series(k + 1), series(k)
+        for _ in range(n):
+            low = -(k * (k - 1 - (2 * k - am - bm - 1) * zm) * mid + (k - am) * (k - bm) * zm * up) / (k * (k - 1) * (zm - 1))
+            up, mid = mid, low
+            k -= 1
+        return mid
+
+
+def point(rng):
+    while True:
+        z = complex(rng.uniform(0, 0.9), rng.uniform(-0.9, 0.9))
+        if abs(z) < 0.9:
+            break
+    if rng.random() < 0.25:
+        z = complex(z.real, 0.0)
+    return rng.uniform(-30, 60), rng.uniform(-30, 60), -rng.uniform(3, 400), z
+
+
+report = {"scipy": scipy.__version__, "mpmath": mp.__version__, "python": platform.python_version(), "rows": []}
+t0 = time.time()
+for set_name, seed, count in (("blind", 90210, 200),):
+    rng = random.Random(seed)
+    done = 0
+    while done < count and time.time() - t0 < 3 * 3600:
+        a, b, c, z = point(rng)
+        zr = z if z.imag else z.real
+        ref = reference(a, b, c, zr)
+        if ref is None:
+            continue
+        with mp.workdps(60):
+            if abs(float(mp.log10(abs(ref)))) > 300:
+                continue
+        done += 1
+        v, info = recur(a, b, c, z)
+        v2, _ = recur(a, b, c, z, shift=2)
+        agree = abs(v - v2) / abs(v) if v else float("inf")
+        row = {"set": set_name, "a": a, "b": b, "c": c, "z": str(z),
+               "err": rel(v, ref), "scipy": rel(sc.hyp2f1(a, b, c, zr), ref),
+               "two_starts": agree if math.isfinite(agree) else float("inf"),
+               "estimate": estimate(a, b, z, v, info), "start_cond": max(info[4], info[5])}
+        if set_name == "tune" and row["err"] >= 1e-10:
+            row["exact_start"] = rel(recur(a, b, c, z, start=exact_start(a, b, z))[0], ref)
+            for digits in (32, 60, 100, 200):
+                got = recur_mp(a, b, c, z, digits)
+                with mp.workdps(300):
+                    row["mp%d" % digits] = float(abs(got - ref) / abs(ref))
+        report["rows"].append(row)
+        if done % 10 == 0:
+            print(set_name, done, round(time.time() - t0), flush=True)
+            json.dump(report, open("/kaggle/working/result.json", "w"))
+json.dump(report, open("/kaggle/working/result.json", "w"))
+```
+
 ### References
 
 - SciPy issue 1561, "Errors in complex hyp2f1 values": <https://github.com/scipy/scipy/issues/1561>
-- NIST Digital Library of Mathematical Functions, equations 15.8.4 and 15.8.8: <https://dlmf.nist.gov/15.8>
+- NIST Digital Library of Mathematical Functions, equations 15.8.4 and 15.8.8: <https://dlmf.nist.gov/15.8>, and 15.5.18: <https://dlmf.nist.gov/15.5>
