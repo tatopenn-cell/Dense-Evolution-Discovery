@@ -11,7 +11,8 @@
  * The direct form is evaluated first; if its cancellation index kappa is
  * above TAU the Euler form (DLMF 15.8.1) is evaluated too, and the form with
  * the smaller kappa is kept. If that kappa is above KAPPA_DD, both forms are
- * summed again in double-double arithmetic.
+ * evaluated again entirely in double-double arithmetic (gamma ratios, powers of -z,
+ * series, and the digamma terms of the case a - b an integer).
  */
 #ifndef HYP2F1_ARIADNE_387_HPP
 #define HYP2F1_ARIADNE_387_HPP
@@ -211,47 +212,6 @@ inline series_result series(double p1, double p2, double q1, cplx w, int mode) {
     return out;
 }
 
-inline series_result series_dd(dd p1, dd p2, dd q1, cdd w) {
-    series_result out;
-    cdd t, s;
-    double sa = 1.0, prev = 0.0;
-    int have_prev = 0, streak = 0, n;
-    int kmin = static_cast<int>(std::ceil(std::fmax(std::fmax(std::fabs(p1.hi), std::fabs(p2.hi)), std::fabs(q1.hi)))) + 1;
-
-    t.re = make_dd(1.0, 0.0);
-    t.im = make_dd(0.0, 0.0);
-    s = t;
-    for (n = 0; n < MAXIT; n++) {
-        dd fn = make_dd(static_cast<double>(n), 0.0);
-        dd an = dd_add(p1, fn), bn = dd_add(p2, fn), cn = dd_add(q1, fn);
-        dd den = dd_mul(cn, make_dd(n + 1.0, 0.0));
-        cdd fc;
-        double ta;
-        if (den.hi == 0.0) {
-            break;
-        }
-        fc.re = dd_div(dd_mul(an, bn), den);
-        fc.im = make_dd(0.0, 0.0);
-        t = cdd_mul(cdd_mul(t, fc), w);
-        s = cdd_add(s, t);
-        ta = cdd_abs(t);
-        sa += ta;
-        if (n >= kmin && ta <= EPS * cdd_abs(s) && ta <= EPS * sa && (!have_prev || ta < prev)) {
-            if (++streak >= WINDOW) {
-                break;
-            }
-        } else {
-            streak = 0;
-        }
-        prev = ta;
-        have_prev = 1;
-    }
-    out.s = cplx(s.re.hi, s.im.hi);
-    out.kappa = std::abs(out.s) > 0.0 ? sa / std::abs(out.s) : std::numeric_limits<double>::infinity();
-    out.n = (n < MAXIT ? n : MAXIT - 1) + 1;
-    return out;
-}
-
 /* ------------------------------------------------------------ 1/z transformation */
 
 struct form_result {
@@ -356,10 +316,10 @@ inline form_result limiting_case(double a, double b, double c, cplx z, int mode)
 }
 
 /* Direct 1/z form, DLMF 15.8.2. */
-inline form_result direct_form(double a, double b, double c, cplx z, int mode, bool use_dd) {
+inline form_result direct_form(double a, double b, double c, cplx z, int mode) {
     form_result out;
     double diff = a - b;
-    cplx ln_mz, p1, p2, v1, v2;
+    cplx ln_mz, p1, p2, v1, v2, w;
     double g1, g2;
     series_result r1, r2;
 
@@ -376,21 +336,9 @@ inline form_result direct_form(double a, double b, double c, cplx z, int mode, b
     ln_mz = std::log(-z);
     p1 = g1 * std::exp(-a * ln_mz);
     p2 = g2 * std::exp(-b * ln_mz);
-
-    if (!use_dd) {
-        cplx w = cplx(1.0, 0.0) / z;
-        r1 = series(a, a - c + 1.0, a - b + 1.0, w, mode);
-        r2 = series(b, b - c + 1.0, b - a + 1.0, w, mode);
-    } else {
-        dd zr = make_dd(z.real(), 0.0), zi = make_dd(z.imag(), 0.0);
-        dd den = dd_add(dd_mul(zr, zr), dd_mul(zi, zi));
-        cdd w;
-        dd ad = make_dd(a, 0.0), bd = make_dd(b, 0.0), cd = make_dd(c, 0.0), one = make_dd(1.0, 0.0);
-        w.re = dd_div(zr, den);
-        w.im = dd_div(dd_neg(zi), den);
-        r1 = series_dd(ad, dd_add(dd_add(ad, dd_neg(cd)), one), dd_add(dd_add(ad, dd_neg(bd)), one), w);
-        r2 = series_dd(bd, dd_add(dd_add(bd, dd_neg(cd)), one), dd_add(dd_add(bd, dd_neg(ad)), one), w);
-    }
+    w = cplx(1.0, 0.0) / z;
+    r1 = series(a, a - c + 1.0, a - b + 1.0, w, mode);
+    r2 = series(b, b - c + 1.0, b - a + 1.0, w, mode);
     v1 = p1 * r1.s;
     v2 = p2 * r2.s;
     out.value = v1 + v2;
@@ -404,12 +352,455 @@ inline form_result direct_form(double a, double b, double c, cplx z, int mode, b
 }
 
 /* Euler form, DLMF 15.8.1: (1 - z)^(c-a-b) 2F1(c - a, c - b; c; z), then the direct form. */
-inline form_result euler_form(double a, double b, double c, cplx z, int mode, bool use_dd) {
-    form_result r = direct_form(c - a, c - b, c, z, mode, use_dd);
+inline form_result euler_form(double a, double b, double c, cplx z, int mode) {
+    form_result r = direct_form(c - a, c - b, c, z, mode);
     if (r.ok) {
         r.value *= std::exp((c - a - b) * std::log(1.0 - z));
     }
     return r;
+}
+
+/* ------------------------------------------------------------ double-double special functions */
+
+const dd DD_ONE = {1.0, 0.0};
+const dd LN2_DD = {0.6931471805599453, 2.3190468138462996e-17};
+const dd PI_DD = {3.141592653589793, 1.2246467991473532e-16};
+const dd HALF_PI_DD = {1.5707963267948966, 6.123233995736766e-17};
+const dd LN_PI_DD = {1.1447298858494002, 1.0265951162707826e-17};
+const dd HALF_LN_2PI_DD = {0.9189385332046728, -3.8782941580672414e-17};
+const double STIRLING_SHIFT = 40.0;
+
+/* B(2k) / (2k (2k - 1)), k = 1..12, for log Gamma. */
+const dd LG_COEF[12] = {
+    {0.083333333333333329, 4.6259292692714853e-18},
+    {-0.0027777777777777779, 1.0601087908747154e-19},
+    {0.00079365079365079365, 6.8838233173682821e-22},
+    {-0.00059523809523809529, 5.3693821875472602e-20},
+    {0.00084175084175084171, 3.6870174889237694e-20},
+    {-0.0019175269175269176, 1.0675702776872475e-19},
+    {0.00641025641025641, 2.2240044563805217e-19},
+    {-0.029550653594771242, 4.8617609575088553e-19},
+    {0.17964437236883057, -6.4016004827109458e-19},
+    {-1.3924322169059011, 1.5837056989230303e-17},
+    {13.402864044168393, -6.1541141019939664e-16},
+    {-156.84828462600203, 9.3918231417153889e-15}};
+
+/* B(2k) / (2k), k = 1..12, for the digamma. */
+const dd PSI_COEF[12] = {
+    {0.083333333333333329, 4.6259292692714853e-18},
+    {-0.0083333333333333332, -1.1564823173178714e-19},
+    {0.003968253968253968, 2.2028234615578502e-19},
+    {-0.0041666666666666666, -5.7824115865893569e-20},
+    {0.007575757575757576, -2.1026951223961299e-19},
+    {-0.021092796092796094, 1.3911677399530732e-18},
+    {0.083333333333333329, 4.6259292692714853e-18},
+    {-0.44325980392156861, -2.0462934179365632e-17},
+    {3.0539543302701198, -1.0882720820608607e-17},
+    {-26.456212121212122, 7.4499329264543834e-16},
+    {281.46014492753625, -1.6476353292987831e-14},
+    {-3607.5105463980462, -1.5347029033579816e-13}};
+
+inline dd dd_from(double x) { return make_dd(x, 0.0); }
+
+inline dd exp_dd(dd x) {
+    double k = std::floor(x.hi / LN2_DD.hi + 0.5);
+    dd r = dd_add(x, dd_neg(dd_mul(dd_from(k), LN2_DD)));
+    dd term = DD_ONE, s = DD_ONE;
+    int i;
+    r = make_dd(r.hi / 64.0, r.lo / 64.0);
+    for (i = 1; i < 18; i++) {
+        term = dd_div(dd_mul(term, r), dd_from(static_cast<double>(i)));
+        s = dd_add(s, term);
+    }
+    for (i = 0; i < 6; i++) {
+        s = dd_mul(s, s);
+    }
+    return make_dd(std::ldexp(s.hi, static_cast<int>(k)), std::ldexp(s.lo, static_cast<int>(k)));
+}
+
+inline dd log_dd(dd a) {
+    double y = std::log(a.hi);
+    return dd_add(dd_from(y), dd_add(dd_mul(a, exp_dd(dd_from(-y))), dd_from(-1.0)));
+}
+
+inline void sincos_small(dd t, dd &s, dd &c) {
+    dd t2 = dd_mul(t, t), st = t, ct = DD_ONE;
+    int i;
+    s = t;
+    c = DD_ONE;
+    for (i = 1; i < 15; i++) {
+        st = dd_neg(dd_div(dd_mul(st, t2), dd_from(static_cast<double>(2 * i * (2 * i + 1)))));
+        ct = dd_neg(dd_div(dd_mul(ct, t2), dd_from(static_cast<double>((2 * i - 1) * 2 * i))));
+        s = dd_add(s, st);
+        c = dd_add(c, ct);
+    }
+}
+
+/* Sine and cosine of a double-double argument, reduced to [-pi/4, pi/4]. */
+inline void sincos_arg(dd t, dd &s, dd &c) {
+    double k = std::floor(t.hi / HALF_PI_DD.hi + 0.5);
+    dd r = dd_add(t, dd_neg(dd_mul(dd_from(k), HALF_PI_DD)));
+    dd s0, c0;
+    int q = static_cast<int>(static_cast<long long>(k) % 4);
+    if (q < 0) {
+        q += 4;
+    }
+    sincos_small(r, s0, c0);
+    if (q == 0) {
+        s = s0;
+        c = c0;
+    } else if (q == 1) {
+        s = c0;
+        c = dd_neg(s0);
+    } else if (q == 2) {
+        s = dd_neg(s0);
+        c = dd_neg(c0);
+    } else {
+        s = dd_neg(c0);
+        c = s0;
+    }
+}
+
+/* log of the complex number x + i y given as double-doubles: real and imaginary part. */
+inline void log_cplx(dd x, dd y, dd &lre, dd &lim) {
+    double t = std::atan2(y.hi, x.hi);
+    dd sn, cs, num, den, lg;
+    sincos_arg(dd_from(t), sn, cs);
+    num = dd_add(dd_mul(y, cs), dd_neg(dd_mul(x, sn)));
+    den = dd_add(dd_mul(x, cs), dd_mul(y, sn));
+    lg = log_dd(dd_add(dd_mul(x, x), dd_mul(y, y)));
+    lre = make_dd(lg.hi / 2.0, lg.lo / 2.0);
+    lim = dd_add(dd_from(t), dd_div(num, den));
+}
+
+inline bool is_pole_dd(dd x) { return x.hi <= 0.0 && x.lo == 0.0 && x.hi == std::floor(x.hi); }
+
+/* log Gamma(x) for x > 0: shift up to 40, then Stirling with 12 Bernoulli terms. */
+inline dd lgamma_pos(dd x) {
+    dd prod = DD_ONE, xi, x2, lg, term;
+    int k;
+    while (x.hi < STIRLING_SHIFT) {
+        prod = dd_mul(prod, x);
+        x = dd_add(x, DD_ONE);
+    }
+    xi = dd_div(DD_ONE, x);
+    x2 = dd_mul(xi, xi);
+    lg = dd_add(dd_mul(dd_add(x, dd_from(-0.5)), log_dd(x)), dd_neg(x));
+    lg = dd_add(lg, HALF_LN_2PI_DD);
+    term = xi;
+    for (k = 0; k < 12; k++) {
+        lg = dd_add(lg, dd_mul(LG_COEF[k], term));
+        term = dd_mul(term, x2);
+    }
+    return dd_add(lg, dd_neg(log_dd(prod)));
+}
+
+/* log|Gamma(x)| and the sign of Gamma(x); negative x through the reflection formula. */
+inline void lgamma_signed(dd x, dd &lg, double &sg) {
+    dd sn, cs, arg;
+    double fl;
+    if (x.hi > 0.0) {
+        lg = lgamma_pos(x);
+        sg = 1.0;
+        return;
+    }
+    fl = std::floor(x.hi / 2.0) * 2.0;
+    sincos_arg(dd_mul(PI_DD, dd_add(x, dd_from(-fl))), sn, cs);
+    arg = sn.hi > 0.0 ? sn : dd_neg(sn);
+    lg = dd_add(dd_add(LN_PI_DD, dd_neg(log_dd(arg))), dd_neg(lgamma_pos(dd_add(DD_ONE, dd_neg(x)))));
+    sg = sn.hi > 0.0 ? 1.0 : -1.0;
+}
+
+/*
+ * Product of Gamma(num[i]) / product of Gamma(den[j]) in double-double, as a magnitude and a sign.
+ * A pole in the numerator returns false; a pole in the denominator gives 0.
+ */
+inline bool gamma_ratio_dd(const dd *num, int nn, const dd *den, int nd, dd &mag, double &sg) {
+    dd lg = make_dd(0.0, 0.0), l;
+    double s;
+    int i;
+    sg = 1.0;
+    for (i = 0; i < nn; i++) {
+        if (is_pole_dd(num[i])) {
+            return false;
+        }
+        lgamma_signed(num[i], l, s);
+        lg = dd_add(lg, l);
+        sg *= s;
+    }
+    for (i = 0; i < nd; i++) {
+        if (is_pole_dd(den[i])) {
+            mag = make_dd(0.0, 0.0);
+            sg = 1.0;
+            return true;
+        }
+        lgamma_signed(den[i], l, s);
+        lg = dd_add(lg, dd_neg(l));
+        sg *= s;
+    }
+    mag = exp_dd(lg);
+    return true;
+}
+
+/* Digamma in double-double: reflection for x <= 0, shift up to 40, asymptotic series. */
+inline dd digamma_dd(dd x) {
+    dd acc = make_dd(0.0, 0.0), xi, x2, ps, term, sn, cs;
+    int k;
+    if (x.hi <= 0.0) {
+        double fl = std::floor(x.hi / 2.0) * 2.0;
+        sincos_arg(dd_mul(PI_DD, dd_add(x, dd_from(-fl))), sn, cs);
+        return dd_add(digamma_dd(dd_add(DD_ONE, dd_neg(x))), dd_neg(dd_mul(PI_DD, dd_div(cs, sn))));
+    }
+    while (x.hi < STIRLING_SHIFT) {
+        acc = dd_add(acc, dd_neg(dd_div(DD_ONE, x)));
+        x = dd_add(x, DD_ONE);
+    }
+    xi = dd_div(DD_ONE, x);
+    x2 = dd_mul(xi, xi);
+    ps = dd_add(log_dd(x), dd_neg(dd_mul(dd_from(0.5), xi)));
+    term = x2;
+    for (k = 0; k < 12; k++) {
+        ps = dd_add(ps, dd_neg(dd_mul(PSI_COEF[k], term)));
+        term = dd_mul(term, x2);
+    }
+    return dd_add(ps, acc);
+}
+
+/* exp(scale * (lre + i lim)) as a complex double-double. */
+inline cdd cexp_scaled(dd scale, dd lre, dd lim) {
+    dd mag = exp_dd(dd_mul(scale, lre)), s, c;
+    cdd r;
+    sincos_arg(dd_mul(scale, lim), s, c);
+    r.re = dd_mul(mag, c);
+    r.im = dd_mul(mag, s);
+    return r;
+}
+
+inline cdd cdd_scale(dd k, cdd x) {
+    cdd r;
+    r.re = dd_mul(k, x.re);
+    r.im = dd_mul(k, x.im);
+    return r;
+}
+
+inline cdd cdd_zero() {
+    cdd r;
+    r.re = make_dd(0.0, 0.0);
+    r.im = make_dd(0.0, 0.0);
+    return r;
+}
+
+inline cdd cdd_one() {
+    cdd r;
+    r.re = DD_ONE;
+    r.im = make_dd(0.0, 0.0);
+    return r;
+}
+
+inline cdd cdd_from_real(dd x) {
+    cdd r;
+    r.re = x;
+    r.im = make_dd(0.0, 0.0);
+    return r;
+}
+
+/* Series 2F1(p1, p2; q1; w) in double-double with the Ariadne stop; also the sum of the magnitudes. */
+inline cdd series_dd_full(dd p1, dd p2, dd q1, cdd w, double &sa_out, int &n_out) {
+    cdd t = cdd_one(), s = cdd_one();
+    double sa = 1.0, prev = 0.0;
+    int have_prev = 0, streak = 0, n;
+    int kmin = static_cast<int>(std::ceil(std::fmax(std::fmax(std::fabs(p1.hi), std::fabs(p2.hi)), std::fabs(q1.hi)))) + 1;
+
+    for (n = 0; n < MAXIT; n++) {
+        dd fn = dd_from(static_cast<double>(n));
+        dd den = dd_mul(dd_add(q1, fn), dd_from(n + 1.0));
+        double ta;
+        if (den.hi == 0.0) {
+            break;
+        }
+        t = cdd_mul(cdd_mul(t, cdd_from_real(dd_div(dd_mul(dd_add(p1, fn), dd_add(p2, fn)), den))), w);
+        s = cdd_add(s, t);
+        ta = cdd_abs(t);
+        sa += ta;
+        if (n >= kmin && ta <= EPS * cdd_abs(s) && ta <= EPS * sa && (!have_prev || ta < prev)) {
+            if (++streak >= WINDOW) {
+                break;
+            }
+        } else {
+            streak = 0;
+        }
+        prev = ta;
+        have_prev = 1;
+    }
+    sa_out = sa;
+    n_out = (n < MAXIT ? n : MAXIT - 1) + 1;
+    return s;
+}
+
+/* DLMF 15.8.8 in double-double, b = Bd, a = b + m. Returns false when a Gamma numerator has a pole. */
+inline bool limiting_dd(dd Bd, dd Cd, int m, cdd inv, dd lre, dd lim, cdd &val, double &tot, int &terms) {
+    dd Bm = dd_add(Bd, dd_from(static_cast<double>(m)));
+    dd CmB = dd_add(Cd, dd_neg(Bd));
+    dd CmBm = dd_add(CmB, dd_neg(dd_from(static_cast<double>(m))));
+    cdd fin = cdd_zero(), pref, pref_inf, t, s, term;
+    double sa_fin = 0.0, sa, prev = 0.0, sg;
+    dd mag, p1, p2, p3, p4, dk, h0;
+    int have_prev = 0, streak = 0, k;
+    int kmin;
+
+    if (m >= 1) {
+        dd num[2], den[2];
+        num[0] = Cd;
+        num[1] = dd_from(static_cast<double>(m));
+        den[0] = Bm;
+        den[1] = CmB;
+        if (!gamma_ratio_dd(num, 2, den, 2, mag, sg)) {
+            return false;
+        }
+        pref = cdd_scale(dd_mul(mag, dd_from(sg)), cexp_scaled(dd_neg(Bd), lre, lim));
+        t = cdd_one();
+        s = cdd_one();
+        sa = 1.0;
+        for (k = 0; k < m - 1; k++) {
+            dd f = dd_div(dd_mul(dd_add(Bd, dd_from(static_cast<double>(k))),
+                                 dd_add(dd_add(Bd, dd_neg(Cd)), dd_from(1.0 + k))),
+                          dd_mul(dd_from(1.0 - m + k), dd_from(k + 1.0)));
+            t = cdd_mul(cdd_mul(t, cdd_from_real(f)), inv);
+            s = cdd_add(s, t);
+            sa += cdd_abs(t);
+        }
+        fin = cdd_mul(pref, s);
+        sa_fin = cdd_abs(pref) * sa;
+    }
+    {
+        dd num[1], den[3];
+        num[0] = Cd;
+        den[0] = Bd;
+        den[1] = CmBm;
+        den[2] = dd_from(m + 1.0);
+        if (!gamma_ratio_dd(num, 1, den, 3, mag, sg)) {
+            return false;
+        }
+        if (m % 2 != 0) {
+            sg = -sg;
+        }
+    }
+    pref_inf = cdd_scale(dd_mul(mag, dd_from(sg)), cexp_scaled(dd_neg(Bm), lre, lim));
+    p1 = digamma_dd(dd_from(m + 1.0));
+    p2 = digamma_dd(DD_ONE);
+    p3 = digamma_dd(Bm);
+    p4 = digamma_dd(CmBm);
+    h0 = dd_add(dd_add(dd_add(p1, p2), dd_neg(p3)), dd_neg(p4));
+    s.re = dd_add(h0, lre);
+    s.im = lim;
+    sa = cdd_abs(s);
+    t = cdd_one();
+    kmin = static_cast<int>(std::ceil(std::fmax(std::fmax(std::fabs(Bm.hi), std::fabs(Bd.hi - Cd.hi + m + 1)), m + 1.0))) + 1;
+
+    for (k = 0; k < MAXIT; k++) {
+        double ta;
+        dd f = dd_div(dd_mul(dd_add(Bm, dd_from(static_cast<double>(k))),
+                             dd_add(dd_add(Bd, dd_neg(Cd)), dd_from(m + 1.0 + k))),
+                      dd_mul(dd_from(m + 1.0 + k), dd_from(k + 1.0)));
+        cdd hk;
+        t = cdd_mul(cdd_mul(t, cdd_from_real(f)), inv);
+        p1 = dd_add(p1, dd_div(DD_ONE, dd_from(m + k + 1.0)));
+        p2 = dd_add(p2, dd_div(DD_ONE, dd_from(k + 1.0)));
+        p3 = dd_add(p3, dd_div(DD_ONE, dd_add(Bm, dd_from(static_cast<double>(k)))));
+        p4 = dd_add(p4, dd_neg(dd_div(DD_ONE, dd_add(CmBm, dd_from(-k - 1.0)))));
+        dk = dd_add(dd_add(dd_add(p1, p2), dd_neg(p3)), dd_neg(p4));
+        hk.re = dd_add(dk, lre);
+        hk.im = lim;
+        term = cdd_mul(t, hk);
+        s = cdd_add(s, term);
+        ta = cdd_abs(term);
+        sa += ta;
+        if (k >= kmin && ta <= EPS * cdd_abs(s) && ta <= EPS * sa && (!have_prev || ta < prev)) {
+            if (++streak >= WINDOW) {
+                break;
+            }
+        } else {
+            streak = 0;
+        }
+        prev = ta;
+        have_prev = 1;
+    }
+    val = cdd_add(fin, cdd_mul(pref_inf, s));
+    tot = sa_fin + cdd_abs(pref_inf) * sa;
+    terms = m + (k < MAXIT ? k : MAXIT - 1) + 1;
+    return true;
+}
+
+/*
+ * The 1/z transformation entirely in double-double: gamma ratios, powers of -z, the series and, for the
+ * Euler form, the parameters c - a, c - b (exact) and the factor (1 - z)^(c-a-b). Handles a - b an integer.
+ */
+inline form_result form_dd_true(double a, double b, double c, cplx z, bool euler) {
+    form_result out = failed();
+    dd Cd = dd_from(c), Ad, Bd, zr = dd_from(z.real()), zi = dd_from(z.imag());
+    dd den = dd_add(dd_mul(zr, zr), dd_mul(zi, zi));
+    cdd inv, val;
+    dd lre, lim;
+    double diff, tot, vh;
+    int n;
+
+    if (euler) {
+        Ad = dd_add(Cd, dd_neg(dd_from(a)));
+        Bd = dd_add(Cd, dd_neg(dd_from(b)));
+    } else {
+        Ad = dd_from(a);
+        Bd = dd_from(b);
+    }
+    inv.re = dd_div(zr, den);
+    inv.im = dd_div(dd_neg(zi), den);
+    log_cplx(dd_neg(zr), dd_neg(zi), lre, lim);
+
+    diff = Ad.hi - Bd.hi;
+    if (std::fabs(diff - std::round(diff)) < 1e-12) {
+        if (Bd.hi > Ad.hi) {
+            dd tmp = Ad;
+            Ad = Bd;
+            Bd = tmp;
+        }
+        if (!limiting_dd(Bd, Cd, static_cast<int>(std::lround(Ad.hi - Bd.hi)), inv, lre, lim, val, tot, n)) {
+            return failed();
+        }
+    } else {
+        dd num1[2], den1[2], num2[2], den2[2], mag1, mag2;
+        double sg1, sg2, sa1, sa2;
+        int n1, n2;
+        cdd P1, P2, S1, S2;
+        num1[0] = Cd;
+        num1[1] = dd_add(Bd, dd_neg(Ad));
+        den1[0] = Bd;
+        den1[1] = dd_add(Cd, dd_neg(Ad));
+        num2[0] = Cd;
+        num2[1] = dd_add(Ad, dd_neg(Bd));
+        den2[0] = Ad;
+        den2[1] = dd_add(Cd, dd_neg(Bd));
+        if (!gamma_ratio_dd(num1, 2, den1, 2, mag1, sg1) || !gamma_ratio_dd(num2, 2, den2, 2, mag2, sg2)) {
+            return failed();
+        }
+        P1 = cdd_scale(dd_mul(mag1, dd_from(sg1)), cexp_scaled(dd_neg(Ad), lre, lim));
+        P2 = cdd_scale(dd_mul(mag2, dd_from(sg2)), cexp_scaled(dd_neg(Bd), lre, lim));
+        S1 = series_dd_full(Ad, dd_add(dd_add(Ad, dd_neg(Cd)), DD_ONE), dd_add(dd_add(Ad, dd_neg(Bd)), DD_ONE), inv, sa1, n1);
+        S2 = series_dd_full(Bd, dd_add(dd_add(Bd, dd_neg(Cd)), DD_ONE), dd_add(dd_add(Bd, dd_neg(Ad)), DD_ONE), inv, sa2, n2);
+        val = cdd_add(cdd_mul(P1, S1), cdd_mul(P2, S2));
+        tot = cdd_abs(P1) * sa1 + cdd_abs(P2) * sa2;
+        n = n1 + n2;
+    }
+    vh = cdd_abs(val);
+    out.kappa = vh > 0.0 ? tot / vh : std::numeric_limits<double>::infinity();
+    if (euler) {
+        dd e = dd_add(dd_add(Cd, dd_neg(dd_from(a))), dd_neg(dd_from(b)));
+        dd l1re, l1im;
+        log_cplx(dd_add(DD_ONE, dd_neg(zr)), dd_neg(zi), l1re, l1im);
+        val = cdd_mul(cexp_scaled(e, l1re, l1im), val);
+    }
+    out.value = cplx(val.re.hi, val.im.hi);
+    out.terms = n;
+    out.ok = true;
+    return out;
 }
 
 /* ------------------------------------------------------------ public */
@@ -429,7 +820,7 @@ inline bool in_domain(cplx z) {
 
 /* The direct form with the usual stopping rule; used to measure the current behaviour. */
 inline cplx inv_z_usual_stop(double a, double b, double c, cplx z) {
-    form_result r = direct_form(a, b, c, z, 0, false);
+    form_result r = direct_form(a, b, c, z, 0);
     return r.value;
 }
 
@@ -448,14 +839,14 @@ inline result hyp2f1_inv_z_ariadne(double a, double b, double c, cplx z) {
         return out;
     }
 
-    r1 = direct_form(a, b, c, z, 1, false);
+    r1 = direct_form(a, b, c, z, 1);
     if (usable(r1) && r1.kappa <= TAU) {
         out.value = r1.value;
         out.kappa = r1.kappa;
         out.terms = r1.terms;
         return out;
     }
-    r2 = euler_form(a, b, c, z, 1, false);
+    r2 = euler_form(a, b, c, z, 1);
     if (!usable(r2)) {
         best = r1;
     } else if (!usable(r1)) {
@@ -466,8 +857,8 @@ inline result hyp2f1_inv_z_ariadne(double a, double b, double c, cplx z) {
     out.terms = r1.terms + r2.terms;
 
     if (!usable(best) || best.kappa > KAPPA_DD) {
-        form_result d1 = direct_form(a, b, c, z, 1, true);
-        form_result d2 = euler_form(a, b, c, z, 1, true);
+        form_result d1 = form_dd_true(a, b, c, z, false);
+        form_result d2 = form_dd_true(a, b, c, z, true);
         if (!usable(d2)) {
             best = d1;
         } else if (!usable(d1)) {

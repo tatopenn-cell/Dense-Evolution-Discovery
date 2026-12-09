@@ -1,7 +1,7 @@
 /*
  * main.cpp - checks hyp2f1_inv_z_ariadne against mpmath at 60 digits.
- *   ./test_387            runs the 6 reference cases
- *   ./test_387 points.csv also measures the random points of points_387.csv
+ *   ./test_387                              runs the 9 reference cases
+ *   ./test_387 points_387.csv points_3225.csv  also measures the random points of the files
  */
 #include <cmath>
 #include <cstdio>
@@ -23,7 +23,10 @@ static const test_case cases[] = {
     {"issue 387, case 3 (c = a + b)", -37.25, -29.125, -66.375, 1.2, -0.050000000000000003, 5.898405622729852264133e-17, 1.181924914703653274101e-16},
     {"limiting case, a - b = 1", 3.5, 2.5, -1.75, -1.5, 1, 1.234030905982861369176, -0.9276710796004564555873},
     {"limiting case, a - b = 3", 5.25, 2.25, 1.5, 2, -0.69999999999999996, -1.211523086173820019462, -0.3784258215375129763462},
-    {"generic parameters, |z| = 3", 1.3, -2.7000000000000002, 0.59999999999999998, -2, 2.2000000000000002, -28.76523994965237979883, -108.0801618398122007969}
+    {"generic parameters, |z| = 3", 1.3, -2.7000000000000002, 0.59999999999999998, -2, 2.2000000000000002, -28.76523994965237979883, -108.0801618398122007969},
+    {"row 1 near the cut (a - b = 6)", -24.199999999999999, -30.199999999999999, -58.299999999999997, 1.25, -0.050000000000000003, 1.083164416439420959054e-13, 3.2088882092513382713e-13},
+    {"row 2 near the cut (a - b = 1)", -28.100000000000001, -29.100000000000001, -53.700000000000003, 1.8999999999999999, -0.089999999999999997, 2.750902923775158423587e-9, 4.938173956068707979516e-9},
+    {"row 3 near the cut (a - b = 3)", -27.100000000000001, -30.100000000000001, -66.900000000000006, 1.8500000000000001, 0.040000000000000001, -4.707525863267264184928e-11, -5.220852627030644771524e-12}
 };
 
 static double rel_err(cplx v, double rr, double ri) {
@@ -33,8 +36,9 @@ static double rel_err(cplx v, double rr, double ri) {
 static int run_points(const char *path) {
     std::FILE *f = std::fopen(path, "r");
     char line[512];
-    long n[2] = {0, 0}, bad_cur[2] = {0, 0}, bad_ari[2] = {0, 0}, dd_used[2] = {0, 0}, terms[2] = {0, 0};
-    const char *names[2] = {"A", "C"};
+    const char *names[4] = {"A", "C", "R", "D"};
+    const double thr[4] = {1e-10, 1e-10, 1e-6, 1e-6};
+    long n[4] = {0, 0, 0, 0}, bad_cur[4] = {0, 0, 0, 0}, bad_ari[4] = {0, 0, 0, 0}, dd_used[4] = {0, 0, 0, 0}, terms[4] = {0, 0, 0, 0};
     int i;
     if (!f) {
         std::printf("cannot open %s\n", path);
@@ -52,22 +56,25 @@ static int run_points(const char *path) {
         if (std::sscanf(line, "%c,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &s, &a, &b, &c, &zr, &zi, &rr, &ri) != 8) {
             continue;
         }
-        idx = (s == 'A') ? 0 : 1;
+        idx = (s == 'A') ? 0 : (s == 'C') ? 1 : (s == 'R') ? 2 : 3;
         n[idx]++;
-        if (!(rel_err(ariadne387::inv_z_usual_stop(a, b, c, cplx(zr, zi)), rr, ri) <= 1e-10)) {
+        if (!(rel_err(ariadne387::inv_z_usual_stop(a, b, c, cplx(zr, zi)), rr, ri) <= thr[idx])) {
             bad_cur[idx]++;
         }
         r = ariadne387::hyp2f1_inv_z_ariadne(a, b, c, cplx(zr, zi));
-        if (!(rel_err(r.value, rr, ri) <= 1e-10)) {
+        if (!(rel_err(r.value, rr, ri) <= thr[idx])) {
             bad_ari[idx]++;
         }
         terms[idx] += r.terms;
         dd_used[idx] += r.used_dd ? 1 : 0;
     }
     std::fclose(f);
-    for (i = 0; i < 2; i++) {
-        std::printf("Set %s (%ld points): wrong (>1e-10) usual stop %ld, ariadne %ld | mean terms %.1f | double-double %ld\n",
-                    names[i], n[i], bad_cur[i], bad_ari[i], n[i] ? static_cast<double>(terms[i]) / n[i] : 0.0, dd_used[i]);
+    for (i = 0; i < 4; i++) {
+        if (n[i] == 0) {
+            continue;
+        }
+        std::printf("Set %s (%ld points, threshold %g): wrong usual stop %ld, ariadne %ld | mean terms %.1f | double-double %ld\n",
+                    names[i], n[i], thr[i], bad_cur[i], bad_ari[i], static_cast<double>(terms[i]) / n[i], dd_used[i]);
     }
     return 0;
 }
@@ -97,8 +104,8 @@ int main(int argc, char **argv) {
         }
     }
     std::printf("%d failure(s)\n", failures);
-    if (argc > 1) {
-        run_points(argv[1]);
+    for (i = 1; i < argc; i++) {
+        run_points(argv[i]);
     }
     return failures != 0;
 }

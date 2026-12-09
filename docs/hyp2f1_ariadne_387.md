@@ -59,11 +59,11 @@ The direct form gives `-13.498819765426504-27.997807332604104j` with `kappa` 3.5
 
 ## Step 3: when both forms cancel
 
-For `c = a + b` the factor (1 - z)^(c-a-b) is 1, so the Euler form is the same sum with a and b swapped and has the same `kappa`. For `hyp2f1(-37.25, -29.125, -66.375, 1.2 - 0.05j)`, `kappa` is 1.9e22 in both. If the chosen `kappa` is above 1e6, both forms are summed again in double-double arithmetic, with the parameters of the series computed exactly, and the one with the smaller `kappa` is kept. Double-double has about 32 digits, so the error of a sum is about 1e-32 times its `kappa`.
+For `c = a + b` the factor (1 - z)^(c-a-b) is 1, so the Euler form is the same sum with a and b swapped and has the same `kappa`. For `hyp2f1(-37.25, -29.125, -66.375, 1.2 - 0.05j)`, `kappa` is 1.9e22 in both. If the chosen `kappa` is above 1e6, both forms are evaluated again entirely in double-double arithmetic: the gamma ratios, the powers of -z, the series and, for the Euler form, the parameters c - a and c - b and the factor (1 - z)^(c-a-b). The one with the smaller `kappa` is kept. Double-double has about 32 digits, so the error of a sum is about 1e-32 times its `kappa`.
 
 ## Step 4: when a - b is an integer
 
-The two gamma ratios of Step 2 are not defined when a - b is an integer. DLMF 15.8.8 replaces the sum by a finite part plus a series with logarithms and digamma functions. The program below handles this case in both forms and stops with the same rule. The first example of scipy/xsf#387 (a = 8.5, b = 6.5) goes through it.
+The two gamma ratios of Step 2 are not defined when a - b is an integer. DLMF 15.8.8 replaces the sum by a finite part plus a series with logarithms and digamma functions. The program below handles this case in both forms, with the same stopping rule and the same double-double fallback: the finite part, the series with `log(-z)`, the gamma ratios and the digamma terms are all computed in double-double. The first example of scipy/xsf#387 (a = 8.5, b = 6.5) and the three rows below go through it. In double precision only (gamma and digamma at high precision, the sums in float64) these cases lose every digit; with the sums in about 106 bits they do not.
 
 ## Step 5: the same in C++11
 
@@ -78,57 +78,74 @@ The test checks 6 reference cases (mpmath at 60 digits) and the NaN return for a
 
 ## Results
 
-Cases of scipy/xsf#387 against mpmath at 80 digits, SciPy 1.15.3:
+Cases of scipy/xsf#387 and three rows near the cut z > 1 (from a report on a different implementation, where `a - b` is an integer in all three), against mpmath at 80 digits, SciPy 1.15.3:
 
 | Case | Arguments `(a, b, c, z)` | SciPy relative error | Method relative error | `kappa` of the chosen form | Terms | Double-double |
 |---|---|---:|---:|---:|---:|:---:|
 | 1 | `(8.5, 6.5, -4.25, -1+0.5j)` | 4.8e+08 | 1.1e-15 | 4.1e+01 | 1133 | no |
 | 2 | `(4.3, 4.4, -4.2, -0.9+0.8j)` | 4.0e-03 | 5.8e-16 | 3.9e+01 | 1122 | no |
-| 3 (`c = a + b`) | `(-37.25, -29.125, -66.375, 1.2-0.05j)` | 1.2e+06 | 2.3e-11 | 1.9e+22 | 1298 | yes |
+| 3 (`c = a + b`) | `(-37.25, -29.125, -66.375, 1.2-0.05j)` | 1.2e+06 | 2.4e-11 | 1.9e+22 | 1298 | yes |
+| cut, row 1 (`a - b = 6`) | `(-24.2, -30.2, -58.3, 1.25-0.05j)` | 7.5e+00 | 1.9e-14 | 2.6e+17 | 551 | yes |
+| cut, row 2 (`a - b = 1`) | `(-28.1, -29.1, -53.7, 1.9-0.09j)` | 9.4e-01 | 0 | 2.4e+14 | 280 | yes |
+| cut, row 3 (`a - b = 3`) | `(-27.1, -30.1, -66.9, 1.85+0.04j)` | 1.1e+00 | 3.4e-17 | 7.8e+16 | 310 | yes |
 
 Random points against mpmath at 80 digits (the 40-digit and 80-digit values agree to 1e-12 on every point). A point is wrong when the relative error is above 1e-10.
 
 - Set A: 1000 points with a, b, c in [-10, 10] and 1.1 <= abs(z) <= 4 (seed 387), the family of scipy/xsf#387.
 - Set C: 200 points with a, b in [-60, -5], c = a + b and 1.1 <= abs(z) <= 2 (seed 3870).
+- Set R: 300 points near the cut with a, b in [-40, 10], c in [-70, 20], z = r e^(+-it), r in [1.1, 2], t in [0.001, 0.1], a - b not an integer (seed 3225, threshold 1e-6).
+- Set D: 200 points of the same region with a - b an integer from -6 to 6, not 0 (seed 32250, threshold 1e-6).
 
 | Method | Set A wrong | Set C wrong | Mean terms per point | Double-double used |
 | :--- | :---: | :---: | :---: | :---: |
 | Direct 1/z form with the usual stop (Python emulation) | 38 of 1000 | 56 of 200 | - | - |
 | Direct or Euler form by `kappa`, window stop, double-double | **0** of 1000 | **3** of 200 | 145.0 (A), 308.3 (C) | 0 (A), 64 (C) |
 
+Near the cut (Python):
+
+| Method | Set R wrong | Set D wrong | Mean terms per point | Double-double used |
+| :--- | :---: | :---: | :---: | :---: |
+| Direct 1/z form with the usual stop (Python emulation) | 41 of 300 | 42 of 200 | - | - |
+| Direct or Euler form by `kappa`, window stop, double-double | **0** of 300 | **0** of 200 | 448.9 (R), 237.7 (D) | 40 (R), 39 (D) |
+
 The C++ version gives the same on the same points (compiled with `zig c++`, `-std=c++11 -O2`):
 
 | | Python | C++ |
 | :--- | :---: | :---: |
-| Set A, usual stop wrong | 38 | 40 |
-| Set A, method wrong | 0 | 0 |
-| Set A, mean terms | 145.0 | 145.0 |
-| Set C, usual stop wrong | 56 | 57 |
-| Set C, method wrong | 3 | 3 |
-| Set C, mean terms / double-double points | 308.3 / 64 | 308.3 / 64 |
+| Set A, usual stop wrong / method wrong | 38 / 0 | 40 / 0 |
+| Set C, usual stop wrong / method wrong | 56 / 3 | 57 / 3 |
+| Set R, usual stop wrong / method wrong | 41 / 0 | 41 / 0 |
+| Set D, usual stop wrong / method wrong | 42 / 0 | 46 / 0 |
+| Mean terms A, C, R, D | 145.0, 308.3, 448.9, 237.7 | 145.0, 308.3, 448.9, 236.7 |
+| Double-double points A, C, R, D | 0, 64, 40, 39 | 0, 64, 40, 39 |
+| Cut rows 1, 2, 3, relative error | 1.9e-14, 0, 3.4e-17 | 1.9e-14, 0, 3.1e-16 |
 
-The usual stop differs by 2 and 1 points, which sit near the 1e-10 threshold; `std::lgamma` and the digamma of the header are not identical to those of mpmath.
+The usual stop differs by a few points, which sit near the thresholds; `std::lgamma` and the digamma of the header are not identical to those of mpmath. The header has its own double-double exponential, logarithm, sine and cosine, log Gamma (Stirling after a shift to 40, reflection for negative arguments) and digamma; each was compared with mpmath at 60 digits, with a largest relative error between 4e-30 and 1e-27.
 
-The 3 wrong points of Set C have `kappa` between 8.9e+23 and 4.0e+28 and relative errors between 6.4e-10 and 1.6e-04, about 1e-32 times `kappa`: double-double does not have enough digits for them.
+The 3 wrong points of Set C have `kappa` between 8.9e+23 and 4.0e+28 and relative errors between 1.2e-09 and 1.6e-04, about 1e-32 times `kappa`: double-double does not have enough digits for them. Case 3 has an error of 2.4e-11 for the same reason: `kappa` is 1.9e22.
 
 ## Details
 
 ### Limits
 
 - Only abs(z) >= 1.1, where `xsf` uses the 1/z transformation. The cases abs(z) < 1.1 are not touched.
-- The Python program uses mpmath for the gamma ratios, the logarithm of -z and the digamma functions. The C++ header uses `std::lgamma` and its own digamma; with `kappa` far above 1e22 their accuracy has not been checked.
+- In the double-precision path the Python program takes the gamma ratios, the logarithm of -z and the digamma functions from mpmath; the double-double path does not use mpmath. The C++ header uses `std::lgamma` and its own digamma in double precision.
 - Neither version is a patch for `xsf`: inside `xsf` the gamma and digamma of the library would be used.
 - The prefactors (gamma ratios, powers of -z) are computed in double precision after the mpmath value is converted. For `kappa` above 1e22 this may limit the accuracy as much as the double-double sums do; it has not been separated.
-- The cases with a - b an integer (DLMF 15.8.8) are checked on single cases (case 1 and the two limiting cases of the C++ test); they are not in Set A or Set C.
+- The cases with a - b an integer (DLMF 15.8.8) are in Set D and in the three rows near the cut; only for a - b from -6 to 6.
 - The sets are random: they show that the method works on these points, not on every input.
 - "Direct 1/z form with the usual stop" is a Python emulation of the 1/z branch of `xsf/hyp2f1.h` (stop at the first term below 1e-15 times the sum, 3000 terms at most), not the compiled library. I have not compared it with the compiled code point by point.
 
 ### The Python program
 
-Save as `benchmark_387.py` (needs `mpmath` and `scipy`) and run `python benchmark_387.py`. It prints the three cases and the two sets.
+Save as `benchmark_387.py` (needs `mpmath` and `scipy`) and run `python benchmark_387.py`. It prints the six cases of the Results section and the four sets.
 
 ```python
-import cmath, math, random
+import cmath
+import math
+import random
+from fractions import Fraction
+
 import mpmath as mp
 from scipy.special import hyp2f1
 
@@ -138,58 +155,346 @@ WINDOW = 5
 TAU = 100.0
 KAPPA_DD = 1e6
 
-def ts(a, b):
-    s = a + b; bb = s - a; return s, (a - (s - bb)) + (b - bb)
-def qts(a, b):
-    s = a + b; return s, b - (s - a)
-def sp(a):
-    c = 134217729.0 * a; h = c - (c - a); return h, a - h
-def tp(a, b):
-    p = a * b; ah, al = sp(a); bh, bl = sp(b)
-    return p, ((ah * bh - p) + ah * bl + al * bh) + al * bl
+def two_sum(a, b):
+    s = a + b
+    v = s - a
+    return (s, (a - (s - v)) + (b - v))
+
+def veltkamp(a):
+    c = 134217729.0 * a
+    hi = c - (c - a)
+    return hi, a - hi
+
+def two_prod(a, b):
+    p = a * b
+    ah, al = veltkamp(a)
+    bh, bl = veltkamp(b)
+    return (p, ((ah * bh - p) + ah * bl + al * bh) + al * bl)
+
 def add(x, y):
-    s, e = ts(x[0], y[0]); t, f = ts(x[1], y[1]); e += t; s, e = qts(s, e); e += f; return qts(s, e)
-def neg(x): return (-x[0], -x[1])
+    s, e = two_sum(x[0], y[0])
+    return two_sum(s, e + x[1] + y[1])
+
+def neg(x):
+    return (-x[0], -x[1])
+
 def mul(x, y):
-    p, e = tp(x[0], y[0]); e += x[0] * y[1] + x[1] * y[0]; return qts(p, e)
+    p, e = two_prod(x[0], y[0])
+    return two_sum(p, e + x[0] * y[1] + x[1] * y[0])
+
 def div(x, y):
-    q1 = x[0] / y[0]; r = add(x, neg(mul((q1, 0.0), y)))
-    q2 = r[0] / y[0]; r = add(r, neg(mul((q2, 0.0), y)))
-    q3 = r[0] / y[0]; s = qts(q1, q2); return add(s, (q3, 0.0))
-def cmul(x, y):
-    return (add(mul(x[0], y[0]), neg(mul(x[1], y[1]))), add(mul(x[0], y[1]), mul(x[1], y[0])))
-def cadd(x, y): return (add(x[0], y[0]), add(x[1], y[1]))
-def cabs(x): return math.hypot(x[0][0], x[1][0])
+    q1 = x[0] / y[0]
+    r = add(x, neg(mul((q1, 0.0), y)))
+    q2 = r[0] / y[0]
+    r = add(r, neg(mul((q2, 0.0), y)))
+    q3 = r[0] / y[0]
+    return add(two_sum(q1, q2), (q3, 0.0))
 
-def inv_z_dd(z):
-    zr, zi = (z.real, 0.0), (z.imag, 0.0)
-    den = add(mul(zr, zr), mul(zi, zi))
-    return (div(zr, den), div(neg(zi), den))
+def cmul(a, b):
+    return (add(mul(a[0], b[0]), neg(mul(a[1], b[1]))), add(mul(a[0], b[1]), mul(a[1], b[0])))
 
-def ser_dd(p1, p2, q1, w_dd, M=WINDOW, MAXIT=MAXIT, EPS=EPS):
-    one = ((1.0, 0.0), (0.0, 0.0))
-    t = one; s = one; sa = 1.0
-    kmin = math.ceil(max(abs(p1[0]), abs(p2[0]), abs(q1[0]))) + 1
-    streak = 0; prevabs = None
-    for n in range(MAXIT):
-        fn = (float(n), 0.0)
-        an = add(p1, fn); bn = add(p2, fn); cn = add(q1, fn)
-        den = mul(cn, (float(n + 1), 0.0))
-        if den[0] == 0:
-            break
-        f = div(mul(an, bn), den)
-        t = cmul(cmul(t, (f, (0.0, 0.0))), w_dd)
-        s = cadd(s, t); sa += cabs(t)
-        if n >= kmin and cabs(t) <= EPS * cabs(s) and cabs(t) <= EPS * sa and (prevabs is None or cabs(t) < prevabs):
+def cadd(a, b):
+    return (add(a[0], b[0]), add(a[1], b[1]))
+
+def cabs(a):
+    return math.hypot(a[0][0], a[1][0])
+
+LN2 = (0.6931471805599453, 2.3190468138462996e-17)
+EULER_DD = (0.5772156649015329, -4.942915152430649e-18)
+PI_DD = (3.141592653589793, 1.2246467991473532e-16)
+HALF_PI_DD = (1.5707963267948966, 6.123233995736766e-17)
+LN_PI_DD = (1.1447298858494002, 1.0265951162707826e-17)
+HALF_LN_2PI_DD = (0.9189385332046728, -3.8782941580672414e-17)
+ONE = (1.0, 0.0)
+
+def exp_dd(x):
+    k = round(x[0] / LN2[0])
+    r = add(x, neg(mul((float(k), 0.0), LN2)))
+    r = (r[0] / 64.0, r[1] / 64.0)
+    term, s = (1.0, 0.0), (1.0, 0.0)
+    for i in range(1, 18):
+        term = div(mul(term, r), (float(i), 0.0))
+        s = add(s, term)
+    for _ in range(6):
+        s = mul(s, s)
+    return (math.ldexp(s[0], k), math.ldexp(s[1], k))
+
+def log_dd(a):
+    y = math.log(a[0])
+    return add((y, 0.0), add(mul(a, exp_dd((-y, 0.0))), (-1.0, 0.0)))
+
+def sincos_small(t):
+    t2 = mul(t, t)
+    s, c = t, ONE
+    st, ct = t, ONE
+    for i in range(1, 15):
+        st = neg(div(mul(st, t2), (float(2 * i * (2 * i + 1)), 0.0)))
+        ct = neg(div(mul(ct, t2), (float((2 * i - 1) * 2 * i), 0.0)))
+        s, c = add(s, st), add(c, ct)
+    return s, c
+
+def sincos_arg(t):
+    k = round(t[0] / HALF_PI_DD[0])
+    r = add(t, neg(mul((float(k), 0.0), HALF_PI_DD)))
+    s, c = sincos_small(r)
+    q = k % 4
+    if q == 0:
+        return s, c
+    if q == 1:
+        return c, neg(s)
+    if q == 2:
+        return neg(s), neg(c)
+    return neg(c), s
+
+def arg_dd(x, y):
+    t = math.atan2(y, x)
+    s, c = sincos_arg((t, 0.0))
+    num = add(mul((y, 0.0), c), neg(mul((x, 0.0), s)))
+    den = add(mul((x, 0.0), c), mul((y, 0.0), s))
+    return add((t, 0.0), div(num, den))
+
+def log_neg_z(z):
+    x, y = -z.real, -z.imag
+    r2 = add(two_prod(x, x), two_prod(y, y))
+    lg = log_dd(r2)
+    return (lg[0] / 2.0, lg[1] / 2.0), arg_dd(x, y)
+
+def bernoulli(nmax):
+    B = [Fraction(0)] * (nmax + 1)
+    B[0] = Fraction(1)
+    for m in range(1, nmax + 1):
+        B[m] = -sum(math.comb(m + 1, k) * B[k] for k in range(m)) / (m + 1)
+    return B
+
+def frac_dd(fr):
+    hi = float(fr)
+    return (hi, float(fr - Fraction(hi)))
+
+_B = bernoulli(26)
+LG_COEF = [frac_dd(_B[2 * k] / (2 * k * (2 * k - 1))) for k in range(1, 13)]
+PSI_COEF = [frac_dd(_B[2 * k] / (2 * k)) for k in range(1, 13)]
+SHIFT = 40.0
+
+def is_pole(x):
+    return x[0] <= 0.0 and x[1] == 0.0 and x[0] == math.floor(x[0])
+
+def lgamma_pos(x):
+    prod = ONE
+    while x[0] < SHIFT:
+        prod = mul(prod, x)
+        x = add(x, ONE)
+    xi = div(ONE, x)
+    x2 = mul(xi, xi)
+    lg = add(mul(add(x, (-0.5, 0.0)), log_dd(x)), neg(x))
+    lg = add(lg, HALF_LN_2PI_DD)
+    term = xi
+    for c in LG_COEF:
+        lg = add(lg, mul(c, term))
+        term = mul(term, x2)
+    return add(lg, neg(log_dd(prod)))
+
+def sin_pi(x):
+    fl = math.floor(x[0] / 2.0) * 2.0
+    r = add(x, (-fl, 0.0))
+    return sincos_arg(mul(PI_DD, r))[0]
+
+def lgamma_signed(x):
+    if x[0] > 0.0:
+        return lgamma_pos(x), 1.0
+    sn = sin_pi(x)
+    lg = add(add(LN_PI_DD, neg(log_dd(sn if sn[0] > 0 else neg(sn)))), neg(lgamma_pos(add(ONE, neg(x)))))
+    return lg, (1.0 if sn[0] > 0.0 else -1.0)
+
+def gamma_ratio(nums, dens):
+    lg = (0.0, 0.0)
+    sg = 1.0
+    for x in nums:
+        if is_pole(x):
+            return None
+        l, s = lgamma_signed(x)
+        lg = add(lg, l)
+        sg *= s
+    for x in dens:
+        if is_pole(x):
+            return ((0.0, 0.0), 1.0)
+        l, s = lgamma_signed(x)
+        lg = add(lg, neg(l))
+        sg *= s
+    return exp_dd(lg), sg
+
+def digamma(x):
+    if x[0] <= 0.0:
+        sn, cs = sincos_arg(mul(PI_DD, add(x, (-math.floor(x[0] / 2.0) * 2.0, 0.0))))
+        cot = div(cs, sn)
+        return add(digamma(add(ONE, neg(x))), neg(mul(PI_DD, cot)))
+    acc = (0.0, 0.0)
+    while x[0] < SHIFT:
+        acc = add(acc, neg(div(ONE, x)))
+        x = add(x, ONE)
+    xi = div(ONE, x)
+    x2 = mul(xi, xi)
+    ps = add(log_dd(x), neg(mul((0.5, 0.0), xi)))
+    term = x2
+    for c in PSI_COEF:
+        ps = add(ps, neg(mul(c, term)))
+        term = mul(term, x2)
+    return add(ps, acc)
+
+def ddf(v):
+    return (float(v), 0.0)
+
+def cexp_scaled(scale, L):
+    sre = mul(scale, L[0])
+    sim = mul(scale, L[1])
+    mag = exp_dd(sre)
+    s, c = sincos_arg(sim)
+    return (mul(mag, c), mul(mag, s))
+
+
+def log_cplx(x, y):
+    t = math.atan2(y[0], x[0])
+    sn, cs = sincos_arg((t, 0.0))
+    num = add(mul(y, cs), neg(mul(x, sn)))
+    den = add(mul(x, cs), mul(y, sn))
+    r2 = add(mul(x, x), mul(y, y))
+    lg = log_dd(r2)
+    return (lg[0] / 2.0, lg[1] / 2.0), add((t, 0.0), div(num, den))
+
+def limiting_dd(Bd, Cd, m, inv, L, window, eps, maxit):
+    Bm = add(Bd, ddf(m))
+    CmB = add(Cd, neg(Bd))
+    CmBm = add(CmB, neg(ddf(m)))
+    fin = ((0.0, 0.0), (0.0, 0.0))
+    sa_fin = 0.0
+    if m >= 1:
+        gr = gamma_ratio([Cd, ddf(m)], [Bm, CmB])
+        if gr is None:
+            return None
+        mag, sg = gr
+        pref = cexp_scaled(neg(Bd), L)
+        sc = mul(mag, (sg, 0.0))
+        pref = (mul(sc, pref[0]), mul(sc, pref[1]))
+        t = (ONE, (0.0, 0.0))
+        s = t
+        sa = 1.0
+        for k in range(m - 1):
+            f = div(mul(add(Bd, ddf(k)), add(add(Bd, neg(Cd)), ddf(1 + k))), mul(ddf(1 - m + k), ddf(k + 1)))
+            t = cmul(cmul(t, (f, (0.0, 0.0))), inv)
+            s = cadd(s, t)
+            sa += cabs(t)
+        fin = cmul(pref, s)
+        sa_fin = cabs(pref) * sa
+    gr = gamma_ratio([Cd], [Bd, CmBm, ddf(m + 1)])
+    if gr is None:
+        return None
+    mag, sg = gr
+    if m % 2:
+        sg = -sg
+    pref_inf = cexp_scaled(neg(Bm), L)
+    sc = mul(mag, (sg, 0.0))
+    pref_inf = (mul(sc, pref_inf[0]), mul(sc, pref_inf[1]))
+    p1 = digamma(ddf(m + 1))
+    p2 = digamma(ONE)
+    p3 = digamma(Bm)
+    p4 = digamma(CmBm)
+    h0 = add(add(add(p1, p2), neg(p3)), neg(p4))
+    s = (add(h0, L[0]), L[1])
+    sa = cabs(s)
+    t = (ONE, (0.0, 0.0))
+    kmin = math.ceil(max(abs(Bm[0]), abs(Bd[0] - Cd[0] + m + 1), m + 1)) + 1
+    streak = 0
+    prev = None
+    for k in range(maxit):
+        f = div(mul(add(Bm, ddf(k)), add(add(Bd, neg(Cd)), ddf(m + 1 + k))), mul(ddf(m + 1 + k), ddf(k + 1)))
+        t = cmul(cmul(t, (f, (0.0, 0.0))), inv)
+        p1 = add(p1, div(ONE, ddf(m + k + 1)))
+        p2 = add(p2, div(ONE, ddf(k + 1)))
+        p3 = add(p3, div(ONE, add(Bm, ddf(k))))
+        p4 = add(p4, neg(div(ONE, add(CmBm, ddf(-k - 1)))))
+        dk = add(add(add(p1, p2), neg(p3)), neg(p4))
+        term = cmul(t, (add(dk, L[0]), L[1]))
+        s = cadd(s, term)
+        ta = cabs(term)
+        sa += ta
+        if k >= kmin and ta <= eps * cabs(s) and ta <= eps * sa and (prev is None or ta < prev):
             streak += 1
-            if streak >= M:
+            if streak >= window:
                 break
         else:
             streak = 0
-        prevabs = cabs(t)
-    sv = complex(s[0][0], s[1][0])
-    k = sa / abs(sv) if abs(sv) > 0 else float('inf')
-    return sv, k, n + 1
+        prev = ta
+    val = cadd(fin, cmul(pref_inf, s))
+    return val, sa_fin + cabs(pref_inf) * sa, m + k + 1
+
+def series_dd_full(p1, p2, q1, w, window, eps, maxit):
+    t = (ONE, (0.0, 0.0))
+    s = t
+    sa = 1.0
+    kmin = math.ceil(max(abs(p1[0]), abs(p2[0]), abs(q1[0]))) + 1
+    streak = 0
+    prev = None
+    for n in range(maxit):
+        fn = ddf(n)
+        den = mul(add(q1, fn), ddf(n + 1))
+        if den[0] == 0:
+            break
+        f = div(mul(add(p1, fn), add(p2, fn)), den)
+        t = cmul(cmul(t, (f, (0.0, 0.0))), w)
+        s = cadd(s, t)
+        ta = cabs(t)
+        sa += ta
+        if n >= kmin and ta <= eps * cabs(s) and ta <= eps * sa and (prev is None or ta < prev):
+            streak += 1
+            if streak >= window:
+                break
+        else:
+            streak = 0
+        prev = ta
+    return s, sa, n + 1
+
+def form_dd_true(a, b, c, z, euler, window=5, eps=1e-15, maxit=3000):
+    Cd = ddf(c)
+    if euler:
+        Ad = add(Cd, neg(ddf(a)))
+        Bd = add(Cd, neg(ddf(b)))
+    else:
+        Ad, Bd = ddf(a), ddf(b)
+    x, y = (z.real, 0.0), (z.imag, 0.0)
+    d = add(mul(x, x), mul(y, y))
+    inv = (div(x, d), div(neg(y), d))
+    L = log_neg_z(z)
+    diff = Ad[0] - Bd[0]
+    if abs(diff - round(diff)) < 1e-12:
+        if Bd[0] > Ad[0]:
+            Ad, Bd = Bd, Ad
+        res = limiting_dd(Bd, Cd, int(round(Ad[0] - Bd[0])), inv, L, window, eps, maxit)
+        if res is None:
+            return complex("nan"), float("inf"), 0
+        val, tot, n = res
+    else:
+        g1 = gamma_ratio([Cd, add(Bd, neg(Ad))], [Bd, add(Cd, neg(Ad))])
+        g2 = gamma_ratio([Cd, add(Ad, neg(Bd))], [Ad, add(Cd, neg(Bd))])
+        if g1 is None or g2 is None:
+            return complex("nan"), float("inf"), 0
+        P1 = cexp_scaled(neg(Ad), L)
+        P2 = cexp_scaled(neg(Bd), L)
+        s1c = mul(g1[0], (g1[1], 0.0))
+        s2c = mul(g2[0], (g2[1], 0.0))
+        P1 = (mul(s1c, P1[0]), mul(s1c, P1[1]))
+        P2 = (mul(s2c, P2[0]), mul(s2c, P2[1]))
+        S1, sa1, n1 = series_dd_full(Ad, add(add(Ad, neg(Cd)), ONE), add(add(Ad, neg(Bd)), ONE), inv, window, eps, maxit)
+        S2, sa2, n2 = series_dd_full(Bd, add(add(Bd, neg(Cd)), ONE), add(add(Bd, neg(Ad)), ONE), inv, window, eps, maxit)
+        val = cadd(cmul(P1, S1), cmul(P2, S2))
+        tot = cabs(P1) * sa1 + cabs(P2) * sa2
+        n = n1 + n2
+    vh = math.hypot(val[0][0], val[1][0])
+    kappa = tot / vh if vh > 0 else float("inf")
+    if euler:
+        e = add(add(Cd, neg(ddf(a))), neg(ddf(b)))
+        l1 = log_cplx(add(ONE, neg(x)), neg(y))
+        pe = cexp_scaled(e, l1)
+        val = cmul(pe, val)
+    return complex(val[0][0], val[1][0]), kappa, n
 
 def ser(p1, p2, q1, w, mode):
     t = s = 1 + 0j
@@ -213,7 +518,7 @@ def ser(p1, p2, q1, w, mode):
             prev = abs(t)
     return s, (sa / abs(s) if abs(s) > 0 else float("inf")), n + 1
 
-def dlmf_15_8_2(a, b, c, z, mode, use_dd=False):
+def dlmf_15_8_2(a, b, c, z, mode):
     mp.mp.dps = 50
     diff = a - b
     if abs(diff - round(diff)) < 1e-12:
@@ -269,16 +574,9 @@ def dlmf_15_8_2(a, b, c, z, mode, use_dd=False):
     p1 = g1 * cmath.exp(-a * cmath.log(-z))
     p2 = g2 * cmath.exp(-b * cmath.log(-z))
 
-    if not use_dd:
-        w = 1.0 / z
-        s1, k1, n1 = ser(a, a - c + 1.0, a - b + 1.0, w, mode)
-        s2, k2, n2 = ser(b, b - c + 1.0, b - a + 1.0, w, mode)
-    else:
-        w = inv_z_dd(z)
-        a_dd, b_dd, c_dd = (a, 0.0), (b, 0.0), (c, 0.0)
-        one = (1.0, 0.0)
-        s1, k1, n1 = ser_dd(a_dd, add(add(a_dd, neg(c_dd)), one), add(add(a_dd, neg(b_dd)), one), w)
-        s2, k2, n2 = ser_dd(b_dd, add(add(b_dd, neg(c_dd)), one), add(add(b_dd, neg(a_dd)), one), w)
+    w = 1.0 / z
+    s1, k1, n1 = ser(a, a - c + 1.0, a - b + 1.0, w, mode)
+    s2, k2, n2 = ser(b, b - c + 1.0, b - a + 1.0, w, mode)
 
     t1, t2 = p1 * s1, p2 * s2
     val = t1 + t2
@@ -286,27 +584,28 @@ def dlmf_15_8_2(a, b, c, z, mode, use_dd=False):
     kappa = tot_abs / abs(val) if abs(val) > 0 else float("inf")
     return val, kappa, n1 + n2
 
-def order_direct(a, b, c, z, mode, use_dd=False):
-    return dlmf_15_8_2(a, b, c, z, mode, use_dd)
+def order_direct(a, b, c, z, mode):
+    return dlmf_15_8_2(a, b, c, z, mode)
 
-def order_euler(a, b, c, z, mode, use_dd=False):
+def order_euler(a, b, c, z, mode):
     pref = cmath.exp((c - a - b) * cmath.log(1.0 - z))
-    val, k, n = dlmf_15_8_2(c - a, c - b, c, z, mode, use_dd)
+    val, k, n = dlmf_15_8_2(c - a, c - b, c, z, mode)
     return pref * val, k, n
 
 def current(a, b, c, z):
     return order_direct(a, b, c, z, "xsf")[0]
 
+
 def ariadne_387(a, b, c, z):
-    r1, k1, n1 = order_direct(a, b, c, z, "ariadne", False)
+    r1, k1, n1 = order_direct(a, b, c, z, "ariadne")
     if k1 <= TAU and math.isfinite(k1):
         return r1, k1, n1, False
-    r2, k2, n2 = order_euler(a, b, c, z, "ariadne", False)
+    r2, k2, n2 = order_euler(a, b, c, z, "ariadne")
     r, k = (r1, k1) if k1 <= k2 else (r2, k2)
     if k > KAPPA_DD or not math.isfinite(k):
-        d1 = order_direct(a, b, c, z, "ariadne", True)
-        d2 = order_euler(a, b, c, z, "ariadne", True)
-        d = d1 if d1[1] <= d2[1] else d2
+        d1 = form_dd_true(a, b, c, z, False)
+        d2 = form_dd_true(a, b, c, z, True)
+        d = d1 if (math.isfinite(d1[1]) and d1[1] <= d2[1]) or not math.isfinite(d2[1]) else d2
         return d[0], d[1], n1 + n2 + d1[2] + d2[2], True
     return r, k, n1 + n2, False
 
@@ -317,67 +616,81 @@ def refval(a, b, c, z):
         v.append(complex(mp.hyp2f1(a, b, c, z)))
     return v[1], abs(v[0] - v[1]) <= 1e-12 * abs(v[1])
 
-if __name__ == "__main__":
-    cases = [
-        ("issue #387 case 1", 8.5, 6.5, -4.25, -1 + 0.5j),
-        ("issue #387 case 2", 4.3, 4.4, -4.2, -0.9 + 0.8j),
-        ("issue #387 case 3 (c = a + b)", -37.25, -29.125, -66.375, 1.2 - 0.05j),
-    ]
-    for label, a, b, c, z in cases:
-        ref, _ = refval(a, b, c, z)
-        sc = hyp2f1(a, b, c, z)
-        ar, k, n, dd = ariadne_387(a, b, c, z)
-        print(f"{label}:")
-        print(f"  scipy   : {sc} (err {abs(sc - ref)/abs(ref):.1e})")
-        print(f"  mpmath  : {ref}")
-        print(f"  ariadne : {ar} (err {abs(ar - ref)/abs(ref):.1e} | kappa={k:.1e}, terms={n}, dd={dd})\n")
-    rnd = random.Random(387)
-    bad = dict(current=0, ariadne=0)
-    terms = 0
-    used_dd = 0
-    valid = 0
+def set_a(rnd):
+    pts = []
     for _ in range(1000):
         a, b, c = (rnd.uniform(-10, 10) for _ in range(3))
         if abs(a - b - round(a - b)) < 1e-8:
             continue
         r_abs = rnd.uniform(1.1, 4.0)
         th = rnd.uniform(-math.pi, math.pi)
-        z = complex(r_abs * math.cos(th), r_abs * math.sin(th))
-        ref, ok = refval(a, b, c, z)
-        if not ok or abs(ref) == 0:
-            continue
-        valid += 1
-        err = lambda val: abs(val - ref) / abs(ref)
-        bad["current"] += not err(current(a, b, c, z)) <= 1e-10
-        ar, _, n, dd = ariadne_387(a, b, c, z)
-        bad["ariadne"] += not err(ar) <= 1e-10
-        terms += n
-        used_dd += dd
-    print(f"Set A ({valid} points) | wrong (>1e-10): {bad} | mean terms: {terms/valid:.1f} | double-double: {used_dd}")
+        pts.append((a, b, c, complex(r_abs * math.cos(th), r_abs * math.sin(th))))
+    return pts
 
-    rnd = random.Random(3870)
-    bad = dict(current=0, ariadne=0)
-    terms = 0
-    used_dd = 0
-    valid = 0
+def set_c(rnd):
+    pts = []
     for _ in range(200):
         a = rnd.uniform(-60, -5)
         b = rnd.uniform(-60, -5)
         if abs(a - b - round(a - b)) < 1e-6:
             continue
-        c = a + b
         r_abs = rnd.uniform(1.1, 2.0)
         th = rnd.uniform(-math.pi, math.pi)
-        z = complex(r_abs * math.cos(th), r_abs * math.sin(th))
-        ref, ok = refval(a, b, c, z)
-        if not ok or abs(ref) == 0:
+        pts.append((a, b, a + b, complex(r_abs * math.cos(th), r_abs * math.sin(th))))
+    return pts
+
+def set_r(rnd):
+    pts = []
+    for _ in range(300):
+        a, b, c = rnd.uniform(-40, 10), rnd.uniform(-40, 10), rnd.uniform(-70, 20)
+        if abs(a - b - round(a - b)) < 1e-6:
             continue
-        valid += 1
-        err = lambda val: abs(val - ref) / abs(ref)
-        bad["current"] += not err(current(a, b, c, z)) <= 1e-10
-        ar, _, n, dd = ariadne_387(a, b, c, z)
-        bad["ariadne"] += not err(ar) <= 1e-10
-        terms += n
-        used_dd += dd
-    print(f"Set C ({valid} points) | wrong (>1e-10): {bad} | mean terms: {terms/valid:.1f} | double-double: {used_dd}")
+        z = rnd.uniform(1.1, 2.0) * cmath.exp(1j * rnd.uniform(0.001, 0.1) * rnd.choice([-1, 1]))
+        pts.append((a, b, c, z))
+    return pts
+
+def set_d(rnd):
+    pts = []
+    for _ in range(200):
+        a = rnd.uniform(-40, 10)
+        k = rnd.choice([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6])
+        c = rnd.uniform(-70, 20)
+        if abs(c - round(c)) < 1e-6:
+            continue
+        z = rnd.uniform(1.1, 2.0) * cmath.exp(1j * rnd.uniform(0.001, 0.1) * rnd.choice([-1, 1]))
+        pts.append((a, a - k, c, z))
+    return pts
+
+if __name__ == "__main__":
+    cases = [
+        ("scipy/xsf#387 case 1", 8.5, 6.5, -4.25, -1 + 0.5j),
+        ("scipy/xsf#387 case 2", 4.3, 4.4, -4.2, -0.9 + 0.8j),
+        ("scipy/xsf#387 case 3 (c = a + b)", -37.25, -29.125, -66.375, 1.2 - 0.05j),
+        ("near the cut, row 1 (a - b = 6)", -24.2, -30.2, -58.3, 1.25 - 0.05j),
+        ("near the cut, row 2 (a - b = 1)", -28.1, -29.1, -53.7, 1.9 - 0.09j),
+        ("near the cut, row 3 (a - b = 3)", -27.1, -30.1, -66.9, 1.85 + 0.04j),
+    ]
+    for label, a, b, c, z in cases:
+        ref, _ = refval(a, b, c, z)
+        sc = hyp2f1(a, b, c, z)
+        ar, k, n, dd = ariadne_387(a, b, c, z)
+        print(f"{label}: SciPy error {abs(sc - ref) / abs(ref):.1e} | method error {abs(ar - ref) / abs(ref):.1e} "
+              f"(kappa {k:.1e}, terms {n}, double-double {dd})")
+    sets = [("A", set_a, random.Random(387), 1e-10), ("C", set_c, random.Random(3870), 1e-10),
+            ("R", set_r, random.Random(3225), 1e-6), ("D", set_d, random.Random(32250), 1e-6)]
+    for name, gen, rnd, thr in sets:
+        bad = dict(usual_stop=0, method=0)
+        terms = used_dd = valid = 0
+        for a, b, c, z in gen(rnd):
+            ref, ok = refval(a, b, c, z)
+            if not ok or abs(ref) == 0:
+                continue
+            valid += 1
+            err = lambda val: abs(val - ref) / abs(ref)
+            bad["usual_stop"] += not err(current(a, b, c, z)) <= thr
+            ar, _, n, dd = ariadne_387(a, b, c, z)
+            bad["method"] += not err(ar) <= thr
+            terms += n
+            used_dd += dd
+        print(f"Set {name} ({valid} points, threshold {thr:g}): wrong {bad} | mean terms {terms / valid:.1f} | double-double {used_dd}")
 ```
