@@ -62,6 +62,7 @@ nav:
   - Numerics:
       - "Float32 sums over outer axes": float32_outer_sum.md
       - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
+      - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
       - "Bode diagrams from a table": bode_from_a_table.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
