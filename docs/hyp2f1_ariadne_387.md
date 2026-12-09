@@ -65,6 +65,17 @@ For `c = a + b` the factor (1 - z)^(c-a-b) is 1, so the Euler form is the same s
 
 The two gamma ratios of Step 2 are not defined when a - b is an integer. DLMF 15.8.8 replaces the sum by a finite part plus a series with logarithms and digamma functions. The program below handles this case in both forms and stops with the same rule. The first example of scipy/xsf#387 (a = 8.5, b = 6.5) goes through it.
 
+## Step 5: the same in C++11
+
+The same method is a header-only C++11 file with no dependency: `hyp2f1_ariadne_387.hpp`, a test `main.cpp` and the random points `points_387.csv` are in [scripts/hyp2f1_ariadne_387](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/hyp2f1_ariadne_387). It computes the gamma ratios with `std::lgamma` and has its own digamma, so it does not need mpmath.
+
+```bash
+g++ -O2 -std=c++11 -Wall -Wextra main.cpp -o test_387
+./test_387 points_387.csv
+```
+
+The test checks 6 reference cases (mpmath at 60 digits) and the NaN return for abs(z) < 1.1. The 3 cases of scipy/xsf#387 and 3 more (a - b = 1, a - b = 3, generic parameters with abs(z) = 3) pass with a relative error of 3.5e-15, 9.3e-15, 3.2e-11, 2.0e-15, 2.2e-15 and 1.9e-16. Do not use `-ffast-math`: the double-double sums need strict IEEE-754 arithmetic.
+
 ## Results
 
 Cases of scipy/xsf#387 against mpmath at 80 digits, SciPy 1.15.3:
@@ -85,6 +96,19 @@ Random points against mpmath at 80 digits (the 40-digit and 80-digit values agre
 | Direct 1/z form with the usual stop (Python emulation) | 38 of 1000 | 56 of 200 | - | - |
 | Direct or Euler form by `kappa`, window stop, double-double | **0** of 1000 | **3** of 200 | 145.0 (A), 308.3 (C) | 0 (A), 64 (C) |
 
+The C++ version gives the same on the same points (compiled with `zig c++`, `-std=c++11 -O2`):
+
+| | Python | C++ |
+| :--- | :---: | :---: |
+| Set A, usual stop wrong | 38 | 40 |
+| Set A, method wrong | 0 | 0 |
+| Set A, mean terms | 145.0 | 145.0 |
+| Set C, usual stop wrong | 56 | 57 |
+| Set C, method wrong | 3 | 3 |
+| Set C, mean terms / double-double points | 308.3 / 64 | 308.3 / 64 |
+
+The usual stop differs by 2 and 1 points, which sit near the 1e-10 threshold; `std::lgamma` and the digamma of the header are not identical to those of mpmath.
+
 The 3 wrong points of Set C have `kappa` between 8.9e+23 and 4.0e+28 and relative errors between 6.4e-10 and 1.6e-04, about 1e-32 times `kappa`: double-double does not have enough digits for them.
 
 ## Details
@@ -92,9 +116,10 @@ The 3 wrong points of Set C have `kappa` between 8.9e+23 and 4.0e+28 and relativ
 ### Limits
 
 - Only abs(z) >= 1.1, where `xsf` uses the 1/z transformation. The cases abs(z) < 1.1 are not touched.
-- The program uses mpmath for the gamma ratios, the logarithm of -z and the digamma functions, so it is not a standalone version. A C version needs its own gamma and digamma and has not been written.
+- The Python program uses mpmath for the gamma ratios, the logarithm of -z and the digamma functions. The C++ header uses `std::lgamma` and its own digamma; with `kappa` far above 1e22 their accuracy has not been checked.
+- Neither version is a patch for `xsf`: inside `xsf` the gamma and digamma of the library would be used.
 - The prefactors (gamma ratios, powers of -z) are computed in double precision after the mpmath value is converted. For `kappa` above 1e22 this may limit the accuracy as much as the double-double sums do; it has not been separated.
-- The cases with a - b an integer (DLMF 15.8.8) are checked only on case 1; they are not in Set A or Set C.
+- The cases with a - b an integer (DLMF 15.8.8) are checked on single cases (case 1 and the two limiting cases of the C++ test); they are not in Set A or Set C.
 - The sets are random: they show that the method works on these points, not on every input.
 - "Direct 1/z form with the usual stop" is a Python emulation of the 1/z branch of `xsf/hyp2f1.h` (stop at the first term below 1e-15 times the sum, 3000 terms at most), not the compiled library. I have not compared it with the compiled code point by point.
 
