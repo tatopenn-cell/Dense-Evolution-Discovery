@@ -65,6 +65,7 @@ nav:
       - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
       - "hyp2f1 for abs(z) >= 1.1: the 1/z transformation": hyp2f1_ariadne_387.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
+      - "kickmix: the phase 1/sqrt(x)": kickmix_invsqrt.md
       - "Bode diagrams from a table": bode_from_a_table.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
