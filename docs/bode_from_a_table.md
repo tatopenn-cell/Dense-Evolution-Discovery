@@ -67,17 +67,28 @@ print(np.abs(r["mag_db"] - mag).max(), np.abs(r["phase_deg"] - phase).max())
 
 The two differences are of the order of 1e-14, in dB and in degrees.
 
-## Step 4: why zeros and poles, not polynomials
+## Step 4: why zeros and poles, and why decibels block by block
 
-For a system of order 30, with 15 resonant pairs from 10 to 150 rad/s, the largest error of the magnitude against a 50-digit reference is:
+A system of order 30 is 15 resonant pairs. The table adds the decibels of each block, `scipy.signal.bode` with zeros, poles and gain (ZPK) multiplies the factors, and `scipy.signal.bode` with the expanded polynomials multiplies them out first. The largest error of the magnitude against a 200-digit reference (mpmath, with the exact binary64 inputs), in dB, on 500 frequencies from 1 rad/s (60 from 1 to 10000 rad/s for the last two rows), SciPy 1.15.3:
 
-| Method | Largest error |
-|---|---:|
-| the table, block by block | 1.1e-13 dB |
-| `scipy.signal.bode` with zeros, poles and gain | 1.1e-13 dB |
-| `scipy.signal.bode` with the expanded polynomials | 1.0e-08 dB |
+| Order | Damping | Largest magnitude (dB) | Gain of the ZPK form | The table, block by block | ZPK | Expanded polynomials |
+|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 0.05 | 714 | 1.7e+54 | 2.3e-13 | 1.1e-13 | 3.4e-08 |
+| 60 | 0.05 | 837 | 8.9e+136 | 4.5e-13 | 1.1e-13 | 4.2e-01 |
+| 30 | 1e-5 | 714 | 1.7e+54 | 9.1e-13 | 1.8e-12 | 8.3e-07 |
+| 30 | 1e-12 | 714 | 1.7e+54 | 8.7e-13 | 1.1e-13 | 1.3e-06 |
+| 120 | 0.01 | 3288 | inf | 1.8e-12 | nan | no result |
+| 200 | 0.01 | 4258 | inf | 2.7e-12 | nan | no result |
+| 2000 | 0.01 | 54614 | inf | 8.7e-11 | nan | not run |
+| 10000 | 0.01 | 273022 | inf | 9.0e-10 | nan | not run |
 
-The gain in accuracy comes from not expanding the polynomials, and SciPy already offers it. At 1e-8 dB the difference is not visible on a plot.
+Three things follow from the table.
+
+- **Expanded polynomials lose digits.** At order 60 they are wrong by 0.42 dB, and at orders 120 and 200 they give no result. SciPy already offers the zeros-and-poles form, so this is not a reason to use the table.
+- **The gain of the ZPK form overflows.** It is the product of the squares of all the natural frequencies, and it is larger than 1.8e+308 already at order 120 with these frequencies. SciPy then returns `nan` for the whole curve. The table never forms that product: each block is turned into decibels first, and the decibels are added. At order 10000 the largest magnitude is 273022 dB and the error is 9.0e-10 dB, about 3e-15 of the value (15 units in the last place of a double). It is small relative to the value, not microscopic in dB.
+- **The rows of order 30 are ties.** The doubles near 714 dB are 1.1e-13 apart, so the differences of 1e-13 to 1e-12 between the table and ZPK are a few units in the last place. The table is closer in the row with damping 1e-5 and ZPK in the row with damping 1e-12; I did not look for the reason.
+
+The program that prints the table is `bode_orders.py` in [scripts/bode_from_table](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/bode_from_table); it needs `numpy`, `scipy` and `mpmath`.
 
 ## Details
 
