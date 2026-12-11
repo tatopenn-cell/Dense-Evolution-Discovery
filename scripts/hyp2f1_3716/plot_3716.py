@@ -30,5 +30,5 @@ for k, (e, name) in enumerate(((es, "SciPy"), (em, "two-branch method"))):
 ax[0].set_ylabel("Im z")
 fig.colorbar(sc, ax=ax, label="log10 relative error")
 fig.suptitle("2F1(0.25, -160.5; -150.5; z), 0.9 <= |z| <= 0.995; dashed: |1 - z| = 0.98")
-fig.savefig("../../docs/assets/hyp2f1_ariadne_3716/error_surface.png", dpi=130)
+fig.savefig("../../docs/assets/hyp2f1_3716/error_surface.png", dpi=130)
 print("wrong SciPy", sum(e > 1e-10 for e in es), "method", sum(e > 1e-10 for e in em), "of", len(zs), "max method", max(em))
