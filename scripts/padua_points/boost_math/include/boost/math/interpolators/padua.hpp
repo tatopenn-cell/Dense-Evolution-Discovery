@@ -5,13 +5,18 @@
 
 // The Padua points: (n+1)(n+2)/2 points of the square [-1, 1]^2, the first known
 // near-optimal set for interpolating with polynomials of total degree n, and the
-// weights of the cubature formula for the Chebyshev measure that they carry.
+// weights of the cubature formulas that they carry: the one for the Chebyshev measure
+// dx1 dx2 / (pi^2 sqrt((1 - x1^2)(1 - x2^2))) and the one for the Lebesgue measure dx1 dx2.
 //
 // M. Caliari, S. De Marchi, A. Sommariva and M. Vianello, "Near-optimal interpolation
 // and quadrature in two variables: the Padua points", poster, 5th European Congress of
 // Mathematics, Amsterdam, 2008.
 //
-// This is one of the four families of the poster; the others are its rotations by 90 degrees.
+// There are four families of such points, obtained from one another by successive rotations of 90 degrees
+// of the square; padua_family selects one. The weights for the Lebesgue measure are those of the integral
+// of the interpolant (the nontensorial Clenshaw-Curtis cubature), written with the Chebyshev moments of
+// the orthonormal basis; they are not all positive, and the rule is exact for the polynomials of total
+// degree n.
 
 #ifndef BOOST_MATH_INTERPOLATORS_PADUA_HPP
 #define BOOST_MATH_INTERPOLATORS_PADUA_HPP
@@ -38,6 +43,11 @@
 BOOST_MATH_NAMESPACE_BEGIN namespace interpolators {
 
 BOOST_MATH_EXPORT enum class padua_point_type { vertex, edge, interior };
+
+// The four families: the points of rotation_0 are those of the generating curve
+// (-cos((n+1)t), -cos(nt)); the others are that set rotated by 90, 180 and 270 degrees
+// counterclockwise, (x1, x2) -> (-x2, x1) once, twice, three times.
+BOOST_MATH_EXPORT enum class padua_family { rotation_0, rotation_90, rotation_180, rotation_270 };
 
 BOOST_MATH_EXPORT template <class Real>
 struct padua_point
@@ -75,14 +85,60 @@ void padua_chebyshev(const Real& x, unsigned n, std::vector<Real>& t)
    }
 }
 
-} // namespace detail
+// The rotation of a family applied to a point of the first family, and its inverse. Only exact
+// negations and exchanges of the coordinates are involved.
+template <class Real>
+void padua_rotate(padua_family family, Real& x1, Real& x2)
+{
+   const Real a = x1;
+   const Real b = x2;
+   switch (family)
+   {
+   case padua_family::rotation_0:
+      break;
+   case padua_family::rotation_90:
+      x1 = -b;
+      x2 = a;
+      break;
+   case padua_family::rotation_180:
+      x1 = -a;
+      x2 = -b;
+      break;
+   default:
+      x1 = b;
+      x2 = -a;
+      break;
+   }
+}
 
-// The points of degree n >= 1 with their cubature weights, ordered by the first coordinate index j
-// (x1 = cos(j pi / n)) and then by the second (x2 = cos(k pi / (n + 1))), keeping j + k odd.
-// The weight of a vertex of the square is 1 / (2 n (n + 1)), of a point on an edge 1 / (n (n + 1)),
-// of an interior point 2 / (n (n + 1)); they add up to 1.
-BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
-std::vector<padua_point<Real>> padua_points(unsigned n, const Policy& pol = Policy())
+template <class Real>
+void padua_unrotate(padua_family family, Real& x1, Real& x2)
+{
+   const Real a = x1;
+   const Real b = x2;
+   switch (family)
+   {
+   case padua_family::rotation_0:
+      break;
+   case padua_family::rotation_90:
+      x1 = b;
+      x2 = -a;
+      break;
+   case padua_family::rotation_180:
+      x1 = -a;
+      x2 = -b;
+      break;
+   default:
+      x1 = -b;
+      x2 = a;
+      break;
+   }
+}
+
+// The points of the first family, ordered by the first coordinate index j (x1 = cos(j pi / n)) and then by
+// the second (x2 = cos(k pi / (n + 1))), keeping j + k odd, with the Chebyshev weights.
+template <class Real, class Policy>
+std::vector<padua_point<Real>> padua_first_family(unsigned n, const Policy& pol)
 {
    using std::size_t;
    constexpr const char* function = "boost::math::interpolators::padua_points<%1%>(unsigned)";
@@ -130,21 +186,106 @@ std::vector<padua_point<Real>> padua_points(unsigned n, const Policy& pol = Poli
    return points;
 }
 
+} // namespace detail
+
+// The points of degree n >= 1 of the chosen family with their weights for the Chebyshev measure.
+// The points of the first family are ordered by the first coordinate index j (x1 = cos(j pi / n)) and
+// then by the second (x2 = cos(k pi / (n + 1))), keeping j + k odd; the other families keep the same
+// order, each point being the rotation of the point in the same place of the first family.
+// The weight of a vertex of the square is 1 / (2 n (n + 1)), of a point on an edge 1 / (n (n + 1)),
+// of an interior point 2 / (n (n + 1)); they add up to 1.
+BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
+std::vector<padua_point<Real>> padua_points(unsigned n, padua_family family = padua_family::rotation_0,
+                                            const Policy& pol = Policy())
+{
+   auto points = detail::padua_first_family<Real>(n, pol);
+   for (auto& p : points)
+   {
+      detail::padua_rotate(family, p.x1, p.x2);
+   }
+   return points;
+}
+
+// The weights of the cubature formula for the Lebesgue measure dx1 dx2 on the square [-1, 1]^2,
+// in the order of padua_points<Real>(n, family): the integral of f is approximated by the sum of
+// weight * f(point). The formula is exact for the polynomials of total degree at most n, the weights add up
+// to 4, and the weight of a point does not depend on the family. For the point xi it is
+// w(xi) * sum over j1 + j2 <= n of m(j1) m(j2) phi_j1(xi_1) phi_j2(xi_2), where w is the Chebyshev weight,
+// phi_0 = 1, phi_k = sqrt(2) T_k, m(k) is the integral of phi_k over [-1, 1] (2 for k = 0, zero for odd k,
+// 2 sqrt(2) / (1 - k^2) for even k), and the term (n, 0) is halved. The cost is O(n^3).
+BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
+std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua_family::rotation_0,
+                                         const Policy& pol = Policy())
+{
+   (void)family;
+   auto points = detail::padua_first_family<Real>(n, pol);
+   std::vector<Real> weights;
+   weights.reserve(points.size());
+   if (points.empty())
+   {
+      return weights;
+   }
+   const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
+   std::vector<Real> moment(n + 1);
+   for (unsigned k = 0; k <= n; ++k)
+   {
+      if (k == 0)
+      {
+         moment[k] = Real(2);
+      }
+      else if (k % 2 == 1)
+      {
+         moment[k] = Real(0);
+      }
+      else
+      {
+         moment[k] = Real(2) * root_two / (Real(1) - Real(k) * Real(k));
+      }
+   }
+   std::vector<Real> t1(n + 1), t2(n + 1), partial(n + 1);
+   for (const auto& p : points)
+   {
+      detail::padua_chebyshev(p.x1, n, t1);
+      detail::padua_chebyshev(p.x2, n, t2);
+      Real running = 0;
+      for (unsigned k = 0; k <= n; ++k)
+      {
+         running += moment[k] * (k == 0 ? Real(1) : root_two) * t2[k];
+         partial[k] = running;
+      }
+      Real sum = 0;
+      for (unsigned j1 = 0; j1 <= n; ++j1)
+      {
+         if (moment[j1] == Real(0))
+         {
+            continue;
+         }
+         const Real tail = (j1 == n) ? partial[0] / 2 : partial[n - j1];
+         sum += moment[j1] * (j1 == 0 ? Real(1) : root_two) * t1[j1] * tail;
+      }
+      weights.push_back(p.weight * sum);
+   }
+   return weights;
+}
+
 // The polynomial of total degree at most n that takes the given values at the Padua points of degree n.
 // The values are given in the order of padua_points<Real>(n). The interpolant is written in the basis of
 // the Chebyshev polynomials orthonormal for the Chebyshev measure, with the coefficients computed by
 // the cubature of the points; the coefficient of the degree-n polynomial in x1 alone is halved, as the
-// formulas of the poster require. The domain is the square [-1, 1]^2.
+// formulas of the poster require. The domain is the square [-1, 1]^2. For a family other than the first,
+// the points are the rotation of the points of the first family and the interpolant is that of the function
+// composed with the rotation, evaluated at the point rotated back.
 BOOST_MATH_EXPORT template <class Real>
 class padua_interpolant
 {
 public:
    template <class RandomAccessContainer, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
-   padua_interpolant(unsigned n, const RandomAccessContainer& values, const Policy& pol = Policy())
-   : m_n(n)
+   padua_interpolant(unsigned n, const RandomAccessContainer& values,
+                     padua_family family = padua_family::rotation_0, const Policy& pol = Policy())
+   : m_n(n), m_family(family)
    {
       constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>(unsigned, const RandomAccessContainer&)";
-      auto points = padua_points<Real>(n, pol);
+      auto points = detail::padua_first_family<Real>(n, pol);
       if (points.size() != values.size())
       {
          BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
@@ -183,6 +324,7 @@ public:
       }
       const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
       std::vector<Real> t1(m_n + 1), t2(m_n + 1);
+      detail::padua_unrotate(m_family, x1, x2);
       detail::padua_chebyshev(x1, m_n, t1);
       detail::padua_chebyshev(x2, m_n, t2);
       Real sum = 0;
@@ -207,6 +349,7 @@ private:
    }
 
    unsigned m_n;
+   padua_family m_family;
    std::vector<Real> m_c;
 };
 

@@ -18,19 +18,24 @@
 #include <boost/multiprecision/float128.hpp>
 #endif
 
+using boost::math::interpolators::padua_family;
 using boost::math::interpolators::padua_interpolant;
+using boost::math::interpolators::padua_lebesgue_weights;
 using boost::math::interpolators::padua_point;
 using boost::math::interpolators::padua_point_type;
 using boost::math::interpolators::padua_points;
 using Precise = boost::multiprecision::cpp_bin_float_100;
 
+const padua_family all_families[] = {padua_family::rotation_0, padua_family::rotation_90,
+                                     padua_family::rotation_180, padua_family::rotation_270};
+
 // The set has (n + 1)(n + 2) / 2 distinct points in the square; exactly two of them are vertices of the
 // square, and the type says which of the three kinds of weight a point carries.
 template <class Real>
-void test_structure(unsigned n)
+void test_structure(unsigned n, padua_family family = padua_family::rotation_0)
 {
    using std::abs;
-   auto pts = padua_points<Real>(n);
+   auto pts = padua_points<Real>(n, family);
    CHECK_EQUAL(pts.size(), static_cast<std::size_t>((n + 1) * (n + 2) / 2));
    std::size_t vertices = 0;
    Real sum = 0;
@@ -67,13 +72,15 @@ void test_structure(unsigned n)
    CHECK_LE(abs(sum - Real(1)), Real(4) * Real(pts.size()) * eps);
 }
 
-// The cubature is exact for the Chebyshev measure up to total degree 2n, except for T_2n(x1), whose sum is 1
-// where the integral is 0.
+// The cubature is exact for the Chebyshev measure up to total degree 2n, except for T_2n of the coordinate that
+// carries the degree n + 1 grid in the first family (x1 in the first and third family, x2 in the others), whose
+// sum is 1 where the integral is 0.
 template <class Real>
-void test_cubature(unsigned n)
+void test_cubature(unsigned n, padua_family family = padua_family::rotation_0)
 {
    using std::abs;
-   auto pts = padua_points<Real>(n);
+   auto pts = padua_points<Real>(n, family);
+   const bool second = (family == padua_family::rotation_90 || family == padua_family::rotation_270);
    const Real eps = boost::math::tools::epsilon<Real>();
    for (unsigned i = 0; i <= 2 * n; ++i)
    {
@@ -84,7 +91,8 @@ void test_cubature(unsigned n)
          {
             sum += p.weight * boost::math::chebyshev_t(i, p.x1) * boost::math::chebyshev_t(j, p.x2);
          }
-         const Real expected = (i == 0 && j == 0) || (i == 2 * n && j == 0) ? Real(1) : Real(0);
+         const bool exception = second ? (i == 0 && j == 2 * n) : (i == 2 * n && j == 0);
+         const Real expected = (i == 0 && j == 0) || exception ? Real(1) : Real(0);
          CHECK_LE(abs(sum - expected), Real(8) * Real(n) * eps);
       }
    }
@@ -92,10 +100,10 @@ void test_cubature(unsigned n)
 
 // Every coordinate and weight against the same quantity in 100 digits.
 template <class Real>
-void test_against_high_precision(unsigned n, unsigned ulps)
+void test_against_high_precision(unsigned n, unsigned ulps, padua_family family = padua_family::rotation_0)
 {
-   auto pts = padua_points<Real>(n);
-   auto ref = padua_points<Precise>(n);
+   auto pts = padua_points<Real>(n, family);
+   auto ref = padua_points<Precise>(n, family);
    CHECK_EQUAL(pts.size(), ref.size());
    for (std::size_t a = 0; a < pts.size(); ++a)
    {
@@ -124,16 +132,16 @@ Real test_polynomial(unsigned n, const Real& x1, const Real& x2)
 }
 
 template <class Real>
-void test_interpolant(unsigned n)
+void test_interpolant(unsigned n, padua_family family = padua_family::rotation_0)
 {
    using std::abs;
-   auto pts = padua_points<Real>(n);
+   auto pts = padua_points<Real>(n, family);
    std::vector<Real> values;
    for (const auto& p : pts)
    {
       values.push_back(test_polynomial<Real>(n, p.x1, p.x2));
    }
-   padua_interpolant<Real> f(n, values);
+   padua_interpolant<Real> f(n, values, family);
    CHECK_EQUAL(f.degree(), n);
    const Real tol = Real(64) * Real(n + 1) * Real(n + 1) * boost::math::tools::epsilon<Real>();
    for (std::size_t a = 0; a < pts.size(); ++a)
@@ -148,6 +156,124 @@ void test_interpolant(unsigned n)
          const Real x2 = Real(b) / Real(5);
          CHECK_LE(abs(f(x1, x2) - test_polynomial<Real>(n, x1, x2)), tol);
       }
+   }
+}
+
+// The four sets are different from one another, and every one is the rotation of the first by a multiple of
+// 90 degrees, point by point.
+template <class Real>
+void test_families(unsigned n)
+{
+   auto first = padua_points<Real>(n);
+   for (int f = 1; f < 4; ++f)
+   {
+      auto other = padua_points<Real>(n, all_families[f]);
+      CHECK_EQUAL(other.size(), first.size());
+      std::size_t common = 0;
+      for (std::size_t a = 0; a < first.size(); ++a)
+      {
+         for (std::size_t c = 0; c < other.size(); ++c)
+         {
+            if (first[a].x1 == other[c].x1 && first[a].x2 == other[c].x2)
+            {
+               ++common;
+            }
+         }
+         const Real x1 = first[a].x1;
+         const Real x2 = first[a].x2;
+         const Real e1 = f == 1 ? -x2 : (f == 2 ? -x1 : x2);
+         const Real e2 = f == 1 ? x1 : (f == 2 ? -x2 : -x1);
+         CHECK_EQUAL(other[a].x1, e1);
+         CHECK_EQUAL(other[a].x2, e2);
+         CHECK_EQUAL(other[a].weight, first[a].weight);
+      }
+      CHECK_TRUE(common < first.size());
+   }
+}
+
+template <class Real>
+Real power(const Real& x, unsigned k)
+{
+   Real r = 1;
+   for (unsigned i = 0; i < k; ++i)
+   {
+      r *= x;
+   }
+   return r;
+}
+
+// The cubature for the Lebesgue measure: exact for every monomial of total degree at most n, on the four sets,
+// with weights that add up to the area 4.
+template <class Real>
+void test_lebesgue(unsigned n)
+{
+   using std::abs;
+   const Real eps = boost::math::tools::epsilon<Real>();
+   const Real tol = Real(64) * Real((n + 1) * (n + 1)) * eps;
+   auto weights = padua_lebesgue_weights<Real>(n);
+   Real total = 0;
+   for (const auto& w : weights)
+   {
+      total += w;
+   }
+   CHECK_LE(abs(total - Real(4)), tol);
+   for (padua_family family : all_families)
+   {
+      auto pts = padua_points<Real>(n, family);
+      auto lam = padua_lebesgue_weights<Real>(n, family);
+      CHECK_EQUAL(lam.size(), pts.size());
+      for (unsigned a = 0; a <= n; ++a)
+      {
+         for (unsigned b = 0; a + b <= n; ++b)
+         {
+            Real sum = 0;
+            for (std::size_t q = 0; q < pts.size(); ++q)
+            {
+               sum += lam[q] * power(pts[q].x1, a) * power(pts[q].x2, b);
+            }
+            const Real expected = (a % 2 == 0 && b % 2 == 0) ? Real(4) / (Real(a + 1) * Real(b + 1)) : Real(0);
+            CHECK_LE(abs(sum - expected), tol);
+         }
+      }
+   }
+}
+
+// The weights against the same weights in 100 digits, relative to the size 1 / (n (n + 1)) of the weights of the
+// Chebyshev measure.
+template <class Real>
+void test_lebesgue_against_high_precision(unsigned n)
+{
+   using std::abs;
+   const Real eps = boost::math::tools::epsilon<Real>();
+   auto lam = padua_lebesgue_weights<Real>(n);
+   auto ref = padua_lebesgue_weights<Precise>(n);
+   CHECK_EQUAL(lam.size(), ref.size());
+   const Real tol = Real(64) * Real(n + 1) * eps / (Real(n) * Real(n + 1));
+   for (std::size_t a = 0; a < lam.size(); ++a)
+   {
+      CHECK_LE(abs(lam[a] - Real(ref[a])), tol);
+   }
+}
+
+// The integral of exp(x1 + x2) over the square is (2 sinh 1)^2; the error of the cubature falls very fast
+// with n for this entire function.
+template <class Real>
+void test_lebesgue_exponential(unsigned n, const Real& tol)
+{
+   using std::abs;
+   using std::exp;
+   using std::sinh;
+   const Real exact = Real(4) * sinh(Real(1)) * sinh(Real(1));
+   for (padua_family family : all_families)
+   {
+      auto pts = padua_points<Real>(n, family);
+      auto lam = padua_lebesgue_weights<Real>(n, family);
+      Real sum = 0;
+      for (std::size_t a = 0; a < pts.size(); ++a)
+      {
+         sum += lam[a] * exp(pts[a].x1 + pts[a].x2);
+      }
+      CHECK_LE(abs(sum - exact), tol);
    }
 }
 
@@ -167,14 +293,25 @@ void test_type(unsigned ulps)
 {
    for (unsigned n = 1; n <= 40; ++n)
    {
-      test_structure<Real>(n);
-      test_against_high_precision<Real>(n, ulps);
+      for (padua_family family : all_families)
+      {
+         test_structure<Real>(n, family);
+         test_against_high_precision<Real>(n, ulps, family);
+      }
    }
    for (unsigned n : {1u, 2u, 3u, 4u, 8u, 13u})
    {
-      test_cubature<Real>(n);
-      test_interpolant<Real>(n);
+      for (padua_family family : all_families)
+      {
+         test_cubature<Real>(n, family);
+         test_interpolant<Real>(n, family);
+      }
+      test_families<Real>(n);
+      test_lebesgue<Real>(n);
+      test_lebesgue_against_high_precision<Real>(n);
    }
+   test_lebesgue<Real>(30);
+   test_lebesgue_against_high_precision<Real>(30);
 }
 
 // n = 1: three points. The first has x1 = cos(0) = 1 and x2 = cos(pi/2) = 0, on an edge of the square, with weight 1/2;
@@ -196,16 +333,29 @@ void test_smallest_set()
    CHECK_EQUAL(pts[2].weight, 0.25);
 }
 
+// n = 1: the three Lebesgue weights solve lambda_1 + lambda_2 + lambda_3 = 4 (constants), and
+// lambda_1 - lambda_2 - lambda_3 = 0 (x1), lambda_2 - lambda_3 = 0 (x2 vanishes on the first point, is 1 and -1 on the others)
+// so lambda = (2, 1, 1).
+void test_smallest_lebesgue()
+{
+   auto lam = padua_lebesgue_weights<double>(1);
+   CHECK_EQUAL(lam.size(), std::size_t(3));
+   CHECK_LE(std::abs(lam[0] - 2.0), 1e-15);
+   CHECK_LE(std::abs(lam[1] - 1.0), 1e-15);
+   CHECK_LE(std::abs(lam[2] - 1.0), 1e-15);
+}
+
 void test_domain_error()
 {
    CHECK_THROW(padua_points<double>(0), std::domain_error);
    using ignore = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>>;
-   CHECK_EQUAL(padua_points<double>(0, ignore()).size(), std::size_t(0));
+   CHECK_EQUAL(padua_points<double>(0, padua_family::rotation_0, ignore()).size(), std::size_t(0));
 }
 
 int main()
 {
    test_smallest_set();
+   test_smallest_lebesgue();
    test_domain_error();
    test_interpolant_errors();
    test_type<float>(4);
@@ -217,7 +367,10 @@ int main()
 #ifdef BOOST_HAS_FLOAT128
    test_type<boost::multiprecision::float128>(4);
 #endif
+   test_lebesgue_exponential<double>(20, 1e-12);
+   test_lebesgue_exponential<Precise>(30, Precise("1e-30"));
    test_structure<boost::math::concepts::real_concept>(7);
    test_cubature<boost::math::concepts::real_concept>(4);
+   test_lebesgue<boost::math::concepts::real_concept>(4);
    return boost::math::test::report_errors();
 }

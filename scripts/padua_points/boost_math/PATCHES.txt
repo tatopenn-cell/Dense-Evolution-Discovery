@@ -9,3 +9,11 @@ test/Jamfile.v2, in "test-suite interpolators", after the test_bilinear_uniform.
 test/Jamfile.v2, in the compile tests, after the test_interpolators_cardinal_trig_incl.cpp line:
 
    [ compile compile_test/test_interpolators_padua_incl.cpp : [ requires cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+
+module/math.cppm, in the list of interpolators, between makima.hpp and pchip.hpp:
+
+#include <boost/math/interpolators/padua.hpp>
+
+doc/overview/roadmap.qbk, under "[h4 Unreleased]":
+
+* Add `padua_points`, `padua_lebesgue_weights` and `padua_interpolant`: the four families of Padua points of the square with the weights of the cubature formulas for the Chebyshev and the Lebesgue measures, and the interpolant of total degree n.
