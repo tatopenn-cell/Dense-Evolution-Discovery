@@ -1,6 +1,6 @@
 # Dense-Evolution-Discovery
 
-This repository contains a rigorous empirical study, raw datasets, and quantum error mitigation protocols executed on **Dense Evolution (v8.1.61)**—a high-performance *Statevector* quantum simulator. Utilizing 64-bit double precision (`complex128`) and hardware-accelerated static compilation via the JAX XLA engine, this project maps the non-linear physics of the Transverse Field Ising Model (TFIM), Tight-Binding Fermionic dynamics, and semiconductor solid-state thermodynamics.
+This repository holds measured, reproducible work in numerical computing and quantum simulation, one page per topic, each with the script that produced its numbers. The newest pages are numerics: the Gauss hypergeometric function 2F1 where SciPy returns nan or wrong digits, the Padua points for interpolation and cubature in two variables, Bode diagrams from a table, and float32 sums and variance. Next to them are the Dense-Armor experiments on robot safety monitoring and the experiments run on **Dense Evolution**, a *Statevector* quantum simulator with 64-bit double precision (`complex128`) and JAX XLA compilation: Transverse Field Ising Model (TFIM), tight-binding fermions, semiconductor thermodynamics and quantum error mitigation. The older experiments ran on Dense Evolution v8.1.61.
 
 Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/CITATION.cff) in the repository root, or cite directly via the concept DOI [10.5281/zenodo.21855620](https://doi.org/10.5281/zenodo.21855620).
 
