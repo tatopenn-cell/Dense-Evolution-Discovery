@@ -65,6 +65,7 @@ nav:
       - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
       - "hyp2f1 for abs(z) >= 1.1: the 1/z transformation": hyp2f1_ariadne_387.md
       - "hyp2f1 for 0 < a <= 1, b < c < 0, abs(z) near 1": hyp2f1_3716.md
+      - "hyp2f1 for b - a an integer and abs(z) > 1": hyp2f1_463.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md
       - "Padua points: interpolation and cubature in two variables": padua_points.md
