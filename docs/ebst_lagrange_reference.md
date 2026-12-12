@@ -50,6 +50,10 @@ orders of 12 points (`y = 2x` plus noise) the node plus ancestors statistic equa
 1.3e-11 and picks the reference threshold 500 times out of 500; the node-by-node statistic picks it 94
 times out of 500.
 
+![Standard deviation reduction of each threshold for the figure 7 sequence, computed three ways (left), and the number of 500 random insertion orders that pick the reference threshold (right)](assets/ebst_lagrange_reference/ebst_sdr.png)
+
+The left panel plots the table above. The right panel plots the 94 and the 500 of the previous paragraph. The values are copied from this page, not computed again for the figure.
+
 The threshold 8.25 that v1.1.31 returns on the figure 7 sequence has no sample to its right in the
 reference; its node-by-node split puts the single sample 8.25 on the left and the four earlier ones on the
 right.

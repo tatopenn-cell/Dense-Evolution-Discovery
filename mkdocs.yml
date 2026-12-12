@@ -77,6 +77,7 @@ nav:
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
+    - "Legacy experiments (1-25) and datasets": legacy_experiments.md
   - MPS GPU Optimization:
     - "Bucketed SVD + Gate Blocking": mps_gpu_optimization.md
   - "Diagnostics & Healing":
@@ -109,6 +110,7 @@ nav:
       - "Streaming Causal Deviation Detector": streaming_deviation_detector.md
       - "Native Multi-Channel Support": multichannel_wrapper.md
       - "Cross-Channel Mahalanobis Fusion (Negative Result)": cross_channel_mahalanobis_imu.md
+      - "Making the offline split of a regression tree online": ebst_lagrange_reference.md
     - "Safety & Control":
       - "A Causal Rate Limiter for Real Motor Commands": rate_limiter_real_joint_commands.md
       - "A Geometric CBF Filter for Real Robot Commands": geometric_cbf_filter_real_joint_commands.md
