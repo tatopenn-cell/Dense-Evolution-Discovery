@@ -24,6 +24,7 @@ using boost::math::interpolators::padua_lebesgue_weights;
 using boost::math::interpolators::padua_point;
 using boost::math::interpolators::padua_point_type;
 using boost::math::interpolators::padua_points;
+using boost::math::interpolators::padua_rectangle;
 using Precise = boost::multiprecision::cpp_bin_float_100;
 
 const padua_family all_families[] = {padua_family::rotation_0, padua_family::rotation_90,
@@ -308,6 +309,143 @@ void test_interpolant_exponential(unsigned n, const Real& tol)
    }
 }
 
+// A rectangle: the points are the affine image of those of the square, with the corners exact, and the weights
+// for the Lebesgue measure integrate the monomials of total degree at most n over the rectangle.
+template <class Real>
+Real test_exact_monomial(unsigned a, unsigned b)
+{
+   // The integral of x^a over [0, 2] times that of y^b over [-1, 3].
+   const Real ix = power(Real(2), a + 1) / Real(a + 1);
+   const Real iy = (power(Real(3), b + 1) - power(Real(-1), b + 1)) / Real(b + 1);
+   return ix * iy;
+}
+
+template <class Real>
+void test_rectangle(unsigned n)
+{
+   using std::abs;
+   const Real eps = boost::math::tools::epsilon<Real>();
+   padua_rectangle<Real> r{Real(0), Real(2), Real(-1), Real(3)};
+   for (padua_family family : all_families)
+   {
+      auto first = padua_points<Real>(n, family);
+      auto pts = padua_points<Real>(n, family, r);
+      auto lam = padua_lebesgue_weights<Real>(n, family, r);
+      CHECK_EQUAL(pts.size(), first.size());
+      CHECK_EQUAL(lam.size(), first.size());
+      Real total = 0;
+      for (std::size_t q = 0; q < pts.size(); ++q)
+      {
+         CHECK_LE(r.x1_min, pts[q].x1);
+         CHECK_LE(pts[q].x1, r.x1_max);
+         CHECK_LE(r.x2_min, pts[q].x2);
+         CHECK_LE(pts[q].x2, r.x2_max);
+         CHECK_LE(abs(pts[q].x1 - (Real(1) + first[q].x1)), Real(4) * eps);
+         CHECK_LE(abs(pts[q].x2 - (Real(1) + Real(2) * first[q].x2)), Real(8) * eps);
+         CHECK_EQUAL(pts[q].weight, first[q].weight);
+         if (pts[q].type == padua_point_type::vertex)
+         {
+            CHECK_TRUE((pts[q].x1 == r.x1_min || pts[q].x1 == r.x1_max) && (pts[q].x2 == r.x2_min || pts[q].x2 == r.x2_max));
+         }
+         total += lam[q];
+      }
+      CHECK_LE(abs(total - Real(8)), Real(64) * Real((n + 1) * (n + 1)) * eps);
+      for (unsigned a = 0; a <= n; ++a)
+      {
+         for (unsigned b = 0; a + b <= n; ++b)
+         {
+            Real sum = 0;
+            for (std::size_t q = 0; q < pts.size(); ++q)
+            {
+               sum += lam[q] * power(pts[q].x1, a) * power(pts[q].x2, b);
+            }
+            const Real size = power(Real(2), a) * power(Real(3), b);
+            CHECK_LE(abs(sum - test_exact_monomial<Real>(a, b)), Real(64) * Real((n + 1) * (n + 1)) * eps * size);
+         }
+      }
+   }
+}
+
+// On the rectangle [0, 2] x [-1, 3], the interpolant of a polynomial of degree n is that polynomial, and integrate()
+// is the integral of exp(x1 + x2), (e^2 - 1)(e^3 - e^-1), as well as the cubature with the weights.
+template <class Real>
+void test_rectangle_interpolant(unsigned n, const Real& integral_tol)
+{
+   using std::abs;
+   using std::exp;
+   const Real eps = boost::math::tools::epsilon<Real>();
+   padua_rectangle<Real> r{Real(0), Real(2), Real(-1), Real(3)};
+   const Real exact = (exp(Real(2)) - Real(1)) * (exp(Real(3)) - exp(Real(-1)));
+   for (padua_family family : all_families)
+   {
+      auto pts = padua_points<Real>(n, family, r);
+      std::vector<Real> poly, expo;
+      for (const auto& p : pts)
+      {
+         poly.push_back(test_polynomial<Real>(n, p.x1 - Real(1), (p.x2 - Real(1)) / Real(2)));
+         expo.push_back(exp(p.x1 + p.x2));
+      }
+      padua_interpolant<Real> f(n, poly, family, r);
+      const Real tol = Real(64) * Real((n + 1) * (n + 1)) * eps;
+      for (int a = 0; a <= 8; ++a)
+      {
+         for (int b = 0; b <= 8; ++b)
+         {
+            const Real x1 = Real(a) / Real(4);
+            const Real x2 = Real(-1) + Real(b) / Real(2);
+            CHECK_LE(abs(f(x1, x2) - test_polynomial<Real>(n, x1 - Real(1), (x2 - Real(1)) / Real(2))), tol);
+         }
+      }
+      padua_interpolant<Real> g(n, expo, family, r);
+      CHECK_LE(abs(g.integrate() - exact), integral_tol * exact);
+      auto lam = padua_lebesgue_weights<Real>(n, family, r);
+      Real sum = 0;
+      for (std::size_t q = 0; q < pts.size(); ++q)
+      {
+         sum += lam[q] * expo[q];
+      }
+      CHECK_LE(abs(g.integrate() - sum), Real(64) * Real((n + 1) * (n + 1)) * eps * exact);
+   }
+}
+
+// On the square, integrate() is the integral of exp(x1 + x2), (2 sinh 1)^2, on the four sets.
+template <class Real>
+void test_square_integrate(unsigned n, const Real& tol)
+{
+   using std::abs;
+   using std::exp;
+   using std::sinh;
+   const Real exact = Real(4) * sinh(Real(1)) * sinh(Real(1));
+   for (padua_family family : all_families)
+   {
+      auto pts = padua_points<Real>(n, family);
+      std::vector<Real> values;
+      for (const auto& p : pts)
+      {
+         values.push_back(exp(p.x1 + p.x2));
+      }
+      padua_interpolant<Real> f(n, values, family);
+      CHECK_LE(abs(f.integrate() - exact), tol);
+   }
+}
+
+void test_rectangle_errors()
+{
+   padua_rectangle<double> reversed{1.0, 0.0, -1.0, 1.0};
+   padua_rectangle<double> flat{0.0, 1.0, 2.0, 2.0};
+   CHECK_THROW(padua_points<double>(3, padua_family::rotation_0, reversed), std::domain_error);
+   CHECK_THROW(padua_lebesgue_weights<double>(3, padua_family::rotation_0, flat), std::domain_error);
+   std::vector<double> ones(10, 1.0);
+   CHECK_THROW(padua_interpolant<double>(3, ones, padua_family::rotation_0, reversed), std::domain_error);
+   padua_rectangle<double> r{0.0, 2.0, -1.0, 3.0};
+   padua_interpolant<double> f(3, ones, padua_family::rotation_90, r);
+   CHECK_THROW(f(-0.5, 0.0), std::domain_error);
+   CHECK_THROW(f(1.0, 3.5), std::domain_error);
+   CHECK_LE(std::abs(f(0.5, 2.0) - 1.0), 1e-14);
+   CHECK_LE(std::abs(f.integrate() - 8.0), 1e-13);
+   CHECK_EQUAL(f.domain().x2_max, 3.0);
+}
+
 void test_interpolant_errors()
 {
    std::vector<double> values(5, 1.0);
@@ -380,7 +518,7 @@ void test_domain_error()
 {
    CHECK_THROW(padua_points<double>(0), std::domain_error);
    using ignore = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>>;
-   CHECK_EQUAL(padua_points<double>(0, padua_family::rotation_0, ignore()).size(), std::size_t(0));
+   CHECK_EQUAL(padua_points<double>(0, padua_family::rotation_0, padua_rectangle<double>(), ignore()).size(), std::size_t(0));
 }
 
 int main()
@@ -398,6 +536,14 @@ int main()
 #ifdef BOOST_HAS_FLOAT128
    test_type<boost::multiprecision::float128>(4);
 #endif
+   test_rectangle_errors();
+   test_rectangle<double>(8);
+   test_rectangle<double>(13);
+   test_rectangle<Precise>(8);
+   test_rectangle_interpolant<double>(20, 1e-12);
+   test_rectangle_interpolant<Precise>(30, Precise("1e-28"));
+   test_square_integrate<double>(20, 1e-12);
+   test_square_integrate<Precise>(30, Precise("1e-30"));
    test_interpolant_exponential<double>(20, 1e-12);
    test_interpolant_exponential<Precise>(30, Precise("1e-30"));
    test_lebesgue_exponential<double>(20, 1e-12);

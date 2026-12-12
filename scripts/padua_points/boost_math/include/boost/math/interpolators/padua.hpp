@@ -16,7 +16,10 @@
 // of the square; padua_family selects one. The weights for the Lebesgue measure are those of the integral
 // of the interpolant (the nontensorial Clenshaw-Curtis cubature), written with the Chebyshev moments of
 // the orthonormal basis; they are not all positive, and the rule is exact for the polynomials of total
-// degree n.
+// degree n. Every function takes the rectangle [x1_min, x1_max] x [x2_min, x2_max] as an option, the square
+// [-1, 1]^2 by default: the points are the images of those of the square by the affine map of the rectangle, the
+// weights of the Chebyshev measure are unchanged and those of the Lebesgue measure are multiplied by the ratio of
+// the areas.
 
 #ifndef BOOST_MATH_INTERPOLATORS_PADUA_HPP
 #define BOOST_MATH_INTERPOLATORS_PADUA_HPP
@@ -48,6 +51,16 @@ BOOST_MATH_EXPORT enum class padua_point_type { vertex, edge, interior };
 // (-cos((n+1)t), -cos(nt)); the others are that set rotated by 90, 180 and 270 degrees
 // counterclockwise, (x1, x2) -> (-x2, x1) once, twice, three times.
 BOOST_MATH_EXPORT enum class padua_family { rotation_0, rotation_90, rotation_180, rotation_270 };
+
+// The rectangle [x1_min, x1_max] x [x2_min, x2_max]; the default is the square [-1, 1]^2.
+BOOST_MATH_EXPORT template <class Real>
+struct padua_rectangle
+{
+   Real x1_min = Real(-1);
+   Real x1_max = Real(1);
+   Real x2_min = Real(-1);
+   Real x2_max = Real(1);
+};
 
 BOOST_MATH_EXPORT template <class Real>
 struct padua_point
@@ -135,6 +148,68 @@ void padua_unrotate(padua_family family, Real& x1, Real& x2)
    }
 }
 
+// The point of [x_min, x_max] that corresponds to t in [-1, 1]; the end points are exact, and for the interval
+// [-1, 1] the point is t itself.
+template <class Real>
+Real padua_to_interval(const Real& t, const Real& x_min, const Real& x_max)
+{
+   if (t == Real(1))
+   {
+      return x_max;
+   }
+   if (t == Real(-1))
+   {
+      return x_min;
+   }
+   return (x_min + x_max) / 2 + (x_max - x_min) / 2 * t;
+}
+
+template <class Real>
+Real padua_from_interval(const Real& x, const Real& x_min, const Real& x_max)
+{
+   if (x == x_max)
+   {
+      return Real(1);
+   }
+   if (x == x_min)
+   {
+      return Real(-1);
+   }
+   return (Real(2) * x - (x_min + x_max)) / (x_max - x_min);
+}
+
+// Raises a domain error if the rectangle is empty or reversed.
+template <class Real, class Policy>
+void padua_check_rectangle(const padua_rectangle<Real>& r, const char* function, const Policy& pol)
+{
+   if (!(r.x1_min < r.x1_max))
+   {
+      BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+         function, "The rectangle needs x1_min < x1_max, but got x1_min = %1%.", r.x1_min, pol);
+   }
+   if (!(r.x2_min < r.x2_max))
+   {
+      BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+         function, "The rectangle needs x2_min < x2_max, but got x2_min = %1%.", r.x2_min, pol);
+   }
+}
+
+// The integral over [-1, 1] of phi_k, where phi_0 = 1 and phi_k = sqrt(2) T_k: 2 for k = 0, zero for odd k,
+// 2 sqrt(2) / (1 - k^2) for even k.
+template <class Real>
+Real padua_moment(unsigned k)
+{
+   if (k == 0)
+   {
+      return Real(2);
+   }
+   if (k % 2 == 1)
+   {
+      return Real(0);
+   }
+   return Real(2) * BOOST_MATH_NAMESPACE::constants::root_two<Real>() / (Real(1) - Real(k) * Real(k));
+}
+
 // The points of the first family, ordered by the first coordinate index j (x1 = cos(j pi / n)) and then by
 // the second (x2 = cos(k pi / (n + 1))), keeping j + k odd, with the Chebyshev weights.
 template <class Real, class Policy>
@@ -188,7 +263,7 @@ std::vector<padua_point<Real>> padua_first_family(unsigned n, const Policy& pol)
 
 } // namespace detail
 
-// The points of degree n >= 1 of the chosen family with their weights for the Chebyshev measure.
+// The points of degree n >= 1 of the chosen family, in the rectangle, with their weights for the Chebyshev measure.
 // The points of the first family are ordered by the first coordinate index j (x1 = cos(j pi / n)) and
 // then by the second (x2 = cos(k pi / (n + 1))), keeping j + k odd; the other families keep the same
 // order, each point being the rotation of the point in the same place of the first family.
@@ -196,28 +271,34 @@ std::vector<padua_point<Real>> padua_first_family(unsigned n, const Policy& pol)
 // of an interior point 2 / (n (n + 1)); they add up to 1.
 BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
 std::vector<padua_point<Real>> padua_points(unsigned n, padua_family family = padua_family::rotation_0,
+                                            const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
                                             const Policy& pol = Policy())
 {
+   detail::padua_check_rectangle(domain, "boost::math::interpolators::padua_points<%1%>(unsigned)", pol);
    auto points = detail::padua_first_family<Real>(n, pol);
    for (auto& p : points)
    {
       detail::padua_rotate(family, p.x1, p.x2);
+      p.x1 = detail::padua_to_interval(p.x1, domain.x1_min, domain.x1_max);
+      p.x2 = detail::padua_to_interval(p.x2, domain.x2_min, domain.x2_max);
    }
    return points;
 }
 
-// The weights of the cubature formula for the Lebesgue measure dx1 dx2 on the square [-1, 1]^2,
+// The weights of the cubature formula for the Lebesgue measure dx1 dx2 on the rectangle (the square [-1, 1]^2 by default),
 // in the order of padua_points<Real>(n, family): the integral of f is approximated by the sum of
 // weight * f(point). The formula is exact for the polynomials of total degree at most n, the weights add up
-// to 4, and the weight of a point does not depend on the family. For the point xi it is
+// to the area of the rectangle (4 for the square), and the weight of a point does not depend on the family. For the point xi it is
 // w(xi) * sum over j1 + j2 <= n of m(j1) m(j2) phi_j1(xi_1) phi_j2(xi_2), where w is the Chebyshev weight,
 // phi_0 = 1, phi_k = sqrt(2) T_k, m(k) is the integral of phi_k over [-1, 1] (2 for k = 0, zero for odd k,
 // 2 sqrt(2) / (1 - k^2) for even k), and the term (n, 0) is halved. The cost is O(n^3).
 BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
 std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua_family::rotation_0,
+                                         const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
                                          const Policy& pol = Policy())
 {
    (void)family;
+   detail::padua_check_rectangle(domain, "boost::math::interpolators::padua_lebesgue_weights<%1%>(unsigned)", pol);
    auto points = detail::padua_first_family<Real>(n, pol);
    std::vector<Real> weights;
    weights.reserve(points.size());
@@ -229,19 +310,9 @@ std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua
    std::vector<Real> moment(n + 1);
    for (unsigned k = 0; k <= n; ++k)
    {
-      if (k == 0)
-      {
-         moment[k] = Real(2);
-      }
-      else if (k % 2 == 1)
-      {
-         moment[k] = Real(0);
-      }
-      else
-      {
-         moment[k] = Real(2) * root_two / (Real(1) - Real(k) * Real(k));
-      }
+      moment[k] = detail::padua_moment<Real>(k);
    }
+   const Real area_ratio = (domain.x1_max - domain.x1_min) * (domain.x2_max - domain.x2_min) / 4;
    std::vector<Real> t1(n + 1), t2(n + 1), partial(n + 1);
    for (const auto& p : points)
    {
@@ -263,28 +334,35 @@ std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua
          const Real tail = (j1 == n) ? partial[0] / 2 : partial[n - j1];
          sum += moment[j1] * (j1 == 0 ? Real(1) : root_two) * t1[j1] * tail;
       }
-      weights.push_back(p.weight * sum);
+      weights.push_back(area_ratio * p.weight * sum);
    }
    return weights;
 }
 
 // The polynomial of total degree at most n that takes the given values at the Padua points of degree n.
-// The values are given in the order of padua_points<Real>(n). The interpolant is written in the basis of
-// the Chebyshev polynomials orthonormal for the Chebyshev measure, with the coefficients computed by
+// The values are given in the order of padua_points<Real>(n, family, domain). The interpolant is written in the
+// basis of the Chebyshev polynomials orthonormal for the Chebyshev measure, with the coefficients computed by
 // the cubature of the points; the coefficient of the degree-n polynomial in x1 alone is halved, as the
-// formulas of the poster require. The domain is the square [-1, 1]^2. For a family other than the first,
-// the points are the rotation of the points of the first family and the interpolant is that of the function
-// composed with the rotation, evaluated at the point rotated back.
+// formulas of the poster require. For a family other than the first, the points are the rotation of the points
+// of the first family and the interpolant is that of the function composed with the rotation, evaluated at
+// the point rotated back; for a rectangle, the points are mapped from the square and so is the argument.
+//
+// The coefficients are the matrix product A^T F B, where A and B hold the basis at the two grids of
+// Chebyshev-Lobatto points that the points belong to and F the weights times the values on those grids, so
+// the construction takes O(n^3) operations, the evaluation O(n^2) and integrate() O(n^2).
 BOOST_MATH_EXPORT template <class Real>
 class padua_interpolant
 {
 public:
    template <class RandomAccessContainer, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
    padua_interpolant(unsigned n, const RandomAccessContainer& values,
-                     padua_family family = padua_family::rotation_0, const Policy& pol = Policy())
-   : m_n(n), m_family(family)
+                     padua_family family = padua_family::rotation_0,
+                     const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
+                     const Policy& pol = Policy())
+   : m_n(n), m_family(family), m_domain(domain)
    {
       constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>(unsigned, const RandomAccessContainer&)";
+      detail::padua_check_rectangle(domain, function, pol);
       auto points = detail::padua_first_family<Real>(n, pol);
       if (points.size() != values.size())
       {
@@ -293,19 +371,54 @@ public:
          return;
       }
       const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
-      m_c.assign(static_cast<std::size_t>(n + 1) * (n + 1), Real(0));
-      std::vector<Real> t1(n + 1), t2(n + 1);
-      for (std::size_t a = 0; a < points.size(); ++a)
+      const std::size_t width = static_cast<std::size_t>(n) + 1;
+      std::vector<Real> t(width);
+      // a[j * width + j1] = phi_j1(cos(j pi / n)), b[k * width + j2] = phi_j2(cos(k pi / (n + 1))).
+      std::vector<Real> a(width * width), b((width + 1) * width);
+      for (unsigned j = 0; j <= n; ++j)
       {
-         detail::padua_chebyshev(points[a].x1, n, t1);
-         detail::padua_chebyshev(points[a].x2, n, t2);
-         const Real wf = points[a].weight * static_cast<Real>(values[a]);
+         detail::padua_chebyshev(detail::padua_cos<Real>(j, n, pol), n, t);
+         for (unsigned q = 0; q <= n; ++q)
+         {
+            a[j * width + q] = (q == 0 ? Real(1) : root_two) * t[q];
+         }
+      }
+      for (unsigned k = 0; k <= n + 1; ++k)
+      {
+         detail::padua_chebyshev(detail::padua_cos<Real>(k, n + 1, pol), n, t);
+         for (unsigned q = 0; q <= n; ++q)
+         {
+            b[k * width + q] = (q == 0 ? Real(1) : root_two) * t[q];
+         }
+      }
+      // g[j * width + j2] = sum over the points of the line j of weight * value * phi_j2(x2).
+      std::vector<Real> g(width * width, Real(0));
+      std::size_t index_of_point = 0;
+      for (unsigned j = 0; j <= n; ++j)
+      {
+         for (unsigned k = 0; k <= n + 1; ++k)
+         {
+            if ((j + k) % 2 == 0)
+            {
+               continue;
+            }
+            const Real wv = points[index_of_point].weight * static_cast<Real>(values[index_of_point]);
+            ++index_of_point;
+            for (unsigned q = 0; q <= n; ++q)
+            {
+               g[j * width + q] += wv * b[k * width + q];
+            }
+         }
+      }
+      m_c.assign(width * width, Real(0));
+      for (unsigned j = 0; j <= n; ++j)
+      {
          for (unsigned j1 = 0; j1 <= n; ++j1)
          {
-            const Real u = (j1 == 0 ? Real(1) : root_two) * t1[j1] * wf;
+            const Real aj = a[j * width + j1];
             for (unsigned j2 = 0; j1 + j2 <= n; ++j2)
             {
-               m_c[index(j1, j2)] += u * (j2 == 0 ? Real(1) : root_two) * t2[j2];
+               m_c[index(j1, j2)] += aj * g[j * width + j2];
             }
          }
       }
@@ -315,18 +428,25 @@ public:
    Real operator()(Real x1, Real x2) const
    {
       constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>::operator()(%1%, %1%)";
-      using std::abs;
-      if (!(abs(x1) <= Real(1)) || !(abs(x2) <= Real(1)))
+      if (!(x1 >= m_domain.x1_min) || !(x1 <= m_domain.x1_max))
       {
          return BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
-            function, "The point must be in the square [-1, 1]^2, but got x1 = %1%.", x1,
+            function, "The point must be in the rectangle, but got x1 = %1%.", x1,
+            BOOST_MATH_NAMESPACE::policies::policy<>());
+      }
+      if (!(x2 >= m_domain.x2_min) || !(x2 <= m_domain.x2_max))
+      {
+         return BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+            function, "The point must be in the rectangle, but got x2 = %1%.", x2,
             BOOST_MATH_NAMESPACE::policies::policy<>());
       }
       const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
+      Real y1 = detail::padua_from_interval(x1, m_domain.x1_min, m_domain.x1_max);
+      Real y2 = detail::padua_from_interval(x2, m_domain.x2_min, m_domain.x2_max);
+      detail::padua_unrotate(m_family, y1, y2);
       std::vector<Real> t1(m_n + 1), t2(m_n + 1);
-      detail::padua_unrotate(m_family, x1, x2);
-      detail::padua_chebyshev(x1, m_n, t1);
-      detail::padua_chebyshev(x2, m_n, t2);
+      detail::padua_chebyshev(y1, m_n, t1);
+      detail::padua_chebyshev(y2, m_n, t2);
       Real sum = 0;
       for (unsigned j1 = 0; j1 <= m_n; ++j1)
       {
@@ -340,7 +460,33 @@ public:
       return sum;
    }
 
+   // The integral of the interpolant over the whole rectangle, which is the cubature of the values with the
+   // weights of padua_lebesgue_weights, computed from the coefficients and the moments of the basis in
+   // O(n^2) operations. The integral over the rectangle is the integral over the square times the ratio of the
+   // areas, and the rotations of the square leave it unchanged.
+   Real integrate() const
+   {
+      std::vector<Real> moment(m_n + 1);
+      for (unsigned k = 0; k <= m_n; ++k)
+      {
+         moment[k] = detail::padua_moment<Real>(k);
+      }
+      Real sum = 0;
+      for (unsigned j1 = 0; j1 <= m_n; j1 += 2)
+      {
+         Real row = 0;
+         for (unsigned j2 = 0; j1 + j2 <= m_n; j2 += 2)
+         {
+            row += m_c[index(j1, j2)] * moment[j2];
+         }
+         sum += row * moment[j1];
+      }
+      return sum * (m_domain.x1_max - m_domain.x1_min) * (m_domain.x2_max - m_domain.x2_min) / 4;
+   }
+
    unsigned degree() const { return m_n; }
+
+   const padua_rectangle<Real>& domain() const { return m_domain; }
 
 private:
    std::size_t index(unsigned j1, unsigned j2) const
@@ -350,6 +496,7 @@ private:
 
    unsigned m_n;
    padua_family m_family;
+   padua_rectangle<Real> m_domain;
    std::vector<Real> m_c;
 };
 

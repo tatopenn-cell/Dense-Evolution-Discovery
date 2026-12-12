@@ -2,7 +2,27 @@ import numpy as np
 import pandas as pd
 
 
-def padua_table(n):
+def rotate(x1, x2, family):
+    if family == 0:
+        return x1, x2
+    if family == 1:
+        return -x2, x1
+    if family == 2:
+        return -x1, -x2
+    return x2, -x1
+
+
+def unrotate(x1, x2, family):
+    if family == 0:
+        return x1, x2
+    if family == 1:
+        return x2, -x1
+    if family == 2:
+        return -x1, -x2
+    return -x2, x1
+
+
+def padua_table(n, family=0):
     c1 = np.cos(np.arange(n + 1) * np.pi / n)
     c2 = np.cos(np.arange(n + 2) * np.pi / (n + 1))
     rows = []
@@ -16,6 +36,8 @@ def padua_table(n):
     df["type"] = np.where(vertex, "vertex", np.where(edge, "edge", "interior"))
     f = np.where(vertex, 0.5, np.where(edge, 1.0, 2.0))
     df["w"] = f / (n * (n + 1))
+    r1, r2 = rotate(df["x1"].values, df["x2"].values, family)
+    df["x1"], df["x2"] = r1, r2
     return df[["x1", "x2", "type", "w"]]
 
 
@@ -34,9 +56,11 @@ def basis(x1, x2, n):
     return np.column_stack(cols), idx
 
 
-def interpolate(df, n, x1, x2):
-    phi, idx = basis(df["x1"].values, df["x2"].values, n)
+def interpolate(df, n, x1, x2, family=0):
+    b1, b2 = unrotate(df["x1"].values, df["x2"].values, family)
+    phi, idx = basis(b1, b2, n)
     c = phi.T @ (df["w"].values * df["f"].values)
     c[idx.index((n, 0))] *= 0.5
-    pe, _ = basis(x1, x2, n)
+    e1, e2 = unrotate(np.atleast_1d(x1), np.atleast_1d(x2), family)
+    pe, _ = basis(e1, e2, n)
     return pe @ c

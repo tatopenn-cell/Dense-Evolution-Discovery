@@ -1,6 +1,24 @@
 # Padua points: interpolation and cubature in two variables
 
-A teaching note. The Padua points are a set of (n+1)(n+2)/2 points in the square [-1, 1]², the first known near-optimal set for interpolating with polynomials of total degree n. The same points give a cubature formula. This page builds them as a pandas table with their type and weight, checks the formulas of the source against the code, and says what was not measured.
+A teaching note, and the code that goes with it. The Padua points are a set of (n+1)(n+2)/2 points in the square [-1, 1]², the first known near-optimal set for interpolating with polynomials of total degree n. The same points give two cubature formulas, one for the Chebyshev measure and one for the Lebesgue measure (the ordinary integral over the square), and there are four families of them, each the previous one rotated by 90 degrees.
+
+**What is on this page.**
+
+- Steps 1 to 5, in Python: the points as a pandas table with their type and weight, the weights and the cubature, the interpolant, a test function, and the module to copy and run. Every formula is checked against the poster.
+- Step 6, in C++: a header-only C++17 file for Boost.Math with the points of the four families on any rectangle, the weights for the Chebyshev and for the Lebesgue measure, the interpolant (built in O(n³) operations) and its `integrate()` method, with tests, a Quickbook page, and the lines to add to the Boost.Math files. It is meant to be proposed to Boost.Math, where the maintainer asked for nodes and weights that can be used to solve integral equations.
+- A real use case, in Step 6: 2F1(1.5, 120.5; 110.25; z) on a patch of the complex plane, a function that SciPy returns as `nan` at the centre. The function is evaluated at the nodes only, the C++ interpolant is built from those values, and then evaluated and integrated.
+
+**Results in short.**
+
+| What | Result |
+|---|---|
+| Python, a function analytic on the square (Step 4) | interpolated to 9.4e-14 with n = 36, using 703 points instead of 1369 |
+| C++ coordinates and Chebyshev weights, four families, n = 1..40, against python-flint at 300 bits | 1.382 ulp and 0.495 ulp at most |
+| C++ Lebesgue weights, exactness on every monomial of degree at most n, four families | verified against the linear system at 300 bits to 1.8e-84, and to 1.6e-14 of 1/(n(n+1)) in double |
+| C++ integral of exp(x1 + x2) over the square, double, n = 15 to 40 | error 3e-16 to 7e-16 |
+| C++ construction of the interpolant, n = 160 (13,041 nodes) | 6.2 ms, against 380 ms summing node by node |
+| The complex patch, n = 20 (231 nodes), four families | 9.5e-12 at worst on 301 points, 5.5e-16 on the integral over the patch; SciPy gives `nan` at the centre |
+| Boost build | `test_padua` and the compile test pass with `b2` in C++17 and C++20, and the C++14 jobs skip them |
 
 Source: M. Caliari, S. De Marchi, A. Sommariva and M. Vianello, *Near-optimal interpolation and quadrature in two variables: the Padua points*, poster, 5th European Congress of Mathematics, Amsterdam, 2008. Every formula below is taken from that poster.
 
@@ -41,7 +59,7 @@ The x1 = 0.000000 entries are cos(π/2), about 6e-17 in floating point. The colu
 
 ![The Padua points for n = 12 and n = 13 on the generating curve, interior points as circles, edge points as squares, vertices as triangles](assets/padua_points/padua_points.png)
 
-The figure shows n = 12 (91 points) and n = 13 (105 points) with the generating curve g(t) = (-cos((n+1)t), -cos(nt)) of the poster. Only two of the four vertices belong to the set. The other three of the four families of the poster are rotations of this one by 90 degrees.
+The figure shows n = 12 (91 points) and n = 13 (105 points) with the generating curve g(t) = (-cos((n+1)t), -cos(nt)) of the poster. Only two of the four vertices belong to the set. The other three of the four families of the poster are rotations of this one by 90 degrees: `padua_table(n, family)` returns the points of the family 0, 1, 2 or 3 (rotated by that many quarter turns), and `interpolate(..., family)` takes the same number. The tables and figures of Steps 1 to 5 are for the family 0.
 
 ## Step 2: the weights and the cubature
 
@@ -130,7 +148,27 @@ import numpy as np
 import pandas as pd
 
 
-def padua_table(n):
+def rotate(x1, x2, family):
+    if family == 0:
+        return x1, x2
+    if family == 1:
+        return -x2, x1
+    if family == 2:
+        return -x1, -x2
+    return x2, -x1
+
+
+def unrotate(x1, x2, family):
+    if family == 0:
+        return x1, x2
+    if family == 1:
+        return x2, -x1
+    if family == 2:
+        return -x1, -x2
+    return -x2, x1
+
+
+def padua_table(n, family=0):
     c1 = np.cos(np.arange(n + 1) * np.pi / n)
     c2 = np.cos(np.arange(n + 2) * np.pi / (n + 1))
     rows = []
@@ -144,6 +182,8 @@ def padua_table(n):
     df["type"] = np.where(vertex, "vertex", np.where(edge, "edge", "interior"))
     f = np.where(vertex, 0.5, np.where(edge, 1.0, 2.0))
     df["w"] = f / (n * (n + 1))
+    r1, r2 = rotate(df["x1"].values, df["x2"].values, family)
+    df["x1"], df["x2"] = r1, r2
     return df[["x1", "x2", "type", "w"]]
 
 
@@ -162,11 +202,13 @@ def basis(x1, x2, n):
     return np.column_stack(cols), idx
 
 
-def interpolate(df, n, x1, x2):
-    phi, idx = basis(df["x1"].values, df["x2"].values, n)
+def interpolate(df, n, x1, x2, family=0):
+    b1, b2 = unrotate(df["x1"].values, df["x2"].values, family)
+    phi, idx = basis(b1, b2, n)
     c = phi.T @ (df["w"].values * df["f"].values)
     c[idx.index((n, 0))] *= 0.5
-    pe, _ = basis(x1, x2, n)
+    e1, e2 = unrotate(np.atleast_1d(x1), np.atleast_1d(x2), family)
+    pe, _ = basis(e1, e2, n)
     return pe @ c
 ```
 
@@ -174,7 +216,19 @@ Then Steps 1 to 3 run as written. The benchmark that produced every number of th
 
 ## Step 6: the C++ header for Boost.Math
 
-The same points, the weights and the interpolant, written as a header-only C++17 file in the layout of Boost.Math, with the four families of the poster and the cubature for the Lebesgue measure, which is the rule needed to discretize an integral equation on the square. The files are in [`scripts/padua_points/boost_math`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/padua_points/boost_math): `include/boost/math/interpolators/padua.hpp`, `test/test_padua.cpp`, `test/compile_test/test_interpolators_padua_incl.cpp`, `doc/interpolators/padua.qbk`, `PATCHES.txt` (the lines to add to `Jamfile.v2`, `math.qbk`, `module/math.cppm` and the roadmap) and `MR_DRAFT.md`.
+The same points, weights and interpolant, written as a header-only C++17 file in the layout of Boost.Math, and extended in four directions: the four families of the poster, the cubature for the Lebesgue measure (the rule needed to discretize an integral equation), any rectangle with sides parallel to the axes, and an `integrate()` method on the interpolant. The files are in [`scripts/padua_points/boost_math`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/padua_points/boost_math): `include/boost/math/interpolators/padua.hpp`, `test/test_padua.cpp`, `test/compile_test/test_interpolators_padua_incl.cpp`, `doc/interpolators/padua.qbk`, `PATCHES.txt` (the lines to add to `Jamfile.v2`, `math.qbk`, `module/math.cppm` and the roadmap), `MR_DRAFT.md` and the folder `use_case`.
+
+The functions, with the square [-1, 1]² and the first family as defaults:
+
+| Call | What it returns |
+|---|---|
+| `padua_points<Real>(n, family, rectangle)` | the (n+1)(n+2)/2 points, each with `x1`, `x2`, its weight for the Chebyshev measure and its type (vertex, edge, interior) |
+| `padua_lebesgue_weights<Real>(n, family, rectangle)` | in the same order, the weights of the cubature for the Lebesgue measure dx1 dx2; they add up to the area of the rectangle |
+| `padua_interpolant<Real>(n, values, family, rectangle)` | the polynomial of total degree n through the values at the points, with `operator()(x1, x2)`, `integrate()`, `degree()` and `domain()` |
+
+`family` is `padua_family::rotation_0` (the set of Step 1), `rotation_90`, `rotation_180` or `rotation_270` (that set rotated by that angle); `rectangle` is `padua_rectangle<Real>{x1_min, x1_max, x2_min, x2_max}`. The points of a rectangle are the images of those of the square by the affine map, with the corners exact; the Chebyshev weights do not change and the Lebesgue weights are multiplied by the ratio of the areas.
+
+**The points and the Lebesgue weights.** The integral of exp(x1 + x2) over the square is 4 sinh²(1) = 5.5243913822; the program computes it with the Lebesgue weights, n = 20:
 
 ```cpp
 #include <cmath>
@@ -190,14 +244,75 @@ int main()
    auto lam = padua_lebesgue_weights<double>(20);
    double integral = 0;
    for (std::size_t i = 0; i < pts.size(); ++i) { integral += lam[i] * std::exp(pts[i].x1 + pts[i].x2); }
-   std::printf("%.10f
-", integral);
+   std::printf("%.10f", integral);
 }
 ```
 
-`padua_family::rotation_0` is the set of Step 1, and `rotation_90`, `rotation_180`, `rotation_270` are that set rotated by 90, 180 and 270 degrees. The program prints the integral of exp(x1 + x2) over the square, whose exact value is 4 sinh²(1) = 5.5243913822. The same call takes the family as a second argument, for example `padua_points<double>(20, padua_family::rotation_90)`.
+It prints 5.5243913822 (the program above is the first snippet of `padua.qbk`, compiled and run with `-Wall -Wextra -pedantic -Werror`; it gave 5.5243913821672646).
 
-To run the tests, which need Boost (the development branch was used):
+**The interpolant and its integral on a rectangle.** The interpolant of exp(x1 + x2) on [0, 2] × [-1, 3], n = 20, and its integral over the rectangle, whose exact value is (e² - 1)(e³ - e⁻¹) = 125.97721979210138...:
+
+```cpp
+using boost::math::interpolators::padua_points;
+using boost::math::interpolators::padua_interpolant;
+using boost::math::interpolators::padua_family;
+using boost::math::interpolators::padua_rectangle;
+padua_rectangle<double> r{0.0, 2.0, -1.0, 3.0};
+auto qts = padua_points<double>(20, padua_family::rotation_0, r);
+std::vector<double> w;
+for (const auto& p : qts) { w.push_back(std::exp(p.x1 + p.x2)); }
+padua_interpolant<double> g(20, w, padua_family::rotation_0, r);
+double total = g.integrate();
+```
+
+`total` is 125.97721979210138 (run, as the fourth snippet of `padua.qbk`). `integrate()` uses the coefficients of the interpolant and the integrals of the basis, in O(n²) operations, and gives the same number as the sum of the Lebesgue weights times the values.
+
+**The four families.** The four sets have the same degree and different points, so a family can be chosen to keep the nodes away from a place where the function is hard to evaluate. The interpolant of exp(x1 x2), n = 12, at (0.3, -0.7), on each family:
+
+```cpp
+using boost::math::interpolators::padua_points;
+using boost::math::interpolators::padua_interpolant;
+using boost::math::interpolators::padua_family;
+const padua_family families[] = {padua_family::rotation_0, padua_family::rotation_90,
+                                 padua_family::rotation_180, padua_family::rotation_270};
+double worst = 0;
+for (padua_family family : families)
+{
+   auto fpts = padua_points<double>(12, family);
+   std::vector<double> fv;
+   for (const auto& p : fpts) { fv.push_back(std::exp(p.x1 * p.x2)); }
+   padua_interpolant<double> h(12, fv, family);
+   worst = std::fmax(worst, std::fabs(h(0.3, -0.7) - std::exp(-0.21)));
+}
+```
+
+`worst` is 5.1e-8 (run, fifth snippet of `padua.qbk`).
+
+**A real use case: a function that SciPy returns as nan.** 2F1(1.5, 120.5; 110.25; z) on the patch [1.3, 1.7] × [0.3, 0.7] of the complex plane: at the centre z = 1.5 + 0.5i SciPy 1.18.1 returns `nan`, and python-flint gives -1.1234176847875412 - 0.6350130867678514i. The recipe: evaluate the function only at the Padua nodes of the patch, where an accurate evaluator can be used, build one interpolant for the real part and one for the imaginary part, and from then on evaluate and integrate those. The nodes are those of `padua_points<double>(n, family, patch)`, their values were computed with python-flint (`use_case/make_values.py`), and `use_case/usecase.cpp` builds the two interpolants on the four families and compares with python-flint at 301 points (the centre and 300 random points) and with a 60 × 60 Gauss-Legendre integral of python-flint values for the integral over the patch, -0.180151489827078 - 0.102067530597858i:
+
+| n | nodes | largest relative error on the 301 points (four families) | relative error of `integrate()` (four families) |
+|---:|---:|---:|---:|
+| 6 | 28 | 8.8e-4 to 1.1e-3 | 5.8e-6 to 7.3e-6 |
+| 10 | 66 | 4.7e-6 to 5.7e-6 | 1.9e-9 to 2.4e-9 |
+| 14 | 120 | 2.2e-8 to 2.9e-8 | 6.0e-13 to 9.0e-13 |
+| 20 | 231 | 6.5e-12 to 9.5e-12 | 1.9e-16 to 5.5e-16 |
+| 28 | 435 | 3.8e-15 to 7.1e-15 | 1.9e-16 to 3.8e-16 |
+
+At the centre the error is 9e-15 or less from n = 20 on, on every family. The error falls by about two orders of magnitude every four degrees at the start.
+
+**Speed.** The coefficients of the interpolant are the matrix product A^T F B, where A and B hold the basis on the two grids of Chebyshev-Lobatto points that the nodes belong to, so the construction takes O(n³) operations instead of the O(n⁴) of summing every node against every basis function. Time in double, gcc 13, `-O2`, on Kaggle, the same function with the version summed node by node and with the product of matrices:
+
+| n | nodes | build, node by node | build, product of matrices | evaluation, node by node | evaluation, product of matrices |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 66 | 0.013 ms | 0.005 ms | 0.26 µs | 0.19 µs |
+| 20 | 231 | 0.138 ms | 0.025 ms | 0.75 µs | 0.46 µs |
+| 40 | 861 | 1.873 ms | 0.136 ms | 3.1 µs | 1.7 µs |
+| 80 | 3,321 | 25.9 ms | 0.96 ms | 20.6 µs | 6.0 µs |
+| 160 | 13,041 | 380 ms | 6.2 ms | 210 µs | 25 µs |
+
+The evaluation loop is the same in both versions, O(n²) per point, which is the least possible for a polynomial of total degree n with n²/2 coefficients; the difference in the times of the last two columns was measured and not explained. The interpolated values of the two versions agree to 1e-14 (checksums in the log of the run).
+
+**How to run the tests.** They need Boost (the development branch was used):
 
 ```
 git clone --depth 1 --shallow-submodules --recurse-submodules -j8 https://github.com/boostorg/boost
@@ -223,11 +338,12 @@ The test prints `No errors detected`.
 | Integral of exp(x1 + x2), double, n = 15 to 40, four families | error 3e-16 to 7e-16; sum of the absolute weights 4.0009 (n = 15) to 4.00002 (n = 40) |
 | Interpolant of a degree-n polynomial, double, n up to 40 | 4.4e-13 at most, 42 to 130 times below the tolerance of the test |
 | Interpolant of exp(x1 + x2), double, n = 20 | 4e-14 |
+| Rectangle [0, 2] × [-1, 3]: points, weights, exactness on the monomials, interpolant, `integrate()` | tested on the four families, double and 100 digits |
 | `b2` with gcc 13, C++17 and C++20 | `test_padua` and the compile test pass |
 | `b2` with C++14 | both targets skipped (`cxx17_if_constexpr : no`), no error |
-| The three code snippets of `padua.qbk` | compile with `-Werror` in gnu++17 and gnu++20, values as expected |
+| The five code snippets of `padua.qbk` | compile with `-Werror` in gnu++17 and gnu++20, values as expected |
 
-Not done: the page `padua.qbk` was not built with the Boost documentation toolchain, the CI of Boost.Math was not run (MSVC, clang, macOS, MinGW, the C++20 module build), and the interpolant takes O(n^4) operations to build.
+The page `padua.qbk` was not built with the Boost documentation toolchain (only its snippets were compiled), and the CI of Boost.Math (MSVC, clang, macOS, MinGW, the C++20 module build) has not run yet.
 
 ## Results
 
@@ -236,7 +352,7 @@ Not done: the page `padua.qbk` was not built with the Boost documentation toolch
 
 ## Details
 
-**What was not measured.** The poster conjectures that the Lebesgue constant is at most (4/π²) log²(n), reached at one of the vertices. This page does not test it. The cubature weights are not all positive, and the poster states that their absolute values add up to 4 as n grows; that was not tested either. Degrees above 40 were not run, and only one of the four rotated families of points was used in the Python code of Steps 1 to 5 (the C++ code of Step 6 has all four).
+**What was not measured.** The poster conjectures that the Lebesgue constant is at most (4/π²) log²(n), reached at one of the vertices. This page does not test it. The cubature weights are not all positive, and the poster states that their absolute values add up to 4 as n grows; that was not tested either. Degrees above 40 were not run, and the Python measurements of this page are for the family 0. The other three families were checked in Python only at n = 4 and n = 12 (a polynomial of degree n reproduced to 2e-14, and exp(x1 x2) interpolated with errors between 8.7e-8 and 9.6e-8 at n = 12, 8.9e-8 for the family 0); the C++ code of Step 6 was measured on all four, for n up to 40.
 
 **A patch for a hard evaluation.** The same code was used on a small square of the complex plane, [1.3, 1.7] × [0.3, 0.7], for 2F1(1.5, 120.5; 110.25; z), a function that SciPy 1.18.1 returns as `nan` at the centre 1.5 + 0.5i. The nodes were computed with the expansion in 1/z of DLMF 15.8.8 (b - a an integer), written with logarithms, and the reference is python-flint, which gives -1.1234176847875412 - 0.6350130867678514i at the centre. The error on 300 random points of the patch:
 
