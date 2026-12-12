@@ -67,6 +67,7 @@ nav:
       - "hyp2f1 for 0 < a <= 1, b < c < 0, abs(z) near 1": hyp2f1_3716.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md
+      - "Padua points: interpolation and cubature in two variables": padua_points.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
