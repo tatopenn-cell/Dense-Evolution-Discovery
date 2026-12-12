@@ -61,7 +61,7 @@ def main():
     orca = Orca()
     out = orca.protect_and_forward(
         None, X, x_reference=None,
-        use_model_injection=False, use_output_shield=False, use_arbiter=True,
+        use_model_injection=False, use_output_guard=False, use_arbiter=True,
     )
     flags_arbiter = np.array([any(lbl != "clean" for lbl in row) for row in orca.etichette_arbitro])
     margine_per_step = np.max(orca.margine_ingresso, axis=1)
