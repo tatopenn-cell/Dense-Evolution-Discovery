@@ -46,11 +46,11 @@ std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua
                                          const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
                                          const Policy& pol = Policy());
 
-template <class Real>
+template <class Real, class Policy = policies::policy<>>
 class padua_interpolant
 {
 public:
-   template <class RandomAccessContainer, class Policy = policies::policy<>>
+   template <class RandomAccessContainer>
    padua_interpolant(unsigned n, const RandomAccessContainer& values,
                      padua_family family = padua_family::rotation_0,
                      const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
@@ -116,8 +116,9 @@ and the weights for the Lebesgue measure are multiplied by the ratio of the area
 `padua_interpolant<Real>(n, values, family, rectangle)` takes the values of a function at the points of `padua_points<Real>(n, family, rectangle)`, in that order, and
 returns the polynomial of total degree at most /n/ that takes those values; the family and the rectangle default to the first family and the square.
 Its call operator evaluates it in the rectangle; a point outside the rectangle is a domain error.
+The policy is a parameter of the class and the object keeps it, so the constructor and the call operator report errors in the same way: with a policy that does not throw, a point outside the rectangle gives a NaN.
 The container can be anything with `size()` and `operator[]`.
-The construction takes [^O(n[super 3])] operations (a product of three matrices built from the two grids of Chebyshev-Lobatto points that the points belong to), the evaluation [^O(n[super 2])].
+The construction takes [^O(n[super 3])] operations (a product of three matrices built from the two grids of Chebyshev-Lobatto points that the points belong to), the evaluation [^O(n[super 2])]; the call operator only reads the object and allocates its own work space, so it can be used from several threads on the same object.
 
     using boost::math::interpolators::padua_points;
     using boost::math::interpolators::padua_interpolant;

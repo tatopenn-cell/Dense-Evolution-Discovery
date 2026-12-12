@@ -429,6 +429,25 @@ void test_square_integrate(unsigned n, const Real& tol)
    }
 }
 
+// The policy of the interpolant is the one of the type: with a policy that does not throw, a point outside the
+// rectangle and a wrong number of values give a NaN instead of an exception, and the object stays usable.
+void test_interpolant_policy()
+{
+   using ignore = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>>;
+   padua_rectangle<double> r{0.0, 2.0, -1.0, 3.0};
+   std::vector<double> ones(10, 1.0);
+   padua_interpolant<double, ignore> f(3, ones, padua_family::rotation_0, r, ignore());
+   CHECK_TRUE(std::isnan(f(5.0, 0.0)));
+   CHECK_TRUE(std::isnan(f(1.0, 9.0)));
+   CHECK_LE(std::abs(f(0.5, 2.0) - 1.0), 1e-14);
+   std::vector<double> few(5, 1.0);
+   padua_interpolant<double, ignore> g(3, few, padua_family::rotation_0, r, ignore());
+   CHECK_TRUE(std::isnan(g(0.5, 0.5)));
+   CHECK_THROW(padua_interpolant<double>(3, few), std::domain_error);
+   padua_interpolant<double> h(3, ones);
+   CHECK_THROW(h(2.0, 0.0), std::domain_error);
+}
+
 void test_rectangle_errors()
 {
    padua_rectangle<double> reversed{1.0, 0.0, -1.0, 1.0};
@@ -537,6 +556,7 @@ int main()
    test_type<boost::multiprecision::float128>(4);
 #endif
    test_rectangle_errors();
+   test_interpolant_policy();
    test_rectangle<double>(8);
    test_rectangle<double>(13);
    test_rectangle<Precise>(8);

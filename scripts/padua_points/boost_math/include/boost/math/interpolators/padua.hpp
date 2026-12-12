@@ -350,28 +350,31 @@ std::vector<Real> padua_lebesgue_weights(unsigned n, padua_family family = padua
 // The coefficients are the matrix product A^T F B, where A and B hold the basis at the two grids of
 // Chebyshev-Lobatto points that the points belong to and F the weights times the values on those grids, so
 // the construction takes O(n^3) operations, the evaluation O(n^2) and integrate() O(n^2).
-BOOST_MATH_EXPORT template <class Real>
+BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
 class padua_interpolant
 {
 public:
-   template <class RandomAccessContainer, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
+   template <class RandomAccessContainer>
    padua_interpolant(unsigned n, const RandomAccessContainer& values,
                      padua_family family = padua_family::rotation_0,
                      const padua_rectangle<Real>& domain = padua_rectangle<Real>(),
                      const Policy& pol = Policy())
-   : m_n(n), m_family(family), m_domain(domain)
+   : m_n(n), m_family(family), m_domain(domain), m_policy(pol)
    {
       constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>(unsigned, const RandomAccessContainer&)";
       detail::padua_check_rectangle(domain, function, pol);
       auto points = detail::padua_first_family<Real>(n, pol);
-      if (points.size() != values.size())
+      const std::size_t width = static_cast<std::size_t>(n) + 1;
+      if (points.empty() || points.size() != values.size())
       {
-         BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+         // With a policy that does not throw, the interpolant is a table of the value that the error returns,
+         // so that evaluating it returns that value and never reads outside the table.
+         const Real bad = BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
             function, "The degree n = %1% needs (n + 1)(n + 2)/2 values.", Real(n), pol);
+         m_c.assign(width * width, bad);
          return;
       }
       const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
-      const std::size_t width = static_cast<std::size_t>(n) + 1;
       std::vector<Real> t(width);
       // a[j * width + j1] = phi_j1(cos(j pi / n)), b[k * width + j2] = phi_j2(cos(k pi / (n + 1))).
       std::vector<Real> a(width * width), b((width + 1) * width);
@@ -432,13 +435,13 @@ public:
       {
          return BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
             function, "The point must be in the rectangle, but got x1 = %1%.", x1,
-            BOOST_MATH_NAMESPACE::policies::policy<>());
+            m_policy);
       }
       if (!(x2 >= m_domain.x2_min) || !(x2 <= m_domain.x2_max))
       {
          return BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
             function, "The point must be in the rectangle, but got x2 = %1%.", x2,
-            BOOST_MATH_NAMESPACE::policies::policy<>());
+            m_policy);
       }
       const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
       Real y1 = detail::padua_from_interval(x1, m_domain.x1_min, m_domain.x1_max);
@@ -497,6 +500,7 @@ private:
    unsigned m_n;
    padua_family m_family;
    padua_rectangle<Real> m_domain;
+   Policy m_policy;
    std::vector<Real> m_c;
 };
 

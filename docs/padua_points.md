@@ -224,9 +224,9 @@ The functions, with the square [-1, 1]² and the first family as defaults:
 |---|---|
 | `padua_points<Real>(n, family, rectangle)` | the (n+1)(n+2)/2 points, each with `x1`, `x2`, its weight for the Chebyshev measure and its type (vertex, edge, interior) |
 | `padua_lebesgue_weights<Real>(n, family, rectangle)` | in the same order, the weights of the cubature for the Lebesgue measure dx1 dx2; they add up to the area of the rectangle |
-| `padua_interpolant<Real>(n, values, family, rectangle)` | the polynomial of total degree n through the values at the points, with `operator()(x1, x2)`, `integrate()`, `degree()` and `domain()` |
+| `padua_interpolant<Real, Policy>(n, values, family, rectangle, policy)` | the polynomial of total degree n through the values at the points, with `operator()(x1, x2)`, `integrate()`, `degree()` and `domain()` |
 
-`family` is `padua_family::rotation_0` (the set of Step 1), `rotation_90`, `rotation_180` or `rotation_270` (that set rotated by that angle); `rectangle` is `padua_rectangle<Real>{x1_min, x1_max, x2_min, x2_max}`. The points of a rectangle are the images of those of the square by the affine map, with the corners exact; the Chebyshev weights do not change and the Lebesgue weights are multiplied by the ratio of the areas.
+The policy is a parameter of the class (the default is the library one) and the object keeps it, so the constructor and `operator()` report errors in the same way; `family` is `padua_family::rotation_0` (the set of Step 1), `rotation_90`, `rotation_180` or `rotation_270` (that set rotated by that angle); `rectangle` is `padua_rectangle<Real>{x1_min, x1_max, x2_min, x2_max}`. The points of a rectangle are the images of those of the square by the affine map, with the corners exact; the Chebyshev weights do not change and the Lebesgue weights are multiplied by the ratio of the areas.
 
 **The points and the Lebesgue weights.** The integral of exp(x1 + x2) over the square is 4 sinh²(1) = 5.5243913822; the program computes it with the Lebesgue weights, n = 20:
 
@@ -310,7 +310,7 @@ At the centre the error is 9e-15 or less from n = 20 on, on every family. The er
 | 80 | 3,321 | 25.9 ms | 0.96 ms | 20.6 µs | 6.0 µs |
 | 160 | 13,041 | 380 ms | 6.2 ms | 210 µs | 25 µs |
 
-The evaluation loop is the same in both versions, O(n²) per point, which is the least possible for a polynomial of total degree n with n²/2 coefficients; the difference in the times of the last two columns was measured and not explained. The interpolated values of the two versions agree to 1e-14 (checksums in the log of the run).
+The evaluation loop is the same in both versions, O(n²) per point, which is the least possible for a polynomial of total degree n with n²/2 coefficients; the difference in the times of the last two columns was measured and not explained. The interpolated values of the two versions agree to 1e-14 (checksums in the log of the run). An evaluation with the Clenshaw recurrence, which needs no memory at all, was tried and not kept: it was slower from n = 20 on (n = 80: 8.2 to 12.7 µs; n = 160: 30.8 to 56.9 µs, and faster only at n = 10, 0.25 to 0.19 µs), and it is not identical bit for bit to the sum above (1,991 of 10,000 values identical, the others up to 35 ulp apart; neither was compared with a reference). The call operator allocates its own work space and does not write to the object, so concurrent calls on one interpolant do not share anything; this was not checked with ThreadSanitizer, which would not start in the container.
 
 **How to run the tests.** They need Boost (the development branch was used):
 
