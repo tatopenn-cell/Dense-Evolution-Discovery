@@ -11,7 +11,7 @@ The cosine is written as sin(pi (m - 2j) / (2m)) with the numerator and the deno
 
 ## Checked (Kaggle, Boost develop at fc7881c, g++ 13.3)
 
-- Compiles with `-Wall -Wextra -pedantic` in gnu++17 and gnu++20: 0 warnings, 0 errors. The test and the compile test pass in both.
+- Compiles with `-Wall -Wextra -pedantic` in gnu++17 and gnu++20: 0 warnings, 0 errors. The test passes in both and the compile test compiles in gnu++17.
 - python-flint at 300 bits against `dump.cpp` (12,340 points, n = 1..40): largest error 1.382 ulp on the coordinates and 0.495 ulp on the weights. Where the cosine is 0 the C++ value is exactly 0.
 
 ## Not done
