@@ -1,0 +1,96 @@
+[/
+Copyright (c) 2026 Salvatore Pennacchio
+Use, modification and distribution are subject to the
+Boost Software License, Version 1.0. (See accompanying file
+LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
+]
+
+[section:padua Padua points: interpolation and cubature in two variables]
+
+[heading Synopsis]
+
+``
+#include <boost/math/interpolators/padua.hpp>
+
+namespace boost::math::interpolators {
+
+enum class padua_point_type { vertex, edge, interior };
+
+template <class Real>
+struct padua_point
+{
+   Real x1;
+   Real x2;
+   Real weight;
+   padua_point_type type;
+};
+
+template <class Real, class Policy = policies::policy<>>
+std::vector<padua_point<Real>> padua_points(unsigned n, const Policy& pol = Policy());
+
+template <class Real>
+class padua_interpolant
+{
+public:
+   template <class RandomAccessContainer, class Policy = policies::policy<>>
+   padua_interpolant(unsigned n, const RandomAccessContainer& values, const Policy& pol = Policy());
+
+   Real operator()(Real x1, Real x2) const;
+
+   unsigned degree() const;
+};
+
+}
+``
+
+[heading The points]
+
+The Padua points of degree /n/ are the [^(n + 1)(n + 2)/2] points of the square [^[-1, 1]^2] with coordinates
+[^(cos(j pi / n), cos(k pi / (n + 1)))], for [^0 <= j <= n], [^0 <= k <= n + 1] and [^j + k] odd.
+They are the first known set that is near-optimal for interpolating with polynomials of total degree /n/ in two variables.
+This function returns one of the four families of the poster; it has the vertex (-1, -1) of the square and, as its second vertex, (-1, 1) for odd /n/ and (1, -1) for even /n/.
+The other three families are rotations of it by 90 degrees.
+
+Each point carries the weight of the cubature formula for the Chebyshev measure [^dx1 dx2 / (pi^2 sqrt((1 - x1^2)(1 - x2^2)))]:
+[^1 / (2 n (n + 1))] at a vertex of the square, [^1 / (n (n + 1))] at a point on an edge, [^2 / (n (n + 1))] inside.
+The weights add up to 1.
+The formula is exact for polynomials of total degree [^2n], except for [^T[sub 2n](x1)].
+
+    using boost::math::interpolators::padua_points;
+    auto pts = padua_points<double>(8);
+    double integral = 0;
+    for (const auto& p : pts) { integral += p.weight * std::exp(p.x1 * p.x2); }
+
+[heading The interpolant]
+
+`padua_interpolant<Real>(n, values)` takes the values of a function at the points of `padua_points<Real>(n)`, in that order, and
+returns the polynomial of total degree at most /n/ that takes those values.
+Its call operator evaluates it in the square; a point outside the square is a domain error.
+The container can be anything with `size()` and `operator[]`.
+
+    using boost::math::interpolators::padua_points;
+    using boost::math::interpolators::padua_interpolant;
+    auto pts = padua_points<double>(12);
+    std::vector<double> v;
+    for (const auto& p : pts) { v.push_back(std::exp(p.x1 * p.x2)); }
+    padua_interpolant<double> f(12, v);
+    double y = f(0.3, -0.7);
+
+[heading Accuracy]
+
+For /n/ from 1 to 40, every coordinate and weight of `padua_points<double>` agrees with the value computed at 300 bits to
+1.4 ulp (the weights to 0.5 ulp). The test compares every type against `cpp_bin_float_100`.
+
+[heading What is not covered]
+
+The cubature for the Lebesgue measure (the weights of Clenshaw-Curtis type of the poster) is not implemented.
+The poster conjectures a bound of [^(4 / pi^2) log^2(n)] for the Lebesgue constant; it is not tested here.
+Only one of the four rotated families of points is provided.
+
+[heading References]
+
+M. Caliari, S. De Marchi, A. Sommariva and M. Vianello, ['Near-optimal interpolation and quadrature in two variables: the Padua points],
+poster, 5th European Congress of Mathematics, Amsterdam, 2008.
+
+[endsect]
+[/section:padua]

@@ -33,6 +33,7 @@
 #include <boost/math/policies/error_handling.hpp>
 #include <boost/math/policies/policy.hpp>
 #include <boost/math/special_functions/sin_pi.hpp>
+#include <boost/math/constants/constants.hpp>
 
 BOOST_MATH_NAMESPACE_BEGIN namespace interpolators {
 
@@ -57,6 +58,21 @@ Real padua_cos(unsigned j, unsigned m, const Policy& pol)
 {
    const Real numerator = Real(m) - Real(2) * Real(j);
    return static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(numerator / (Real(2) * Real(m)), pol));
+}
+
+// T_0(x), ..., T_n(x) by the three-term recurrence, stable on [-1, 1].
+template <class Real>
+void padua_chebyshev(const Real& x, unsigned n, std::vector<Real>& t)
+{
+   t[0] = Real(1);
+   if (n >= 1)
+   {
+      t[1] = x;
+   }
+   for (unsigned k = 2; k <= n; ++k)
+   {
+      t[k] = Real(2) * x * t[k - 1] - t[k - 2];
+   }
 }
 
 } // namespace detail
@@ -113,6 +129,86 @@ std::vector<padua_point<Real>> padua_points(unsigned n, const Policy& pol = Poli
    }
    return points;
 }
+
+// The polynomial of total degree at most n that takes the given values at the Padua points of degree n.
+// The values are given in the order of padua_points<Real>(n). The interpolant is written in the basis of
+// the Chebyshev polynomials orthonormal for the Chebyshev measure, with the coefficients computed by
+// the cubature of the points; the coefficient of the degree-n polynomial in x1 alone is halved, as the
+// formulas of the poster require. The domain is the square [-1, 1]^2.
+BOOST_MATH_EXPORT template <class Real>
+class padua_interpolant
+{
+public:
+   template <class RandomAccessContainer, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
+   padua_interpolant(unsigned n, const RandomAccessContainer& values, const Policy& pol = Policy())
+   : m_n(n)
+   {
+      constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>(unsigned, const RandomAccessContainer&)";
+      auto points = padua_points<Real>(n, pol);
+      if (points.size() != values.size())
+      {
+         BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+            function, "The degree n = %1% needs (n + 1)(n + 2)/2 values.", Real(n), pol);
+         return;
+      }
+      const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
+      m_c.assign(static_cast<std::size_t>(n + 1) * (n + 1), Real(0));
+      std::vector<Real> t1(n + 1), t2(n + 1);
+      for (std::size_t a = 0; a < points.size(); ++a)
+      {
+         detail::padua_chebyshev(points[a].x1, n, t1);
+         detail::padua_chebyshev(points[a].x2, n, t2);
+         const Real wf = points[a].weight * static_cast<Real>(values[a]);
+         for (unsigned j1 = 0; j1 <= n; ++j1)
+         {
+            const Real u = (j1 == 0 ? Real(1) : root_two) * t1[j1] * wf;
+            for (unsigned j2 = 0; j1 + j2 <= n; ++j2)
+            {
+               m_c[index(j1, j2)] += u * (j2 == 0 ? Real(1) : root_two) * t2[j2];
+            }
+         }
+      }
+      m_c[index(n, 0)] /= 2;
+   }
+
+   Real operator()(Real x1, Real x2) const
+   {
+      constexpr const char* function = "boost::math::interpolators::padua_interpolant<%1%>::operator()(%1%, %1%)";
+      using std::abs;
+      if (!(abs(x1) <= Real(1)) || !(abs(x2) <= Real(1)))
+      {
+         return BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+            function, "The point must be in the square [-1, 1]^2, but got x1 = %1%.", x1,
+            BOOST_MATH_NAMESPACE::policies::policy<>());
+      }
+      const Real root_two = BOOST_MATH_NAMESPACE::constants::root_two<Real>();
+      std::vector<Real> t1(m_n + 1), t2(m_n + 1);
+      detail::padua_chebyshev(x1, m_n, t1);
+      detail::padua_chebyshev(x2, m_n, t2);
+      Real sum = 0;
+      for (unsigned j1 = 0; j1 <= m_n; ++j1)
+      {
+         Real row = 0;
+         for (unsigned j2 = 0; j1 + j2 <= m_n; ++j2)
+         {
+            row += m_c[index(j1, j2)] * (j2 == 0 ? Real(1) : root_two) * t2[j2];
+         }
+         sum += row * (j1 == 0 ? Real(1) : root_two) * t1[j1];
+      }
+      return sum;
+   }
+
+   unsigned degree() const { return m_n; }
+
+private:
+   std::size_t index(unsigned j1, unsigned j2) const
+   {
+      return static_cast<std::size_t>(j1) * (m_n + 1) + j2;
+   }
+
+   unsigned m_n;
+   std::vector<Real> m_c;
+};
 
 } BOOST_MATH_NAMESPACE_END
 

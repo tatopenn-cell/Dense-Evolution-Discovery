@@ -18,4 +18,7 @@ void compile_and_link_test()
    auto points = boost::math::interpolators::padua_points<double>(4);
    check_result<double>(points[0].x1);
    check_result<double>(points[0].weight);
+   std::vector<double> values(points.size(), 1.0);
+   boost::math::interpolators::padua_interpolant<double> f(4, values);
+   check_result<double>(f(0.25, -0.5));
 }

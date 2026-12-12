@@ -18,6 +18,7 @@
 #include <boost/multiprecision/float128.hpp>
 #endif
 
+using boost::math::interpolators::padua_interpolant;
 using boost::math::interpolators::padua_point;
 using boost::math::interpolators::padua_point_type;
 using boost::math::interpolators::padua_points;
@@ -105,6 +106,62 @@ void test_against_high_precision(unsigned n, unsigned ulps)
    }
 }
 
+// A polynomial of total degree n, written in the Chebyshev basis with fixed coefficients of size at most 1,
+// is reproduced everywhere in the square, and the interpolant takes the given value at every node.
+template <class Real>
+Real test_polynomial(unsigned n, const Real& x1, const Real& x2)
+{
+   Real sum = 0;
+   for (unsigned i = 0; i <= n; ++i)
+   {
+      for (unsigned j = 0; i + j <= n; ++j)
+      {
+         const Real c = Real(std::cos(0.7 * i + 1.3 * j + 0.5));
+         sum += c * boost::math::chebyshev_t(i, x1) * boost::math::chebyshev_t(j, x2);
+      }
+   }
+   return sum;
+}
+
+template <class Real>
+void test_interpolant(unsigned n)
+{
+   using std::abs;
+   auto pts = padua_points<Real>(n);
+   std::vector<Real> values;
+   for (const auto& p : pts)
+   {
+      values.push_back(test_polynomial<Real>(n, p.x1, p.x2));
+   }
+   padua_interpolant<Real> f(n, values);
+   CHECK_EQUAL(f.degree(), n);
+   const Real tol = Real(64) * Real(n + 1) * Real(n + 1) * boost::math::tools::epsilon<Real>();
+   for (std::size_t a = 0; a < pts.size(); ++a)
+   {
+      CHECK_LE(abs(f(pts[a].x1, pts[a].x2) - values[a]), tol);
+   }
+   for (int a = -5; a <= 5; ++a)
+   {
+      for (int b = -5; b <= 5; ++b)
+      {
+         const Real x1 = Real(a) / Real(5);
+         const Real x2 = Real(b) / Real(5);
+         CHECK_LE(abs(f(x1, x2) - test_polynomial<Real>(n, x1, x2)), tol);
+      }
+   }
+}
+
+void test_interpolant_errors()
+{
+   std::vector<double> values(5, 1.0);
+   CHECK_THROW(padua_interpolant<double>(3, values), std::domain_error);
+   std::vector<double> ones(10, 1.0);
+   padua_interpolant<double> f(3, ones);
+   CHECK_THROW(f(1.5, 0.0), std::domain_error);
+   CHECK_THROW(f(0.0, -1.5), std::domain_error);
+   CHECK_LE(std::abs(f(0.25, -0.5) - 1.0), 1e-14);
+}
+
 template <class Real>
 void test_type(unsigned ulps)
 {
@@ -116,6 +173,7 @@ void test_type(unsigned ulps)
    for (unsigned n : {1u, 2u, 3u, 4u, 8u, 13u})
    {
       test_cubature<Real>(n);
+      test_interpolant<Real>(n);
    }
 }
 
@@ -149,6 +207,7 @@ int main()
 {
    test_smallest_set();
    test_domain_error();
+   test_interpolant_errors();
    test_type<float>(4);
    test_type<double>(4);
 #ifndef BOOST_MATH_NO_LONG_DOUBLE_MATH_FUNCTIONS

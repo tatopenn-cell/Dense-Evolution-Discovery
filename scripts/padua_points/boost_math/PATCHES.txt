@@ -1,0 +1,11 @@
+doc/math.qbk, after the line "[include interpolators/bilinear_uniform.qbk]":
+
+[include interpolators/padua.qbk]
+
+test/Jamfile.v2, in "test-suite interpolators", after the test_bilinear_uniform.cpp line:
+
+   [ run test_padua.cpp : : : $(float128_type) [ requires cxx17_if_constexpr ] <debug-symbols>off <toolset>msvc:<cxxflags>/bigobj release ]
+
+test/Jamfile.v2, in the compile tests, after the test_interpolators_cardinal_trig_incl.cpp line:
+
+   [ compile compile_test/test_interpolators_padua_incl.cpp : [ requires cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
