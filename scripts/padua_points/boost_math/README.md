@@ -17,7 +17,10 @@ The cosine is written as sin(pi (m - 2j) / (2m)) with the numerator and the deno
 - python-flint at 300 bits against `dump.cpp` (49,360 points, four families, n = 1..40): largest error 1.382 ulp on the coordinates and 0.495 ulp on the weights for the Chebyshev measure. Where the cosine is 0 the C++ value is exactly 0.
 - Lebesgue weights: formula at 300 bits against the double values (8,168 values, n = 1..12, 20, 30, 40, four families): largest difference 1.6e-14 of 1/(n(n+1)). For n = 1..12 and the four families, the formula at 300 bits agrees to 1.8e-84 with the solution of the linear system that asks the rule to integrate exactly every monomial of total degree at most n, which does not use the formula.
 - exp(x1 + x2) over the square, double, four families: error 3e-4 at n = 5, 5e-10 at n = 10, between 3e-16 and 7e-16 from n = 15 to 40; the sum of the absolute values of the weights is 4.0415, 4.0025, 4.00089, 4.00024, 4.000057, 4.00002 at n = 5, 10, 15, 20, 30, 40.
-- The tolerance of the interpolant test is 64 (n+1)^2 epsilon; the actual errors were not measured.
+- Interpolant, double, four families (n = 1, 4, 8, 13, 20, 30, 40): the error on a polynomial of degree n over a grid of 441 points is at most 4.4e-13 (n = 40), always 54 to 130 times below the tolerance 64 (n+1)^2 epsilon of the test; for exp(x1 + x2) it is 4.2 (n = 1), 8.7e-2 (n = 4), 2.7e-5 (n = 8), 1.1e-10 (n = 13), 4e-14 (n = 20) and 8e-14 from n = 30 to 40.
+- `test_padua.cpp` now also checks the interpolant on exp(x1 + x2) on the four families (1e-12 in double at n = 20, 1e-30 in `cpp_bin_float_100` at n = 30), and the compile test instantiates the four families, `padua_lebesgue_weights` and `padua_interpolant`; both pass with `b2` in C++17 and C++20.
+- With `b2 cxxstd=14` the Jamfile lines report `cxx17_if_constexpr : no`, the targets are `build-no` and nothing is compiled: the C++14 jobs skip the tests.
+- The three code snippets of `padua.qbk` compile with `-Wall -Wextra -pedantic -Werror` in gnu++17 and gnu++20 and give 1.1309968798 (Chebyshev integral of exp(x1 x2), n = 8, exact 1.1309968798), 5.5243913822 (Lebesgue integral of exp(x1 + x2), n = 20, exact 5.5243913822) and 0.81058421 (interpolant of exp(x1 x2) at (0.3, -0.7), n = 12, exact 0.81058425).
 
 ## Learned from the CI of Boost.Math
 
@@ -25,4 +28,4 @@ Recent failed runs on `develop` and its pull requests show what breaks there: `s
 
 ## Not done
 
-The `.qbk` page was not built, and its three code snippets were not compiled. The compile test does not call `padua_lebesgue_weights` or the families. The bound on the Lebesgue constant, degrees above 40 in the test, the rectangles and the other domains are not covered, and the fast algorithms of the poster are not implemented: the interpolant is built in O(n^4) operations and evaluated in O(n^2). The CI of Boost.Math was not run (no fork), only `b2` on two targets with g++ 13 in C++17, not on MSVC, clang, macOS or C++14/20 jobs, nor the C++20 module build, and `nanobind/` is not touched.
+The `.qbk` page was not built with the Boost documentation toolchain (only its snippets were compiled). The bound on the Lebesgue constant, degrees above 40 in the test, the rectangles and the other domains are not covered, and the fast algorithms of the poster are not implemented: the interpolant is built in O(n^4) operations and evaluated in O(n^2). The CI of Boost.Math was not run (no fork), only `b2` on two targets with g++ 13 in C++17, not on MSVC, clang, macOS or C++14/20 jobs, nor the C++20 module build, and `nanobind/` is not touched.

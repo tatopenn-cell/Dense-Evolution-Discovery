@@ -277,6 +277,37 @@ void test_lebesgue_exponential(unsigned n, const Real& tol)
    }
 }
 
+// The interpolant of exp(x1 + x2), an entire function, is accurate everywhere in the square, on the four sets.
+template <class Real>
+void test_interpolant_exponential(unsigned n, const Real& tol)
+{
+   using std::abs;
+   using std::exp;
+   for (padua_family family : all_families)
+   {
+      auto pts = padua_points<Real>(n, family);
+      std::vector<Real> values;
+      for (const auto& p : pts)
+      {
+         values.push_back(exp(p.x1 + p.x2));
+      }
+      padua_interpolant<Real> f(n, values, family);
+      for (int a = -5; a <= 5; ++a)
+      {
+         for (int b = -5; b <= 5; ++b)
+         {
+            const Real x1 = Real(a) / Real(5);
+            const Real x2 = Real(b) / Real(5);
+            CHECK_LE(abs(f(x1, x2) - exp(x1 + x2)), tol);
+         }
+      }
+      for (std::size_t a = 0; a < pts.size(); ++a)
+      {
+         CHECK_LE(abs(f(pts[a].x1, pts[a].x2) - values[a]), tol);
+      }
+   }
+}
+
 void test_interpolant_errors()
 {
    std::vector<double> values(5, 1.0);
@@ -299,7 +330,7 @@ void test_type(unsigned ulps)
          test_against_high_precision<Real>(n, ulps, family);
       }
    }
-   for (unsigned n : {1u, 2u, 3u, 4u, 8u, 13u})
+   for (unsigned n : {1u, 2u, 3u, 4u, 8u, 13u, 20u})
    {
       for (padua_family family : all_families)
       {
@@ -367,6 +398,8 @@ int main()
 #ifdef BOOST_HAS_FLOAT128
    test_type<boost::multiprecision::float128>(4);
 #endif
+   test_interpolant_exponential<double>(20, 1e-12);
+   test_interpolant_exponential<Precise>(30, Precise("1e-30"));
    test_lebesgue_exponential<double>(20, 1e-12);
    test_lebesgue_exponential<Precise>(30, Precise("1e-30"));
    test_structure<boost::math::concepts::real_concept>(7);
