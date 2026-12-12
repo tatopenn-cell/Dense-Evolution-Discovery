@@ -13,6 +13,8 @@ Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense
 The newest work has its own dedicated page per topic (see the sidebar); everything older lives inline further down this page, one numbered experiment at a time.
 
 - **[Repository](repository_architecture.md)** — what every script and test file does.
+- **[Map of the pages](map.md)** — an interactive map of every page of this site: filter by title, section or first line, click a page to read its first line.
+- **Numerics** — [hyp2f1 with large parameters](hyp2f1_large_parameters.md) · [hyp2f1 for Re(z) < 0](hyp2f1_ariadne.md) · [hyp2f1 for abs(z) >= 1.1](hyp2f1_ariadne_387.md) · [hyp2f1 near the unit circle](hyp2f1_3716.md) · [hyp2f1 for b - a an integer](hyp2f1_463.md) · [Padua points](padua_points.md) · [Bode diagrams from a table](bode_from_a_table.md) · [findfreqs](findfreqs_symmetric_range.md) · [Float32 sums over outer axes](float32_outer_sum.md) · [Einsum on latticed tensors](sparse_latticed_tensors.md)
 - **[MPS GPU Optimization](mps_gpu_optimization.md)** — bucketed-SVD dispatch and gate blocking for `MPSSimulator.run_circuit_jit`, 2.16x on real GPU hardware.
 - **Density-Matrix Diagnostics** — [Sandwiched Renyi Divergence](sandwiched_renyi_density_matrix.md) · [Quantum Ruzsa Key Unitary & Magic Entropy](quantum_ruzsa_magic_entropy.md) · [Classical Shadows: Bug Fix & Magic Entropy Estimation](quantum_shadows_magic_entropy.md)
 - **Vector Healing** — [Stratonovich-Projection Vector Healing](stratonovich_vector_healing.md) · [Healing Trigger False-Positive Audit](healing_trigger_false_positive_audit.md) · [Leaky-Switch Differentiable Healing](leaky_differentiable_healing.md)

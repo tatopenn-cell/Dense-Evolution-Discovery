@@ -46,8 +46,12 @@ markdown_extensions:
   - toc:
       permalink: true
 
+extra_css:
+  - stylesheets/sitemap.css
+
 extra_javascript:
   - javascripts/mathjax.js
+  - javascripts/sitemap.js
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 plugins:
@@ -55,6 +59,7 @@ plugins:
 
 nav:
   - Home: index.md
+  - Map of the pages: map.md
   - Papers:
       - papers/index.md
       - "Variance in float32: the paper": papers/float32_variance.md
