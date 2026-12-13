@@ -1,0 +1,188 @@
+volume,N,method,budget,M,rel_error
+sphere,64,shearlet,coefficients,1000,6.1088e-02
+sphere,64,shearlet,coefficients,5000,4.2932e-02
+sphere,64,shearlet,coefficients,10000,3.7204e-02
+sphere,64,shearlet,coefficients,50000,2.4807e-02
+sphere,64,shearlet,coefficients,100000,1.9068e-02
+sphere,64,fourier,coefficients,1000,6.5699e-02
+sphere,64,fourier,coefficients,5000,5.0541e-02
+sphere,64,fourier,coefficients,10000,4.4465e-02
+sphere,64,fourier,coefficients,50000,2.7928e-02
+sphere,64,fourier,coefficients,100000,1.6774e-02
+sphere,64,shearlet,real numbers,1000,8.2964e-02
+sphere,64,shearlet,real numbers,5000,4.9807e-02
+sphere,64,shearlet,real numbers,10000,4.2932e-02
+sphere,64,shearlet,real numbers,50000,3.0343e-02
+sphere,64,shearlet,real numbers,100000,2.4807e-02
+sphere,64,fourier,real numbers,1000,7.3288e-02
+sphere,64,fourier,real numbers,5000,5.6883e-02
+sphere,64,fourier,real numbers,10000,5.0541e-02
+sphere,64,fourier,real numbers,50000,3.6156e-02
+sphere,64,fourier,real numbers,100000,2.7928e-02
+sphere,64,wavelet,coefficients,1000,4.8305e-02
+sphere,64,wavelet,coefficients,5000,1.7141e-02
+sphere,64,wavelet,coefficients,10000,7.2893e-03
+sphere,64,wavelet,coefficients,50000,9.0350e-05
+sphere,64,wavelet,coefficients,100000,8.0658e-06
+sphere,64,wavelet,real numbers,1000,4.8305e-02
+sphere,64,wavelet,real numbers,5000,1.7141e-02
+sphere,64,wavelet,real numbers,10000,7.2893e-03
+sphere,64,wavelet,real numbers,50000,9.0350e-05
+sphere,64,wavelet,real numbers,100000,8.0658e-06
+phantom,64,shearlet,coefficients,1000,6.7414e-01
+phantom,64,shearlet,coefficients,5000,5.6769e-01
+phantom,64,shearlet,coefficients,10000,5.0330e-01
+phantom,64,shearlet,coefficients,50000,3.4737e-01
+phantom,64,shearlet,coefficients,100000,2.9045e-01
+phantom,64,fourier,coefficients,1000,7.0102e-01
+phantom,64,fourier,coefficients,5000,6.1870e-01
+phantom,64,fourier,coefficients,10000,5.6818e-01
+phantom,64,fourier,coefficients,50000,3.7298e-01
+phantom,64,fourier,coefficients,100000,2.4068e-01
+phantom,64,shearlet,real numbers,1000,7.0522e-01
+phantom,64,shearlet,real numbers,5000,6.2119e-01
+phantom,64,shearlet,real numbers,10000,5.6769e-01
+phantom,64,shearlet,real numbers,50000,4.1132e-01
+phantom,64,shearlet,real numbers,100000,3.4737e-01
+phantom,64,fourier,real numbers,1000,7.2664e-01
+phantom,64,fourier,real numbers,5000,6.5894e-01
+phantom,64,fourier,real numbers,10000,6.1870e-01
+phantom,64,fourier,real numbers,50000,4.7416e-01
+phantom,64,fourier,real numbers,100000,3.7298e-01
+phantom,64,wavelet,coefficients,1000,5.8048e-01
+phantom,64,wavelet,coefficients,5000,3.5007e-01
+phantom,64,wavelet,coefficients,10000,2.3915e-01
+phantom,64,wavelet,coefficients,50000,2.3813e-02
+phantom,64,wavelet,coefficients,100000,4.4395e-04
+phantom,64,wavelet,real numbers,1000,5.8048e-01
+phantom,64,wavelet,real numbers,5000,3.5007e-01
+phantom,64,wavelet,real numbers,10000,2.3915e-01
+phantom,64,wavelet,real numbers,50000,2.3813e-02
+phantom,64,wavelet,real numbers,100000,4.4395e-04
+sphere,96,shearlet,coefficients,1000,3.1807e-01
+sphere,96,shearlet,coefficients,5000,4.6051e-02
+sphere,96,shearlet,coefficients,10000,3.7047e-02
+sphere,96,shearlet,coefficients,50000,2.4100e-02
+sphere,96,shearlet,coefficients,100000,1.9727e-02
+sphere,96,fourier,coefficients,1000,6.5438e-02
+sphere,96,fourier,coefficients,5000,5.0387e-02
+sphere,96,fourier,coefficients,10000,4.4652e-02
+sphere,96,fourier,coefficients,50000,3.3428e-02
+sphere,96,fourier,coefficients,100000,2.7985e-02
+sphere,96,shearlet,real numbers,1000,6.1269e-01
+sphere,96,shearlet,real numbers,5000,6.6070e-02
+sphere,96,shearlet,real numbers,10000,4.6051e-02
+sphere,96,shearlet,real numbers,50000,2.9070e-02
+sphere,96,shearlet,real numbers,100000,2.4100e-02
+sphere,96,fourier,real numbers,1000,7.3172e-02
+sphere,96,fourier,real numbers,5000,5.6711e-02
+sphere,96,fourier,real numbers,10000,5.0387e-02
+sphere,96,fourier,real numbers,50000,3.8177e-02
+sphere,96,fourier,real numbers,100000,3.3428e-02
+sphere,96,wavelet,coefficients,1000,1.0216e-01
+sphere,96,wavelet,coefficients,5000,2.6254e-02
+sphere,96,wavelet,coefficients,10000,1.5079e-02
+sphere,96,wavelet,coefficients,50000,9.5115e-04
+sphere,96,wavelet,coefficients,100000,6.7042e-05
+sphere,96,wavelet,real numbers,1000,1.0216e-01
+sphere,96,wavelet,real numbers,5000,2.6254e-02
+sphere,96,wavelet,real numbers,10000,1.5079e-02
+sphere,96,wavelet,real numbers,50000,9.5115e-04
+sphere,96,wavelet,real numbers,100000,6.7042e-05
+phantom,96,shearlet,coefficients,1000,6.9351e-01
+phantom,96,shearlet,coefficients,5000,5.7548e-01
+phantom,96,shearlet,coefficients,10000,5.1409e-01
+phantom,96,shearlet,coefficients,50000,3.4519e-01
+phantom,96,shearlet,coefficients,100000,2.8792e-01
+phantom,96,fourier,coefficients,1000,7.0051e-01
+phantom,96,fourier,coefficients,5000,6.2013e-01
+phantom,96,fourier,coefficients,10000,5.7320e-01
+phantom,96,fourier,coefficients,50000,4.2559e-01
+phantom,96,fourier,coefficients,100000,3.4899e-01
+phantom,96,shearlet,real numbers,1000,7.6049e-01
+phantom,96,shearlet,real numbers,5000,6.2588e-01
+phantom,96,shearlet,real numbers,10000,5.7548e-01
+phantom,96,shearlet,real numbers,50000,4.1515e-01
+phantom,96,shearlet,real numbers,100000,3.4519e-01
+phantom,96,fourier,real numbers,1000,7.2650e-01
+phantom,96,fourier,real numbers,5000,6.5921e-01
+phantom,96,fourier,real numbers,10000,6.2013e-01
+phantom,96,fourier,real numbers,50000,4.9540e-01
+phantom,96,fourier,real numbers,100000,4.2559e-01
+phantom,96,wavelet,coefficients,1000,6.0636e-01
+phantom,96,wavelet,coefficients,5000,4.1741e-01
+phantom,96,wavelet,coefficients,10000,3.2823e-01
+phantom,96,wavelet,coefficients,50000,1.0564e-01
+phantom,96,wavelet,coefficients,100000,3.2842e-02
+phantom,96,wavelet,real numbers,1000,6.0636e-01
+phantom,96,wavelet,real numbers,5000,4.1741e-01
+phantom,96,wavelet,real numbers,10000,3.2823e-01
+phantom,96,wavelet,real numbers,50000,1.0564e-01
+phantom,96,wavelet,real numbers,100000,3.2842e-02
+sphere,128,shearlet,coefficients,1000,6.7336e-01
+sphere,128,shearlet,coefficients,5000,7.5836e-02
+sphere,128,shearlet,coefficients,10000,4.0531e-02
+sphere,128,shearlet,coefficients,50000,2.3888e-02
+sphere,128,shearlet,coefficients,100000,1.9703e-02
+sphere,128,fourier,coefficients,1000,6.5411e-02
+sphere,128,fourier,coefficients,5000,5.0335e-02
+sphere,128,fourier,coefficients,10000,4.4770e-02
+sphere,128,fourier,coefficients,50000,3.3974e-02
+sphere,128,fourier,coefficients,100000,2.9866e-02
+sphere,128,shearlet,real numbers,1000,8.1755e-01
+sphere,128,shearlet,real numbers,5000,3.0336e-01
+sphere,128,shearlet,real numbers,10000,7.5836e-02
+sphere,128,shearlet,real numbers,50000,2.9492e-02
+sphere,128,shearlet,real numbers,100000,2.3888e-02
+sphere,128,fourier,real numbers,1000,7.3104e-02
+sphere,128,fourier,real numbers,5000,5.6480e-02
+sphere,128,fourier,real numbers,10000,5.0335e-02
+sphere,128,fourier,real numbers,50000,3.8386e-02
+sphere,128,fourier,real numbers,100000,3.3974e-02
+sphere,128,wavelet,coefficients,1000,4.2452e-01
+sphere,128,wavelet,coefficients,5000,3.5835e-02
+sphere,128,wavelet,coefficients,10000,2.2548e-02
+sphere,128,wavelet,coefficients,50000,3.0915e-03
+sphere,128,wavelet,coefficients,100000,5.3038e-04
+sphere,128,wavelet,real numbers,1000,4.2452e-01
+sphere,128,wavelet,real numbers,5000,3.5835e-02
+sphere,128,wavelet,real numbers,10000,2.2548e-02
+sphere,128,wavelet,real numbers,50000,3.0915e-03
+sphere,128,wavelet,real numbers,100000,5.3038e-04
+phantom,128,shearlet,coefficients,1000,7.4113e-01
+phantom,128,shearlet,coefficients,5000,5.6810e-01
+phantom,128,shearlet,coefficients,10000,5.1303e-01
+phantom,128,shearlet,coefficients,50000,3.5708e-01
+phantom,128,shearlet,coefficients,100000,2.9992e-01
+phantom,128,fourier,coefficients,1000,7.0052e-01
+phantom,128,fourier,coefficients,5000,6.2036e-01
+phantom,128,fourier,coefficients,10000,5.7378e-01
+phantom,128,fourier,coefficients,50000,4.3042e-01
+phantom,128,fourier,coefficients,100000,3.6231e-01
+phantom,128,shearlet,real numbers,1000,8.1906e-01
+phantom,128,shearlet,real numbers,5000,6.3628e-01
+phantom,128,shearlet,real numbers,10000,5.6810e-01
+phantom,128,shearlet,real numbers,50000,4.2406e-01
+phantom,128,shearlet,real numbers,100000,3.5708e-01
+phantom,128,fourier,real numbers,1000,7.2633e-01
+phantom,128,fourier,real numbers,5000,6.5916e-01
+phantom,128,fourier,real numbers,10000,6.2036e-01
+phantom,128,fourier,real numbers,50000,4.9758e-01
+phantom,128,fourier,real numbers,100000,4.3042e-01
+phantom,128,wavelet,coefficients,1000,6.6962e-01
+phantom,128,wavelet,coefficients,5000,4.3870e-01
+phantom,128,wavelet,coefficients,10000,3.5732e-01
+phantom,128,wavelet,coefficients,50000,1.7190e-01
+phantom,128,wavelet,coefficients,100000,8.8155e-02
+phantom,128,wavelet,real numbers,1000,6.6962e-01
+phantom,128,wavelet,real numbers,5000,4.3870e-01
+phantom,128,wavelet,real numbers,10000,3.5732e-01
+phantom,128,wavelet,real numbers,50000,1.7190e-01
+phantom,128,wavelet,real numbers,100000,8.8155e-02
+
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 306135 bytes to __results__.html

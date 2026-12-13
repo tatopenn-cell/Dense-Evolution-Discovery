@@ -109,12 +109,52 @@ The keep-the-largest test, `m` = 2 % of N³ coefficients for both (the Parseval 
 
 Keeping 2 % of the coefficients of the frame itself (210,795 at N = 64, 0.05 % of N³ times the redundancy) gives an error of 2.77e-02 at N = 32, 1.79e-02 at N = 48 and 1.25e-02 at N = 64; this uses 40 times more numbers and is not an equal comparison.
 
+## Step 6: the same number of coefficients, against wavelets and Fourier
+
+The test of Step 5 compared the frame with Fourier only, at one M. `curves.py` keeps the M largest coefficients of three methods on the same volume, for M = 1,000, 5,000, 10,000, 50,000 and 100,000, and gives the relative error of what is rebuilt: the frame of this page (`J = 3`), the orthogonal separable wavelet db4 of PyWavelets (`wavedecn`, mode `periodization`, 3 levels; not Meyer 3D) and the orthonormal 3D Fourier transform. Two volumes: the spherical front of Step 4 and a phantom of ten ellipsoids with jumps on their surfaces, in the manner of the Shepp–Logan phantom (its table of ellipsoids is in the script, written for this page and not copied from a standard table). A complex coefficient (frame, Fourier) counts as one, like a real coefficient of the wavelet; the second budget below counts it as two real numbers.
+
+```python
+from curves import phantom, wavelet_curve, fourier_curve, shearlet_curve
+
+vol = phantom(64)
+ms = [1000, 5000, 10000, 50000, 100000]
+for c in (wavelet_curve(vol, ms), fourier_curve(vol, ms, False), shearlet_curve(vol, ms, 3, False)[0]):
+    print({k: round(v, 4) for k, v in c.items()})
+```
+
+```
+{1000: 0.5805, 5000: 0.3501, 10000: 0.2392, 50000: 0.0238, 100000: 0.0004}
+{1000: 0.701, 5000: 0.6187, 10000: 0.5682, 50000: 0.373, 100000: 0.2407}
+{1000: 0.6741, 5000: 0.5677, 10000: 0.5033, 50000: 0.3474, 100000: 0.2905}
+```
+
+The three lines are the wavelet, Fourier and the frame, N = 64, on the local machine; the Kaggle run of the table below agrees to the three digits that its log prints (for example 5.80e-01 for the wavelet at M = 1,000); the last digits of a threshold can depend on the machine.
+
+Relative error at N = 128 (Kaggle, `J = 3`, 85,250,969 coefficients in the frame), M coefficients for every method:
+
+| Volume | Method | M = 1,000 | 5,000 | 10,000 | 50,000 | 100,000 | Slope |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sphere | Shearlet | 6.73e-01 | 7.58e-02 | 4.05e-02 | 2.39e-02 | 1.97e-02 | -0.73 |
+| Sphere | Wavelet db4 | 4.25e-01 | 3.58e-02 | 2.25e-02 | 3.09e-03 | 5.30e-04 | -1.37 |
+| Sphere | Fourier | 6.54e-02 | 5.03e-02 | 4.48e-02 | 3.40e-02 | 2.99e-02 | -0.17 |
+| Phantom | Shearlet | 7.41e-01 | 5.68e-01 | 5.13e-01 | 3.57e-01 | 3.00e-01 | -0.20 |
+| Phantom | Wavelet db4 | 6.70e-01 | 4.39e-01 | 3.57e-01 | 1.72e-01 | 8.82e-02 | -0.43 |
+| Phantom | Fourier | 7.01e-01 | 6.20e-01 | 5.74e-01 | 4.30e-01 | 3.62e-01 | -0.14 |
+
+The slope is the slope of the log of the error against the log of M over the five points. The values at N = 64 and 96, the second budget (a complex coefficient counted as two numbers) and the points of all the curves are in `curves_64_96_128.csv`. What the table says:
+
+- **The wavelet wins, on both volumes and at almost every M.** At N = 128 and M = 100,000 the wavelet error of the sphere is 5.3e-04, the frame's 1.97e-02 and Fourier's 2.99e-02. The only exception is M = 1,000 on the sphere, where Fourier (6.5e-02) beats both, because a smooth radial blob is a handful of Fourier modes.
+- **At N = 128 the frame beats Fourier from M = 10,000 on the sphere and from M = 5,000 on the phantom, and is worse below.** At M = 1,000 and N = 128 the frame's error on the sphere is 0.67 against Fourier's 0.065. The slopes (-0.73 against -0.17 on the sphere, -0.20 against -0.14 on the phantom) are steeper for the frame, but five points of a range that depends on N are not a rate.
+- **N = 64 is different.** The sphere error of the frame at M = 1,000 is 6.1e-02, below Fourier's 6.6e-02; from N = 96 on the frame loses at that M (0.32 against 0.065). The comparison with Fourier of Step 5 at "2 % of N³" holds (4.3e-02 against 5.0e-02 at N = 64), but it is a comparison with the weakest of the three methods.
+
+Why the frame is poor at a small M is not shown by these runs. One reading is that the low-pass window of `J = 3` covers a box of about (N/4)³ coefficients, 32,768 at N = 128, in which a smooth ball is spread over thousands of positions, while the 3 levels of the wavelet leave (N/8)³ = 4,096 and Fourier needs a few modes; a larger `J` at a larger N would shrink it. This is not tested here.
+
 ## Details
 
 ### Limits
 
 - **The crop gains 1.2 to 1.4 times, and no memory.** The windows of the large scales fill most of the cube, and the transform of a box that is nearly the cube costs nearly the same. The peak of memory is the same (the cropped run is 2 % to 4 % above the dense one) because the arrays of the setup (the radial norm, the three cone masks, the frequency grids), all N³, are made in both. The script it came from printed "vs 3321.6 ms" next to its time; that figure is not in the code, and the dense run on the same machine of this page takes 1.4 s at N = 64.
-- **Equal numbers, a small advantage.** At N = 32 the shearlets are worse than Fourier (7.4e-02 against 6.9e-02), at N = 48 better by 7 % and at N = 64 by 15 %. Three sizes do not give a rate; the single test volume (a Gaussian shell and a ball) has a smooth part that Fourier handles well.
+- **Against Fourier a small advantage; against wavelets a loss.** At N = 32 the shearlets are worse than Fourier (7.4e-02 against 6.9e-02), at N = 48 better by 7 % and at N = 64 by 15 %, with M = 2 % of N³. Step 6 adds the orthogonal wavelet db4, which beats the frame on both volumes at almost every M (at N = 128 and M = 100,000, 5.3e-04 against 1.97e-02 on the sphere), and the frame with `J = 3` is worse than Fourier at M = 1,000 from N = 96. The advantage over Fourier in the first table is real and small, and it is not an advantage over the standard reference. The slopes of Step 6 do not confirm a rate: they are measured over a range of M where the wavelet already resolves the whole surface of the ball (at N = 128 the ball has about 10⁴ surface voxels).
 - **The theory.** For functions that are smooth away from C² surfaces, [Guo and Labate (2010)](https://www.math.uh.edu/~dlabate/shear3D_ERA.pdf) prove, for their Parseval frame of 3D shearlets, that the N largest coefficients give an error ‖f − f_N‖² of order N⁻¹ (log N)², against N⁻¹ᐟ² for wavelets, and the paper says N⁻¹ᐟ³ for Fourier; the longer proof is in the [SIAM paper (2012)](https://www.math.uh.edu/~dlabate/shear3D_SIMA.pdf). The frame of this page (Meyer-type windows, three smooth cones, directions by slope) follows the same idea and is not their construction, so the theorem is not claimed for it, and the three sizes above neither confirm nor contradict the rate.
 - **The round trip does not test the coefficients.** See Step 4: without thresholding it checks the partition of Parseval and the crop, and a mistake in the shape of a window that keeps `Σ psi² = 1` would not be seen by it. The threshold test sees the shape, but only through the error of one volume.
 - **Redundancy 40.** The boxes of the large scales are almost the whole cube, and the frame is the 64 windows. The coefficients are not stored by `roundtrip`, which is the zero-memory case; `analysis` stores all of them (10.5 million complex numbers at N = 64).
