@@ -22,7 +22,7 @@
 The Padua points are a set of (n+1)(n+2)/2 points of the square, the first known near-optimal set for interpolating with polynomials of total degree n \cite{caliari2008}. We implement them in a header-only C++17 file (points of the four families on any rectangle, the weights of the cubature for the Chebyshev measure and for the Lebesgue measure, the interpolant) with a construction in O(n$^{2}$ log n) operations by real fast Fourier transforms; against the construction by a product of three matrices it takes 2.2 times less time at n = 160 and 2.6 times less at n = 640, with the same interpolant to 1.1$\cdot$10$^{-13}$ relative. We measure the Lebesgue constant of the set for n up to 24: its maximum is always at a vertex of the square, it is 2 for n = 1, 3 for n = 2 and 9.87 for n = 24, and the expression (4/$\pi$$^{2}$) log$^{2}$ n of the poster is exceeded by a factor 2.4 at n = 24. In three variables there is no known set of the same kind. We ask for N = (n+1)(n+2)(n+3)/6 points of the cube with a construction that can be read from a picture, as the generating curve of the Padua points can in two variables, and measure the Lebesgue constant of each candidate in 200-bit arithmetic for n from 2 to 16 (969 points). Parity lattices on three Chebyshev-Lobatto grids reach 6.5$\cdot$10$^{9}$ at n = 16. A stack of Padua sets of degrees n, n$-$1, ..., 0 at heights that are a Leja sequence reaches 192.0 with a cycle of four rotations of the layers, against 185.7 for the approximate Fekete points selected by a QR factorisation, which have no pattern; with Lobatto heights the same stack reaches 2.70$\cdot$10$^{6}$. We state what was not measured.
 \end{abstract}
 
-\section{Which are the Padua points}
+\section{The points and their generating curve}
 
 \textbf{Plan.} Sections 1 to 6 follow the poster \cite{caliari2008} (Part I, two variables, with our implementation and measurements); Sections 7 to 11 are Part II, in three variables, in the order problem, reference for the check, result, reproduction and declared limits.
 
@@ -32,7 +32,7 @@ The Chebyshev-Lobatto points of degree m are $\cos(j\pi/m)$, $j = 0, \dots, m$. 
 \mathrm{Pad}_n = \Bigl\{ \bigl(\cos\tfrac{j\pi}{n},\, \cos\tfrac{k\pi}{n+1}\bigr) : 0 \le j \le n,\ 0 \le k \le n+1,\ j + k \ \text{odd} \Bigr\} ,
 \end{equation}
 
-and their number is $(n+1)(n+2)/2 = \dim \mathbb{P}_n^2$, the dimension of the polynomials of total degree at most n in two variables. They are also the self-intersections and the boundary contacts of the generating curve
+and their number is $(n+1)(n+2)/2 = \dim \mathbb{P}_n^2$, the dimension of the polynomials of total degree at most n in two variables. The same points are where the curve g below crosses itself or touches the boundary of the square
 
 \begin{equation}
 g(t) = \bigl(-\cos((n+1)t),\, -\cos(nt)\bigr), \qquad t \in [0, \pi] ,
@@ -43,10 +43,10 @@ so the set has a structure that can be seen on a picture (Figure 1). Applying th
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\linewidth]{figures/padua_points.png}
-\caption{The Padua points and their generating curve.}
+\caption{The set for n = 12 and n = 13 with the curve that passes through it.}
 \end{figure}
 
-\section{Interpolation at the Padua points}
+\section{The interpolant and its basis}
 
 The weights of the cubature for the Chebyshev measure $d\mu = dx_1 dx_2 / (\pi^2 \sqrt{(1-x_1^2)(1-x_2^2)})$ are \cite{caliari2008}
 
@@ -147,7 +147,7 @@ n & points & product of three matrices (ms) & real FFT (ms) & largest relative d
 
 The two constructions break even at n = 40; the transform is slower for the small degrees and 2.2 and 2.6 times faster at n = 160 and 640. The times of a second session differed by up to 60 \% at n = 320 (17 and 27 ms). The weights for the Lebesgue measure are still computed in $O(n^3)$ operations.
 
-\section{Numerical results on interpolation}
+\section{Accuracy of the interpolant}
 
 The coordinates and the weights for the Chebyshev measure of the four families, n = 1 to 40 (49,360 points), differ from the value computed in 300 bits by at most 1.382 ulp and 0.495 ulp. A polynomial of degree n is reproduced by the interpolant to 4.4$\cdot$10$^{-13}$ at worst for n up to 40, and $\exp(x_1 + x_2)$ is interpolated to 4$\cdot$10$^{-14}$ at n = 20, on the four families. The interpolant on the rectangle $[0, 2] \times [-1, 3]$ was tested on the four families, in double and in 100 digits. Table 3 is a function analytic on the square, $\mathrm{Re}\,{}_2F_1(2.5, 3.5; 4.5; z)$ with $z = 0.4 x_1 + 0.4 i x_2$, and the largest error on 500 random points against a reference computed in arbitrary precision (the Python implementation of the same algorithm).
 
@@ -180,7 +180,7 @@ The integral of the interpolant over the square is a cubature formula for the Le
 \int_{[-1,1]^2} \mathcal{L}_n f \, dx = \sum_{|j| \le n} c'_j\, m_j = \sum_{\xi \in \mathrm{Pad}_n} \lambda_\xi f(\xi), \qquad \lambda_\xi = w_\xi \sum_{|j| \le n} m'_j\, \Theta_j(\xi) ,
 \end{equation}
 
-where $m_j = m(j_1)\,m(j_2)$ with the Chebyshev moments $m(0) = 2$, $m(k) = 0$ for odd k and $m(k) = 2\sqrt{2}/(1 - k^2)$ for even k, and $m'_j = m_j$ except that $m'_{(n,0)}$ is halved. The formula is exact for the polynomials of total degree at most n. The weights are not all positive, and their sum of absolute values tends to the area of the square, 4 \cite{sommariva2008}. Measured, in double precision:
+where $m_j = m(j_1)\,m(j_2)$ with the Chebyshev moments $m(0) = 2$, $m(k) = 0$ for odd k and $m(k) = 2\sqrt{2}/(1 - k^2)$ for even k, and $m'_j = m_j$ except that $m'_{(n,0)}$ is halved. The formula is exact for the polynomials of total degree at most n. Some of the weights are negative, and the sum of their absolute values tends to 4, the area of the square \cite{sommariva2008}. Measured, in double precision:
 
 \begin{table}[H]
 \centering
