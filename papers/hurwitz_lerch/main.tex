@@ -111,6 +111,12 @@ Branch & Region & Formula \\
 
 The estimates are $\varepsilon$ $\kappa$ (4 + |s| ln(a + K) + K) for \texttt{direct} ($\varepsilon$ = 2.2e-16, K the number of terms), $\varepsilon$ $\kappa$ (4 + K) for \texttt{erdelyi}, 1e-27 $\kappa$ + 2$\varepsilon$ for \texttt{hasse\_dd}, the constant 3e-11 for \texttt{uniform\_ml}, and for \texttt{inversion} $\varepsilon$ $\kappa$ (6 + 3 abs(s)) plus the estimate of the branch that computed Li\_s(1/z) and the one of the Hurwitz zeta of complex argument, weighted by the size of their terms. In the Python version of the code the coefficients of \texttt{erdelyi} and \texttt{inversion} came from arb; in the C++ header they are the Hurwitz function of Section 2 and the gamma function of Section 3, so that the header needs nothing else. The sign of the inversion formula was checked at s = 2 (Li\_2 of a number outside the unit disc). For z on the cut [1, $\infty$) the function is not defined and is NaN. There is no proof for these five formulas in this paper: they were checked against arb, and the papers that they come from were not all read.
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/region_map.png}
+\caption{The regimes of the selector and the error on one slice of the arguments (s = 2.5 + i, a = 1.5 for $\Phi$, a = 1 for Li\_s). The map is made with the Python version, which has the same selector as the C++ header; the grey area is NaN. Hasse's series (orange) answers on a lens to the left of the unit circle, the direct series (blue) on abs(z) $\leq$ 0.72, the Erdélyi expansion (green) around z = 1, the inversion (red) outside the unit circle for the polylogarithm only, and the cut [1, $\infty$) is NaN. In the lower row the relative error is mostly between 1e-17 and 1e-15.}
+\end{figure}
+
 \section{Results}
 
 The reference is arb at 800 bits (python-flint); a point is dropped when arb gives less than 60 bits; a point is \emph{wrong} when the value is not NaN and the relative error is above 1e-10; it is \emph{above the estimate} when the error is above $\hat{e}$ and above 1e-15. The seeds 5601 to 5603 calibrated the Hurwitz estimate and the seeds below were not used before. The five Hurwitz domains are (the first four with abs(s) up to 140): Moderate (Re s in [-10, 30], Im s in [-30, 30], Re a in [0.05, 20], Im a in [-10, 10]), Large s (Re s and Im s in [-100, 100]), Large a (abs(a) log-uniform in [20, 1e5]), Near the pole (s = 1 + $\varepsilon$, abs($\varepsilon$) log-uniform in [1e-30, 1e-2]) and Real a (a log-uniform in [1e-3, 1e3]).
@@ -215,6 +221,12 @@ NaN & 91 (100 \%) & 91 (98 \%) & 55 (69 \%) & 52 (46 \%) & 10 (11 \%) & 0 (0 \%)
 \end{table}
 
 \emph{Table 6. The share of NaN by the real part of s, Large s domain, Python, seeds 5701 to 5703.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/hurwitz_coverage.png}
+\caption{Left: the share of answered points of the Hurwitz zeta function in the Large s domain by Re s, in bins of 10 (the number of points of each bin is written in it); below Re s = -70 nothing is answered, between -70 and 0 the share grows from 4 \% to 95 \%, and from 0 on every point is answered. Right: the relative error against arb against the cancellation index $\kappa$ for the 4,200 answered points of the five domains (Python, seeds 5701 to 5703), with the estimate 2e-29 $\kappa$ + 1.2e-16 and the tolerance 1e-10; the points with error 0 (the double nearest to the value of arb) are drawn on the line 1e-17. No point is above the estimate, and the 20 errors above 1e-15 are all at $\kappa$ above 1e15.}
+\end{figure}
 
 Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is answered, with a largest error of 4.2e-12 over the whole domain; the points with Re s below about -60 are all but refused. The share of NaN by abs(Im s) is the same in the four bins of Im s (30 \%, 35 \%, 34 \% and 33 \%), so it is the real part of s that decides. In the calibration run every one of the 52 points where the series did not converge had Re s between -100 and -81 and abs($\zeta$) between 1e90 and 1e149; the other refused points were refused by the estimate, and the ones of them that the reference could evaluate had an error above 1 in 179 of 247 cases, so the refusal was right. In the other four domains (Re s from -10 to 30, abs(a) large, near the pole and real a) the NaN count is 1 of 900, 0, 0 and 0.
 
