@@ -160,6 +160,10 @@ The header alone (`compile_test`) compiles with C++17, and with C++14 it stops a
 
 ## Details
 
+### Why the powers need exp and log in double-word
+
+The sums of the formula need only the 2sum and the 2product. The powers (a + k)^(-s) = exp(-s log(a + k)) are another matter: in plain double their relative error is about abs(s log(a + k)) times 1e-16, and the cancellation of the terms amplifies it. `plain_double_prototype.py` runs the same algorithm in Python with plain double terms (the standard `exp` and `log`) and Neumaier-compensated sums, against arb at 800 bits, on 300 points of the Moderate domain (seed 5701): the median error is 6.1e-15, the 90th percentile 1.1e-11, the maximum 8.1e-4, and 117 points are above 1e-14; the double-double version of `hurwitz_zeta_dd.py` gives the double nearest to the value on the same points (median 0, maximum 0). It is a Python prototype, not a measurement of the C++ header.
+
 ### Limits
 
 - **Large abs(s) is NaN for about a third of the points.** In the Large s domain (abs of Re s and Im s up to 100) 190 of 600 points are NaN in C++ and 299 of 900 in Python. In the calibration run every point with Re s from -100 to -81 and abs(ζ) of 1e90 to 1e149 was a failure of the series (52 points), and the other NaN points had an estimated error that was right to reject (179 of the 247 points of that kind that the reference could evaluate had an error above 1). The function is built for the values that the double-double can hold: if the result is about 1e90, it is NaN.
@@ -180,6 +184,7 @@ All the files are in [scripts/hurwitz_zeta](https://github.com/tatopenn-cell/Den
 - `hurwitz_zeta.hpp`: the C++17 header of Step 4 (it needs `boost/math/tools/compensated_arithmetic.hpp`, which is in the branch `develop` of Boost.Math); `double_word_functions.hpp`, `test_double_word_functions.cpp`, `double_word_functions_data.ipp` and `gen_double_word_functions_data.py` (the table, from mpmath at 60 digits), `test_double_word_functions_incl.cpp`: the double-word functions of Step 4 and their test; `hurwitz_zeta_ulps_heatmap.cpp` and `check_reference.py`: the heatmaps of Step 5 and the check of their reference against arb; `test_hurwitz_zeta.cpp` and `hurwitz_zeta_data.ipp`: the test and its table of arb values.
 - `benchmark_hurwitz.py` and `python_blind_points_5701-5703.csv`: the Python blind test and its 4,500 points (one row per point: domain, error, estimate, `kappa`, terms, s, a, eps).
 - `gen_cpp_blind.py`, `cpp_blind.cpp` and `cpp_blind_points_5801-5803.csv`: the 3,000 points of the C++ blind test (s, offset, a, relative error; `nan` where the function answers NaN).
+- `plain_double_prototype.py`: the comparison above; `hurwitz_zeta.qbk` and `boost_pr_draft.md`: the Boost-style page of the function and the draft of the pull request (not opened).
 - `gen_cpp_tables.py`: writes the hexadecimal coefficients B_2j/(2j)! and the reference table of the test from exact fractions and arb.
 
 The Python blind test is `python benchmark_hurwitz.py --seeds 5701,5702,5703` (it needs `python-flint`); the C++ test is `g++ -std=c++17 -O2 -I<boost> test_hurwitz_zeta.cpp`.
