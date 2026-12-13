@@ -177,14 +177,45 @@ The coverage depends on abs(z). Φ is the Moderate and Large s domains together 
 ### Limits
 
 - **About half of the disc abs(z) ≤ 3 is NaN for Φ, and 16 % for the polylogarithm.** The branches of Φ cover abs(z) ≤ 0.72, a lens on the left (abs(z / (1 - z)) ≤ 0.72), a disc around 1 and, for large a, the uniform expansion. For abs(z) ≥ 2 only 8 % of the points of Φ are answered. The inversion formula exists here only for a = 1; for another a no inversion or functional equation was verified, and the points with abs(z) > 1 stay NaN. For the polylogarithm 106 of the 194 NaN points are rejected by the estimate of the inversion (the two terms cancel) and 88 are in no region, mostly near the unit circle.
-- **The branches `erdelyi` and `inversion` are not free of arb.** Their coefficients are the Hurwitz zeta (with a complex second argument for the inversion), the gamma and the digamma function of python-flint at 250 bits, converted to double. A pure implementation needs a complex Hurwitz zeta, which the checkout of Boost.Math does not have (`zeta` takes a real argument). The other branches use no arb. The reference of the tests is arb at 800 bits.
+- **The Python version uses arb for two branches; the C++17 version does not.** In `lerch_phi.py` the coefficients of `erdelyi` and `inversion` (Hurwitz zeta with a complex second argument, gamma, digamma) are python-flint at 250 bits, converted to double. In `lerch_phi.hpp` they are the C++ Hurwitz zeta of [the Hurwitz page](hurwitz_zeta.md) and a complex gamma function in double-double (the Stirling series after a shift to Re ≥ 20, and the reflection formula); see "The C++17 version" below. The reference of the tests is arb at 800 bits.
 - **`uniform_ml` is not accurate to machine precision.** On 430 points the median error is 9.4e-13 and the largest is 2.1e-11, with 391 points above 1e-13. Its estimate is a constant. The expansion comes from the script that the method was written from; its source paper is not identified on this page.
 - **The estimates are not bounds.** They held on every answered point of the blind samples, and an estimate above 1 means "do not trust" (Step 3, fourth line); they are fitted to the sampled domains. The constants of `erdelyi`, `hasse_dd` and `uniform_ml` were changed after a first run on the seeds 6201 to 6203, where the error was above the estimate on 3, 12, 8 and 3 points (the worst ratio, 10.2, was `erdelyi`); the seeds above are the second run, and the first seeds are not blind any more.
 - **A real and positive.** The code takes `a` real and positive; complex `a` and the analytic continuation to abs(z) > 1 through the cut are not covered.
 - **Tolerance.** The target is a relative error of 1e-10 on the answered points; 99.6 % of them are within 1e-13 (the answers of `uniform_ml` excepted).
 - **No proof.** The four samples show that the method works on these points. The formulas of the branches (Hasse's series, the expansion of Erdélyi in ln z, the uniform expansion) were checked against arb only; the papers they come from were not read for this page.
-- **Python only.** About 0.02 to 0.05 s per point for the double-double branch. There is no C++ version, and Boost.Math has no double-double type that the method could use as it is.
+- **The Python version is slow.** About 0.02 to 0.05 s per point for the double-double branch; the C++17 version takes 0.04 to 0.24 ms per point on the same kind of points. The C++ version has `double` and `float` results only.
 - **Reference.** 277 points of the Large a domain were dropped because the reference was not accurate enough; the polylog domain has no dropped point.
+
+### The C++17 version
+
+`lerch_phi.hpp` ([scripts/lerch_transcendent](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent)) is the same selector and the same five branches in C++17, on top of `hurwitz_zeta.hpp`, with no arb and no other library: `lerch_phi(z, s, a)` and `polylog(s, z)` for `float` and `double`, with the policies of Boost.Math (NaN as an evaluation error), and `lerch_phi_with_estimate` and `polylog_with_estimate`, which also return the estimated error, the cancellation index and the name of the branch. Same rule as the Hurwitz header: never `-ffast-math`.
+
+Blind test against arb at 800 bits on points that no constant was fitted to (seeds 9301, 9302 and 9303, 150 points each, the domains of the table above; points where arb gave less than 60 bits dropped, 1,699 points in all), with `g++ -O2`, `g++ -O3 -march=native -ffp-contract=fast` and `clang++ -O2 -ffp-contract=off`, all with `-Wall -Wextra -Werror`; the three runs have the same counts:
+
+| Domain | Points | Answered | NaN | Wrong | Above the estimate | Time per point |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 450 | 189 (42.0 %) | 261 | **0** | **0** | 0.1 ms |
+| Large s | 450 | 182 (40.4 %) | 268 | **0** | **0** | 0.1 ms |
+| Large a | 349 | 325 (93.1 %) | 24 | **0** | **0** | 0.04 ms |
+| Polylog, with inversion | 450 | 363 (80.7 %) | 87 | **0** | **0** | 0.2 ms |
+
+| Domain | Branch | Points | Largest error | Median error |
+| :--- | :--- | ---: | ---: | ---: |
+| Moderate | `direct` | 106 | 1.1e-14 | 5.0e-16 |
+| Moderate | `erdelyi` | 2 | 1.6e-16 | 1.6e-16 |
+| Moderate | `hasse_dd` | 81 | 1.3e-16 | 0 |
+| Large s | `direct` | 92 | 4.9e-13 | 1.8e-15 |
+| Large s | `erdelyi` | 5 | 8.3e-15 | 1.9e-16 |
+| Large s | `hasse_dd` | 85 | 1.4e-16 | 0 |
+| Large a | `direct` | 103 | 9.0e-14 | 1.1e-14 |
+| Large a | `hasse_dd` | 53 | 0 | 0 |
+| Large a | `uniform_ml` | 169 | 1.9e-11 | 9.3e-13 |
+| Polylog | `direct` | 106 | 2.8e-13 | 2.5e-16 |
+| Polylog | `erdelyi` | 7 | 4.3e-16 | 2.7e-16 |
+| Polylog | `hasse_dd` | 77 | 2.2e-16 | 7.3e-17 |
+| Polylog | `inversion` | 173 | 4.3e-12 | 1.9e-15 |
+
+The share of answered points is the same as in the Python tables (42 %, 40 %, 93 % and 81 % against 49 %, 43 %, 94 % and 84 %; the seeds are different, and the polylog domain has 450 points here against 1,200). The branch `erdelyi` answers only 14 points of 1,699 because its region is small, so the gamma and Hurwitz coefficients of that branch are tested by 14 points; the inversion, which uses the same gamma and a Hurwitz zeta of complex argument, by 173. The largest errors are those of the Python version (inversion 4.3e-12 against 9.0e-12). The points and the error of each point are in `cpp_lerch_blind_points_9301-9303.csv`. The Hurwitz bound of Johansson (arXiv:1309.2877, Theorem 1) for the Euler–Maclaurin remainder, evaluated at the number of terms that the code used, is below 3e-23 of the value for the moderate, large-s, near-pole and real-a points and above 1.2e-16 for 3 of 117 points with large abs(a), where the bound of the paper is known to be crude; for those points the stopping rule of the code is empirical, not proved.
 
 ### The Python program
 
