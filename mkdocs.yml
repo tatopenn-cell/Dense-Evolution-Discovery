@@ -75,6 +75,7 @@ nav:
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md
       - "Padua points: interpolation and cubature in two variables": padua_points.md
+      - "Interpolation points in the cube: approximate Fekete points": padua_points_3d.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
