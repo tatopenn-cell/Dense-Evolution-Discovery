@@ -1,0 +1,172 @@
+# The Hurwitz zeta function and the Lerch transcendent for complex arguments in double-double arithmetic, in C++17, with an estimate of their own error
+
+Salvatore Pennacchio, December 2026.
+
+[Download the paper as a PDF](assets/hurwitz_lerch/hurwitz_lerch.pdf)
+
+## Abstract
+
+We compute the Hurwitz zeta function ζ(s, a) for complex s and a with Re a > 0, the Lerch transcendent Φ(z, s, a) for complex z and s and real a > 0, and the polylogarithm Li_s(z), in fixed precision (double, with double-double inside), in a C++17 header-only code that uses no library but the standard library and compiles without `-ffast-math`. Every call returns, or can return, an estimate of its relative error from a cancellation index κ, and the result is NaN when the estimate is above 1e-10; there is no fallback to a slower evaluation. On blind samples against arb at 800 bits (4,500 points for the Python version and 3,000 for the Hurwitz C++ header, 1,699 for the Lerch C++ header) no answered value has an error above 1e-10 and no answer is above its own estimate. The price of the rule is the coverage, which we report as it was measured: the Hurwitz function answers all 435 points of the sample with Re s in [0, 100] and abs(Im s) up to 100, about 11 % of the points with Re s in [-20, 0) are NaN and nearly all of those with Re s below -60; the Lerch transcendent answers 40 % to 93 % of the points of the three domains and 81 % of those of the polylogarithm. The remainder of the Euler–Maclaurin formula is checked against the bound of Johansson (arXiv:1309.2877, Theorem 1): it is below 3e-23 of the value on four of the five domains tested, and not on the fifth (abs(a) large), where we state only an empirical estimate. We do not prove the estimate for the Lerch branches.
+
+## 1. The problem and what exists
+
+Boost.Math has the Riemann zeta function for a real argument, and no Hurwitz zeta function, no Lerch transcendent and no polylogarithm; the wish list of the library (issue 303 [1]) has the item "make further progress on zeta, phi and friends (Lerch phi transcendent, polylog, and more)". The library that has all of them, for complex arguments, with a proved error, is arb [2]: it works with balls at the precision that the user chooses, and its Hurwitz zeta function uses the Euler–Maclaurin formula with a bound of the remainder, which is the content of Johansson's paper [3]. What a user of a fixed-precision library wants is different: a function of `double` that is fast, has no dependency, and says when it cannot answer.
+
+The contribution of this paper is a way of getting that, with three parts. The Hurwitz zeta function is computed by the Euler–Maclaurin formula in double-double arithmetic [4], so that the cancellation of the terms, which in double would make most of the plane useless, costs digits that the double-double has to spare. A cancellation index κ, the sum of the absolute values of the terms over the absolute value of their sum, gives an estimate of the error of the result, and a point whose estimate is above a tolerance is not answered. The Lerch transcendent is then a selector between five formulas by the regime of its arguments and by the same index, with the Hurwitz zeta function and a complex gamma function in double-double as the only special functions that it needs. What we do not do is prove the estimate. We show where it was checked, against which reference, how many points were wrong or above the estimate (none), and what share of the points was refused.
+
+## 2. The Hurwitz zeta function
+
+For Re a > 0 and Re s > 1 the series ζ(s, a) = Σ (a + k)^(-s), the sum over k ≥ 0, converges. For every s ≠ 1 the Euler–Maclaurin formula gives its analytic continuation: with N terms summed and w = a + N,
+
+```latex
+\zeta(s, a) = \sum_{k<N} (a+k)^{-s} + \frac{w^{1-s}}{s-1} + \frac{w^{-s}}{2} + \sum_{j=1}^{M} \frac{B_{2j}}{(2j)!}\,(s)_{2j-1}\, w^{-s-2j+1} + R_{N,M}(s) ,
+```
+
+where (s)_n is the rising factorial, B_2j are the Bernoulli numbers, and the remainder is the integral R = -∫_N^∞ B̃_2M(t) (s)_2M / ((2M)! (a+t)^(s+2M)) dt [3]. The code takes N from abs(s) (at least 10), adds the terms j = 1, 2, ... until the next one is below 1e-33 of the sum or starts to grow (at most 60 terms), and if it does not get there it makes N larger, up to 6,000. The coefficients B_2j/(2j)! are constants in hexadecimal double-double, written from exact fractions.
+
+Near the pole s = 1 the terms w^(1-s)/(s-1) and the rest of the sum are large and nearly opposite, and s itself is not representable when abs(s - 1) < 1e-16. Two things are done. The offset ε = s - 1 can be given as an argument, so that s = 1 + ε is held exactly in double-double; and for abs(s - 1) < 0.5 the regular part ζ(s, a) - 1/(s - 1) is computed, in which (w^(1-s) - 1)/(s - 1) is the Taylor series of (e^x - 1)/x with x = -(s - 1) ln w, and 1/(s - 1) is added at the end. At s = 1 the regular part is -ψ(a), the digamma function. For abs(s - 1) ≥ 0.5 the pole term is kept whole, because splitting it there made the cancellation worse: with the split always on, 35 % of the points of the first domain were NaN.
+
+The domain of the function is Re a > 0 and abs(s) ≤ 400, s ≠ 1. Outside it the Boost policies raise a domain error (or a pole error at s = 1) and the value is NaN when the policy does not throw. For Re a ≤ 0 the formula of reflection or the shift a → a + n is not implemented.
+
+## 3. Double-double arithmetic in C++17
+
+A double-double number is a pair of doubles (hi, lo) with hi + lo exact and abs(lo) ≤ ulp(hi)/2. The sum is the error-free `two_sum` followed by a renormalisation, and the product uses `std::fma` for the exact error of the product of two doubles, where Dekker's splitting [4] was the earlier way. On top of these the header has the division, `exp`, `log`, `sin` and `cos` of a double-double number, written for the purpose (`exp` by argument reduction and nine squarings, `log` by one Newton step from the `log` of a double, `sin` and `cos` by the Taylor series after a reduction to abs(x) < π/16 and four doublings), and `atan2` by one Newton step. We measured their accuracy against mpmath at high precision: `exp` 1.9e-30 relative, `log` 3.8e-31, `sin` and `cos` about 2e-28 absolute. The complex gamma function of Section 5 is the Stirling series of ln Γ(w) after a shift to Re w ≥ 20 (20 terms), and the reflection formula for Re z < 1/2.
+
+These transformations are exact only if every floating-point operation is rounded as IEEE 754 says. **The header must not be compiled with `-ffast-math` or `/fp:fast`.** A contraction of a·b + c into an `fma` by the compiler is harmless, because the products already use `fma`; we checked it (Table 4). The type of the result is `float` or `double`; `long double` and the multiprecision types are not supported, and a `static_assert` says so.
+
+## 4. The estimate of the error, and what is proved
+
+Let T be the list of terms that the formula adds, S their sum, and κ = Σ |t| / |S|. The double-double has about 32 digits, so a κ of 1e16 still leaves 16 digits. The estimated relative error is
+
+```latex
+\hat e = 2\cdot 10^{-29}\,\kappa + 1.2\cdot 10^{-16} ,
+```
+
+the first term for the double-double and the second for the rounding of the result to a double. The constant 2e-29 was set on the calibration seeds 5601 to 5603, where the largest ratio error over κ was 6.1e-30; a first constant, 1e-27, was too cautious (it refused points that were right). The function returns NaN when ê > 1e-10, when κ > 2^106 (every bit of the double-double is lost), when the series does not converge, and when a value leaves the range of double.
+
+**What is proved, and what is not.** The estimate is empirical: it holds on all the answered points of the blind tests below, and it is not a bound. What can be proved is the part of the error that the stopping rule leaves, the remainder R of the formula. Johansson's Theorem 1 [3] gives, for σ = Re s, α = Re a, τ = Im s, β = Im a, and N and M such that α + N > 1 and σ + 2M > 1,
+
+```latex
+|R_{N,M}(s)| \le \frac{4\,|(s)_{2M}|}{(2\pi)^{2M}}\; K\; \frac{(\alpha+N)^{1-\sigma-2M}}{\sigma+2M-1}, \qquad K = \exp\Bigl(\max\bigl(0,\ \tau \arctan\tfrac{\beta}{\alpha+N}\bigr)\Bigr) .
+```
+
+(This is the term k = 0 of the theorem, in which the symbols of the constants C and K were read from the proof in the text of the paper, the extraction of the file having lost the Greek letters; the logarithm term C does not enter at k = 0.) We evaluated this bound at the N and M that the code used, on 120 answered points of every domain of the Python blind test (the seeds 5701 to 5703), against the value of the function:
+
+| Domain | Points | Without bound | Largest bound over value | Above 1.2e-16 |
+| :--- | ---: | ---: | ---: | ---: |
+| Moderate | 120 | 0 | 2.9e-23 | 0 |
+| Large s | 116 | 4 | 1.4e-26 | 0 |
+| Large a | 117 | 3 | 2.4e-10 | 3 |
+| Near the pole | 120 | 0 | 2.0e-35 | 0 |
+| Real a | 120 | 0 | 2.3e-33 | 0 |
+
+*Table 1. The remainder bound of Johansson (Theorem 1, k = 0) at the number of terms used, over the value. "Without bound" counts the points for which the theorem does not apply (σ + 2M ≤ 1).*
+
+On the domains Moderate, Large s, Near the pole and Real a the proved bound of the remainder is below 3e-23 of the value, so the truncation error of the formula is covered by a bound and is not an effect of the estimate. For Large a the bound is above 1.2e-16 on 3 of the 117 points (the largest is 2.4e-10): the bound of the paper is known to be crude for large abs(a), and for those points the stopping rule is empirical. In the blind test the error of every answered point of this domain is 0 (equal to the double rounding of the reference), but this is a measurement. The estimate ê itself, which includes the cancellation and the arithmetic, is not covered by the bound in any domain.
+
+## 5. The Lerch transcendent and the polylogarithm
+
+Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0 [5], for abs(z) < 1 and by analytic continuation outside, contains ζ(s, a) at z = 1 and Li_s(z) = z Φ(z, s, 1). The header chooses between five formulas, tries those whose region contains the point in the order below, and takes the first whose estimate ê is at most 1e-10:
+
+| Branch | Region | Formula |
+| :--- | :--- | :--- |
+| `direct` | abs(z) ≤ 0.72 | the series |
+| `erdelyi` | abs(z - 1) ≤ 0.45 and abs(a ln z) ≤ 2 | an expansion in ln z whose coefficients are ζ(s - k, a), Γ(1 - s) and ψ(a) [6] |
+| `hasse_dd` | abs(z/(1 - z)) ≤ 0.72, a real | Hasse's series in w = -z/(1 - z), in double-double [7] |
+| `uniform_ml` | a ≥ 250 and abs(s) ≤ 0.25 a | a uniform expansion for large a |
+| `inversion` | a = 1, abs(z) > 1 | $\mathrm{Li}_s(z) = -(-1)^s \mathrm{Li}_s(1/z) + (2 \pi i)^s / \Gamma(s) \zeta(1 - s, 1/2 + ln(-z)/(2 \pi i))$ [8] |
+
+*Table 2. The five branches.*
+
+The estimates are ε κ (4 + |s| ln(a + K) + K) for `direct` (ε = 2.2e-16, K the number of terms), ε κ (4 + K) for `erdelyi`, 1e-27 κ + 2ε for `hasse_dd`, the constant 3e-11 for `uniform_ml`, and for `inversion` ε κ (6 + 3 abs(s)) plus the estimate of the branch that computed Li_s(1/z) and the one of the Hurwitz zeta of complex argument, weighted by the size of their terms. In the Python version of the code the coefficients of `erdelyi` and `inversion` came from arb; in the C++ header they are the Hurwitz function of Section 2 and the gamma function of Section 3, so that the header needs nothing else. The sign of the inversion formula was checked at s = 2 (Li_2 of a number outside the unit disc). For z on the cut [1, ∞) the function is not defined and is NaN. There is no proof for these five formulas in this paper: they were checked against arb, and the papers that they come from were not all read.
+
+## 6. Results
+
+The reference is arb at 800 bits (python-flint); a point is dropped when arb gives less than 60 bits; a point is *wrong* when the value is not NaN and the relative error is above 1e-10; it is *above the estimate* when the error is above ê and above 1e-15. The seeds 5601 to 5603 calibrated the Hurwitz estimate and the seeds below were not used before. The five Hurwitz domains are (the first four with abs(s) up to 140): Moderate (Re s in [-10, 30], Im s in [-30, 30], Re a in [0.05, 20], Im a in [-10, 10]), Large s (Re s and Im s in [-100, 100]), Large a (abs(a) log-uniform in [20, 1e5]), Near the pole (s = 1 + ε, abs(ε) log-uniform in [1e-30, 1e-2]) and Real a (a log-uniform in [1e-3, 1e3]).
+
+| Domain | Points | Answered | NaN | Wrong | Above the estimate | Largest error | Time per point |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 900 | 899 | 1 | **0** | **0** | 0 | 10 ms |
+| Large s | 900 | 601 | 299 | **0** | **0** | 4.2e-12 | 115 ms |
+| Large a | 900 | 900 | 0 | **0** | **0** | 0 | 9 ms |
+| Near the pole | 900 | 900 | 0 | **0** | **0** | 0 | 11 ms |
+| Real a | 900 | 900 | 0 | **0** | **0** | 0 | 10 ms |
+
+*Table 3a. The Hurwitz zeta in Python, seeds 5701 to 5703. An error of 0 is the double nearest to the value of arb.*
+
+| Domain | Points | Answered | NaN | Wrong | Largest error | Time per point |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 600 | 598 | 2 | **0** | 1.2e-15 | 0.1 ms |
+| Large s | 600 | 410 | 190 | **0** | 3.4e-12 | 0.8 ms |
+| Large a | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
+| Near the pole | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
+| Real a | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
+
+*Table 3b. The Hurwitz zeta in C++ (`g++ -O2`), seeds 5801 to 5803, 200 points per domain and seed. With `-O3 -march=native -ffp-contract=fast` the counts are the same and the largest errors 1.4e-15 and 3.5e-12.*
+
+The test of the header (220 points of arb, 24 near the pole, the identities $\zeta(s,1)=\zeta(s)$, $\zeta(s,1/2)=(2^s-1)\zeta(s)$, $\zeta(0,a)=1/2-a$, $\zeta(-1,a)=-B_2(a)/2$ and $\zeta(2,a)-\zeta(2,a+1)=1/a^2$, `float`, and the error cases) printed "No errors detected" with the eight configurations of Table 4, all with `-Wall -Wextra -Werror`.
+
+| Compiler | Standard | Flags |
+| :--- | :--- | :--- |
+| g++ | C++17 | `-O0` |
+| g++ | C++17 | `-O2` |
+| g++ | C++20 | `-O3 -march=native` |
+| g++ | C++17 | `-O2 -ffp-contract=off` |
+| g++ | C++17 | `-O2 -ffp-contract=fast` |
+| g++ | gnu++17 | `-O2 -fsanitize=undefined,address` |
+| clang++ | C++17 | `-O2` |
+| clang++ | C++20 | `-O1 -ffp-contract=off` |
+
+*Table 4. The configurations of the test of `hurwitz_zeta.hpp`, all passed; with C++14 the header stops at an `#error`.*
+
+| Domain | Points | Answered | NaN | Wrong | Above the estimate | Time per point |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 450 | 189 (42.0 %) | 261 | **0** | **0** | 0.1 ms |
+| Large s | 450 | 182 (40.4 %) | 268 | **0** | **0** | 0.1 ms |
+| Large a | 349 | 325 (93.1 %) | 24 | **0** | **0** | 0.04 ms |
+| Polylogarithm | 450 | 363 (80.7 %) | 87 | **0** | **0** | 0.2 ms |
+
+*Table 5. The Lerch transcendent and the polylogarithm in C++ against arb, seeds 9301 to 9303 (150 points per domain and seed; points where arb gave less than 60 bits dropped, 1,699 points in all), with `g++ -O2`, `g++ -O3 -march=native -ffp-contract=fast` and `clang++ -O2 -ffp-contract=off`; the three runs have the same counts. The domains are those of the Lerch page: $z = r e^{i\theta}$ with r in [0, 3]; Moderate and Large s have a log-uniform in [0.1, 50] and s in Re [-5, 15] and [-20, 40]; Large a has a in [250, 500]; the polylogarithm has a = 1.*
+
+By branch the largest errors are 1.1e-14 (`direct`, Moderate), 1.4e-16 (`hasse_dd`), 8.3e-15 (`erdelyi`, 5 points of Large s), 1.9e-11 (`uniform_ml`, which is not accurate to machine precision: its median error is 9.3e-13) and 4.3e-12 (`inversion`, 173 points). The branch `erdelyi` answers only 14 of the 1,699 points, because its region is small, so the Hurwitz and gamma coefficients of that branch are tested by 14 points and the inversion, which uses the same gamma and a Hurwitz zeta of complex argument, by 173.
+
+## 7. Coverage: where the function answers and where it does not
+
+**The Hurwitz zeta function and Re s.** The refusal is a function of Re s and not of Im s. In the Large s domain of the Python blind test (900 points, Re s and Im s uniform in [-100, 100]):
+
+| Re s | [-100, -80) | [-80, -60) | [-60, -40) | [-40, -20) | [-20, 0) | [0, 100) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Points | 91 | 93 | 80 | 114 | 87 | 435 |
+| NaN | 91 (100 %) | 91 (98 %) | 55 (69 %) | 52 (46 %) | 10 (11 %) | 0 (0 %) |
+
+*Table 6. The share of NaN by the real part of s, Large s domain, Python, seeds 5701 to 5703.*
+
+Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is answered, with a largest error of 4.2e-12 over the whole domain; the points with Re s below about -60 are all but refused. The share of NaN by abs(Im s) is the same in the four bins of Im s (30 %, 35 %, 34 % and 33 %), so it is the real part of s that decides. In the calibration run every one of the 52 points where the series did not converge had Re s between -100 and -81 and abs(ζ) between 1e90 and 1e149; the other refused points were refused by the estimate, and the ones of them that the reference could evaluate had an error above 1 in 179 of 247 cases, so the refusal was right. In the other four domains (Re s from -10 to 30, abs(a) large, near the pole and real a) the NaN count is 1 of 900, 0, 0 and 0.
+
+**The Lerch transcendent.** The share of answered points is 42 %, 40 % and 93 % for Moderate, Large s and Large a, and 81 % for the polylogarithm (Table 5; in the Python version, with other seeds and 1,200 points per domain, 49 %, 43 %, 94 % and 84 %). It depends on abs(z): in the Python tables 99 % of the points with abs(z) < 0.72 are answered, 63 % of those between 0.72 and 1, 46 % between 1 and 1.5, 31 % between 1.5 and 2 and 9 % between 2 and 3. The polylogarithm inversion takes the share of answered points with abs(z) from 2 to 3 from 7 % to 83 %. The formulas have no region that covers the neighbourhood of the unit circle (except for the polylogarithm), so for Φ about half of the disc abs(z) ≤ 3 is NaN, and for a ≠ 1 no inversion is known to us that this header implements.
+
+## 8. Limits
+
+- **No proof of the estimate.** The estimate ê is empirical. The part of it that is the remainder of the Euler–Maclaurin formula is checked against a proved bound on four domains and not on the fifth (Table 1), and the arithmetic and the cancellation are not covered by a bound. The five Lerch formulas are checked against arb only.
+- **Coverage.** The function refuses points where the estimate is above 1e-10; that is a third of the points with abs(s) up to 140 and most of those with Re s below -60 for the Hurwitz zeta, and about half of the points of Φ at abs(z) ≤ 3.
+- **Domain.** Re a > 0 and abs(s) ≤ 400 for the Hurwitz zeta; a real and positive for the Lerch transcendent; the cut [1, ∞) is not defined. Complex a for Φ is not supported.
+- **Precision.** `float` and `double` only; the header is not accurate beyond about 1e-16 (the result is rounded to a double), and `uniform_ml` is accurate to 2e-11 only.
+- **Compiler.** Not `-ffast-math`. The tests ran on gcc and clang on one cloud machine; Microsoft Visual C++ was not tried, and `/fp:fast` would break the arithmetic.
+- **The samples.** The domains are uniform samples that the author chose, not a survey of the uses of the functions; the reference arb gave less than 60 bits for 277 of the 1,200 points of the Large a domain of the Lerch tests and these were dropped.
+- **Not in Boost.Math.** The headers are in this repository; nothing has been proposed to Boost.Math, whose issue 303 is only the motivation.
+- **Reading.** Johansson's paper [3] was read for Theorem 1 and its proof; the papers of the other formulas ([6], [7], [8]) are cited as their source and were not read for this paper.
+
+## 9. Reproduction
+
+All the files are in `scripts/hurwitz_zeta/` and `scripts/lerch_transcendent/` of the repository. The Python version of the Hurwitz zeta is `hurwitz_zeta_dd.py` (it imports the double-double functions of `scripts/lerch_transcendent/lerch_phi.py`), and the Python blind test is `python benchmark_hurwitz.py --seeds 5701,5702,5703` (it needs `python-flint`). The C++ headers are `hurwitz_zeta.hpp` and `lerch_phi.hpp`, the test of the first is `test_hurwitz_zeta.cpp` with its table `hurwitz_zeta_data.ipp` (written by `gen_cpp_tables.py` from exact fractions and arb), and the C++ blind tests are `gen_cpp_blind.py` with `cpp_blind.cpp` and `gen_cpp_lerch_blind.py` with `cpp_lerch_blind.cpp`; the points and the error of every point are in the files `python_blind_points_5701-5703.csv`, `cpp_blind_points_5801-5803.csv` and `cpp_lerch_blind_points_9301-9303.csv`. A compile line is `g++ -std=c++17 -O2 -Wall -Wextra -Werror -I<boost> test_hurwitz_zeta.cpp` with the headers copied to `boost/math/special_functions/`. The runs were made on a Kaggle machine (g++ and clang++ of its image, numpy 2.1.3, scipy 1.16.3 for the Python parts). The LaTeX source of this paper is in `papers/hurwitz_lerch/` and compiles with `tectonic main.tex`.
+
+## References
+
+1. Boost.Math, issue 303, "Wishlist": the item "make further progress on zeta, phi and friends (Lerch phi transcendent, polylog, and more)", https://github.com/boostorg/math/issues/303.
+2. F. Johansson, Arb: efficient arbitrary-precision midpoint-radius interval arithmetic, IEEE Transactions on Computers 66 (2017) 1281–1292.
+3. F. Johansson, Rigorous high-precision computation of the Hurwitz zeta function and its derivatives, arXiv:1309.2877, 2013; Numerical Algorithms, doi 10.1007/s11075-014-9893-1.
+4. T. J. Dekker, A floating-point technique for extending the available precision, Numerische Mathematik 18 (1971) 224–242 (the double-double arithmetic of this paper is built on error-free transformations of this kind).
+5. NIST Digital Library of Mathematical Functions, Section 25.14 (the Lerch transcendent) and Section 25.12 (polylogarithms).
+6. A. Erdélyi, W. Magnus, F. Oberhettinger and F. G. Tricomi, Higher Transcendental Functions, Volume I, McGraw-Hill, 1953, Section 1.11 (the Lerch transcendent).
+7. H. Hasse, Ein Summierungsverfahren für die Riemannsche ζ-Reihe, Mathematische Zeitschrift 32 (1930) 458–464.
+8. NIST Digital Library of Mathematical Functions, Section 25.12 (the functional equation of the polylogarithm, used for the inversion formula).
