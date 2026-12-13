@@ -70,9 +70,9 @@ For n = 8 this gives 165 points and a Lebesgue constant of 43.7, which is 20.8 t
 
 ![The point sets for n = 8: stacked Padua layers, QR-Fekete points and the QR-Fekete points forced to be symmetric under permutations of the coordinates; each set has 165 points](assets/padua_points_3d/points_n8.png)
 
-The same sets for n = 10 (286 points) in an interactive plot: drag to rotate, scroll to zoom, and use the buttons to switch between QR-Fekete, stacked Padua layers and the permutation-symmetric selection. The points are coloured by where they lie in the cube: vertices (three coordinates at ±1), edges (two), faces (one) and interior (none). The plot loads Plotly from a CDN, so it needs a connection.
+The same sets for n = 10 (286 points) in an interactive plot: drag to rotate, scroll to zoom, and use the buttons to switch between the stack of Padua curves with Leja heights (with the curve of each layer), the same stack with Lobatto heights (Step 2), the parity lattice, QR-Fekete and the permutation-symmetric selection. The colour is the height z. The plot loads Plotly from a CDN, so it needs a connection; the last section explains the first and the third construction.
 
-<iframe src="../assets/padua_points_3d/cube_interactive.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the point sets for n = 10"></iframe>
+<iframe src="../assets/padua_points_3d/cube_geometric.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the point sets for n = 10"></iframe>
 
 ## Step 4: symmetric selections
 
@@ -221,7 +221,7 @@ The stack with Leja heights and the cycle of four rotations is at most 1.21 time
 
 <iframe src="../assets/padua_points_3d/cube_geometric.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the stack of Padua curves, n = 10"></iframe>
 
-The set of the plot is the one for n = 10 (286 points): the layers of degree 10, 9, ..., 0 at the Leja heights above, with the family fixed; the buttons show the same construction with the Lobatto heights, the parity lattice $i + j + k \equiv 0 \pmod 6$ (on the grids of n + 1, n + 2 and n + 3 points, 3.3e+06) and QR-Fekete. The Leja stack drawn is the one with one family (91.7 at n = 10); the cycle of four, 83.2 at n = 10, is the best of the table.
+The set of the plot is the one for n = 10 (286 points): the layers of degree 10, 9, ..., 0 at the Leja heights above, with the family fixed; the buttons show the same construction with the Lobatto heights, the parity lattice $i + j + k \equiv 0 \pmod 6$ (on the grids of n + 1, n + 2 and n + 3 points, 3.3e+06), QR-Fekete and the permutation-symmetric selection. The Leja stack drawn is the one with one family (91.7 at n = 10); the cycle of four, 83.2 at n = 10, is the best of the table.
 
 What the measurements say, and do not say:
 
