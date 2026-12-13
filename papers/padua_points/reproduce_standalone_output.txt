@@ -1,0 +1,29 @@
+PART I
+n = 4: 15 points, sum of the Chebyshev weights 1.0000000000000002
+n = 13: 105 points, sum of the Chebyshev weights 1.0000000000000000
+n = 20: 231 points, sum of the Chebyshev weights 0.9999999999999999
+n = 1: Lebesgue constant on the grid of step pi/(3n): 2.000000
+n = 2: Lebesgue constant on the grid of step pi/(3n): 3.000000
+n = 12: Lebesgue constant on the grid of step pi/(3n): 7.449377
+n = 24: Lebesgue constant on the grid of step pi/(3n): 9.872513
+n = 15: sum of the Lebesgue weights 4.000000000000, sum of |weights| 4.000886, error of the integral of exp(x1+x2) 8.9e-16
+n = 40: sum of the Lebesgue weights 4.000000000000, sum of |weights| 4.000020, error of the integral of exp(x1+x2) 1.8e-15
+PART II
+n = 4, N = 35
+  QR-Fekete                                35 points  Lebesgue constant 12.1282
+  layers, Lobatto heights                  35 points  Lebesgue constant 31.0726
+  layers, Leja heights, one family         35 points  Lebesgue constant 18.8036
+  layers, Leja heights, cycle of four      35 points  Lebesgue constant 13.0152
+  parity lattice i+j+k = 0 mod 6           35 points  Lebesgue constant 1696.28
+n = 8, N = 165
+  QR-Fekete                               165 points  Lebesgue constant 43.7302
+  layers, Lobatto heights                 165 points  Lebesgue constant 907.757
+  layers, Leja heights, one family        165 points  Lebesgue constant 60.3994
+  layers, Leja heights, cycle of four     165 points  Lebesgue constant 52.9647
+  parity lattice i+j+k = 0 mod 6          165 points  Lebesgue constant 276799
+n = 10, N = 286
+  QR-Fekete                               286 points  Lebesgue constant 80.6772
+  layers, Lobatto heights                 286 points  Lebesgue constant 4805.44
+  layers, Leja heights, one family        286 points  Lebesgue constant 91.683
+  layers, Leja heights, cycle of four     286 points  Lebesgue constant 83.2014
+  parity lattice i+j+k = 0 mod 6          286 points  Lebesgue constant 3.3316e+06

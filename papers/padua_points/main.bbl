@@ -1,0 +1,51 @@
+\begin{thebibliography}{7}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Caliari et~al.(2008{\natexlab{a}})Caliari, De~Marchi, Sommariva, and
+  Vianello]{caliari2008}
+M.~Caliari, S.~De~Marchi, A.~Sommariva, and M.~Vianello.
+\newblock Near-optimal interpolation and quadrature in two variables: the
+  {Padua} points.
+\newblock Poster, 5th European Congress of Mathematics, Amsterdam, 14--18 July,
+  2008{\natexlab{a}}.
+
+\bibitem[Bos et~al.(2006)Bos, Caliari, De~Marchi, Vianello, and Xu]{bos2006}
+L.~Bos, M.~Caliari, S.~De~Marchi, M.~Vianello, and Y.~Xu.
+\newblock Bivariate lagrange interpolation at the {Padua} points: the
+  generating curve approach.
+\newblock \emph{Journal of Approximation Theory}, 143, 2006.
+
+\bibitem[Szili and Vertesi(2008)]{szili2008}
+L.~Szili and P.~Vertesi.
+\newblock Some new theorems on multivariate projection operators.
+\newblock \emph{Comptes Rendus de l'Academie Bulgare des Sciences}, 61, 2008.
+
+\bibitem[boo(2026)]{boost1715}
+{Boost.Math}, pull request 1715: \texttt{boost/math/interpolators/padua.hpp},
+  2026.
+
+\bibitem[Sommariva et~al.(2008)Sommariva, Vianello, and
+  Zanovello]{sommariva2008}
+A.~Sommariva, M.~Vianello, and R.~Zanovello.
+\newblock Nontensorial {Clenshaw-Curtis} cubature.
+\newblock \emph{Numerical Algorithms}, 2008.
+
+\bibitem[Bos et~al.(2007)Bos, De~Marchi, Vianello, and Xu]{bos2007}
+L.~Bos, S.~De~Marchi, M.~Vianello, and Y.~Xu.
+\newblock Bivariate lagrange interpolation at the {Padua} points: the ideal
+  theory approach.
+\newblock \emph{Numerische Mathematik}, 108, 2007.
+
+\bibitem[Caliari et~al.(2008{\natexlab{b}})Caliari, De~Marchi, and
+  Vianello]{caliari2008b}
+M.~Caliari, S.~De~Marchi, and M.~Vianello.
+\newblock {Padua2D}: Lagrange interpolation at {Padua} points on bivariate
+  domains.
+\newblock \emph{ACM Transactions on Mathematical Software}, 35\penalty0 (3),
+  2008{\natexlab{b}}.
+
+\end{thebibliography}
