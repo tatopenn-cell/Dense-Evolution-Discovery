@@ -204,6 +204,27 @@ print(roundtrip(vol, 3, True, True))
 
 The version with no array of the size of the cube has a peak 28 % lower in NumPy (241 against 336 MiB at N = 128; 812 against 1,135 MiB at N = 192) and 34 % to 48 % lower in resident memory, and takes 2.5 to 3.3 times longer than the cropped one, because every window is evaluated twice on small boxes (the first time to find its support, the second to cut it). Every version has an error of reconstruction below 8e-16. The peak does not go to the size of one box: the volume in the Fourier domain, the sum of the windows and the result are three arrays of N³ complex numbers (33.5 MiB each at N = 128, the same size as the volume), and the transforms need more; the peak at N = 128 is 7.2 of these cubes. The gain is 28 % to 48 %, not 90 %, and it is paid in time.
 
+## Step 9: denoising against a stationary wavelet
+
+The frame is redundant (40 times), so the fair opponent of a denoising test is not the orthogonal wavelet of Step 6 but an undecimated one of comparable redundancy. `denoise.py` adds white Gaussian noise with a standard deviation equal to 0.25, 0.5 or 1.0 times the RMS of the volume, and denoises it with three transforms, each with a hard threshold `k` times the standard deviation of the noise in the coefficient (for the frame, the standard deviation of the noise in a window is sigma times the square root of the mean of psi squared over its box; for the stationary wavelet it is measured on a separate realisation of the noise): the frame (`J = 3`, redundancy 40), the stationary wavelet db4 of PyWavelets (`pywt.swtn`, 3 levels, redundancy 22, the approximation kept) and the orthogonal wavelet db4 (redundancy 1). The threshold `k` is swept over 1, 1.5, 2, 2.5, 3, 3.5, 4 and 5 and the best value is reported for each method, with the clean volume known, so the numbers are what each method can do with an oracle choice of its threshold, the same for the three. PSNR is 20 log10 of the range of the clean volume over the RMS error, in dB (Kaggle, N = 64 and 128, the volumes of Step 6):
+
+| Volume | N | Noise / RMS | Input PSNR | Shearlet (k) | SWT db4 (k) | DWT db4 (k) | Shearlet − SWT |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sphere | 64 | 0.25 | 20.87 dB | 36.16 (3.0) | 36.28 (3.5) | 33.79 (4.0) | -0.12 dB |
+| Sphere | 64 | 0.50 | 14.85 dB | 33.34 (3.5) | 33.19 (3.5) | 31.08 (4.0) | +0.16 dB |
+| Sphere | 64 | 1.00 | 8.83 dB | 29.89 (3.5) | 30.88 (4.0) | 29.29 (5.0) | -0.99 dB |
+| Sphere | 128 | 0.25 | 20.78 dB | 39.11 (3.5) | 39.17 (3.5) | 36.64 (4.0) | -0.06 dB |
+| Sphere | 128 | 0.50 | 14.76 dB | 35.45 (3.5) | 35.96 (4.0) | 34.02 (5.0) | -0.50 dB |
+| Sphere | 128 | 1.00 | 8.74 dB | 31.31 (3.5) | 33.13 (4.0) | 31.64 (5.0) | -1.82 dB |
+| Phantom | 64 | 0.25 | 25.98 dB | 31.11 (2.5) | 33.55 (3.0) | 29.75 (2.5) | -2.45 dB |
+| Phantom | 64 | 0.50 | 19.96 dB | 26.91 (2.5) | 28.43 (3.0) | 24.80 (3.0) | -1.53 dB |
+| Phantom | 64 | 1.00 | 13.94 dB | 23.42 (3.0) | 24.00 (3.0) | 20.69 (3.5) | -0.58 dB |
+| Phantom | 128 | 0.25 | 25.88 dB | 33.47 (2.5) | 35.64 (3.0) | 31.78 (3.0) | -2.17 dB |
+| Phantom | 128 | 0.50 | 19.86 dB | 29.36 (3.0) | 30.33 (3.0) | 26.70 (3.0) | -0.97 dB |
+| Phantom | 128 | 1.00 | 13.84 dB | 26.15 (3.0) | 26.00 (3.0) | 22.94 (3.5) | +0.15 dB |
+
+*Shearlet − SWT* is the difference of the best PSNR of the frame and of the stationary wavelet. The stationary wavelet is better than the frame in 10 of the 12 cases, by up to 2.45 dB (on the phantom at the lowest noise) and 1.82 dB (on the sphere at the highest noise); in two cases the frame is better by 0.15 and 0.16 dB, and in two more it is behind by 0.06 and 0.12 dB, which is a tie. The frame is better than the orthogonal wavelet in 11 of the 12 cases, by 0.6 to 3.4 dB (the exception is the sphere at N = 128 and the highest noise, where the orthogonal wavelet is 0.33 dB ahead). So the redundancy that the frame pays for is worth it against an orthogonal wavelet, and it is not worth it against a stationary wavelet with half of its redundancy. All the values for every threshold are in `denoise_64_128.csv`.
+
 ## Details
 
 ### Limits
@@ -214,6 +235,7 @@ The version with no array of the size of the cube has a peak 28 % lower in NumPy
 - **The round trip does not test the coefficients.** See Step 4: without thresholding it checks the partition of Parseval and the crop, and a mistake in the shape of a window that keeps `Σ psi² = 1` would not be seen by it. The threshold test sees the shape, but only through the error of one volume.
 - **Redundancy 40 for `J = 3`, 124 for `J = 4`.** The boxes of the large scales are almost the whole cube, and the frame is the 64 windows. The coefficients are not stored by `roundtrip`, which is the zero-memory case; `analysis` stores all of them (10.5 million complex numbers at N = 64).
 - **No Hermitian symmetry is used.** The windows are not symmetric under `ξ → −ξ`, so the coefficients are complex; the Fourier coefficients are counted the same way, with the same number `m`, although half of them are the conjugates of the others.
+- **Denoising: the stationary wavelet wins.** Step 9: against `pywt.swtn` with db4 the frame is behind in 10 of 12 cases (by up to 2.45 dB) and ahead by 0.15 dB in two; against the orthogonal wavelet it is ahead in 11 of 12. The thresholds are an oracle choice (the clean volume is known) and a hard threshold; a rule that does not know the clean volume, or a different threshold for each direction, was not tried, and the frame has only the one construction of this page. The test does not show a case where the frame is better than the standard references, and the directional advantage that its theory predicts for the curves of the surface was not seen at these sizes, with these volumes and with this construction.
 - **Python only.** The slices, the products and the transforms are NumPy and SciPy; a C++17 version is not written. Nothing here is a claim about Boost.Math.
 - **Sources.** The papers of Guo and Labate were read for the abstract and the statement of the rate; Kutyniok and Labate's book and the papers on compactly supported shearlets were not read for this page, and the quantum RAG of the author has no paper on shearlets.
 
