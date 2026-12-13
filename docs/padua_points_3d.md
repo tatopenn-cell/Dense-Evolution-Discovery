@@ -11,7 +11,8 @@ Drag the plot to rotate it and scroll to zoom. It shows the points for n = 10 (2
 - Steps 1 to 5: what the Lebesgue constant is in the cube, the obvious construction (Padua points in each horizontal layer), a selection by QR factorisation with column pivoting (approximate Fekete points), the same selection forced to be symmetric, and the way every number was measured.
 - Results: the Lebesgue constant for n = 2 to 16 (up to 969 points) for five point sets, with the picture of the points and the convergence plot.
 - An ablation study of seven constructions, including curves in the cube and layers whose heights come from the zeros of the Riemann zeta function, with the table and the plot.
-- Geometric constructions with a visible pattern (parity lattices and stacks of Padua curves with Leja heights), an interactive plot of them and the comparison with QR-Fekete.
+- Geometric constructions with a visible pattern (parity lattices and stacks of Padua curves with Leja heights), an interactive plot of them and the comparison with QR-Fekete up to n = 30.
+- The cubature weights of the stack, computed layer by layer, and the integral of exp(x + y + z) to the machine epsilon.
 
 **Results in short.**
 
@@ -22,11 +23,13 @@ Drag the plot to rotate it and scroll to zoom. It shows the points for n = 10 (2
 | QR-Fekete growth | like n^1.9 between n = 4 and 8, like n^2.1 between n = 8 and 16 |
 | Symmetric selections, n = 16 | 242 (permutations), 560 (signs), 928 (signs and permutations); at most 93.4 %, 91.7 % and 90.9 % of the points are in complete orbits, the others are single points |
 | Layers at the heights of the zeros of zeta, n = 16 | 2.7e+09 (hourglass), 1.8e+14 and 1.1e+14 (the other two), against 2.7e+06 for Lobatto heights |
-| Stack of Padua curves with Leja heights, n = 16 | 192.0 with the cycle of four rotations, 3 % above QR-Fekete; 213 with one family; 2.7e+06 with Lobatto heights |
+| Stack of Padua curves with Leja heights, n = 16 | 192.0 with the cycle of four rotations, 3 % above QR-Fekete; 219 with one family; 2.7e+06 with Lobatto heights |
+| The same stack, n = 30 (5456 points) | 737 with the cycle of four, 831 with one family, against 784 for QR-Fekete, all at the same candidate points |
+| Cubature weights of the stack, integral of exp(x+y+z) | 3.6e-15 (2.7e-16 relative) at n = 20 with one family, 7e-15 at n = 30; 0.14 s at n = 30 against 4.1 s for the dense solve; the sum of the absolute weights is 27 to 61 for n from 20 |
 | Parity lattices, best rule, n = 16 | 6.5e+09 |
 | Curves in the cube (cosine thread, Moebius curve) | the matrix of the thread is singular in double precision at every n tested, the one of the Moebius curve from n = 6; in 200 bits both constants are 7e+11 or more from n = 4 |
 
-Every value is a lower bound of the Lebesgue constant, taken at 300 test points per set and computed in 200 bits (Step 5). A set that is better here is not proved better everywhere.
+Every value is a lower bound of the Lebesgue constant, taken at test points (Step 5). A set that is better here is not proved better everywhere.
 
 Save the module of this page as `padua3d.py` (it is in `scripts/padua_points/`); the figures come from `padua3d_figures.py`, and the measured tables are the two csv files next to them.
 
@@ -99,6 +102,8 @@ The maximum of the Lebesgue function cannot be found exactly, so the values belo
 3. The Lebesgue function at these 300 points is computed again with python-flint (arb) in 200 bits, from the solution of $V^{\mathsf T} \ell = \Phi$, and the largest value is reported.
 
 The double and the 200-bit values of the five sets agree to a relative 1.4e-12 at worst (the stacked set at n = 14), and to 4e-14 or less for the QR-Fekete and the symmetric sets. For the constructions of the ablation, whose matrices are nearly singular in double precision, only the 200-bit values are used.
+
+**A second, larger set of test points.** The 200-bit values of the tables of the Results and of the ablation use the 150 worst points of the grid of $(2n+1)^3$ points in double precision and 150 random points. For the comparison of the geometric constructions and for the degrees above 16 the maximum was searched on a larger candidate set $C_n$ in double precision: for n up to 16 the whole grid of $(2n+1)^3$ points, 3000 random points of the cube and the 12 edges at $4n + 1$ points each; for n above 16 the grid of $(n+1)^3$ points, the boundary of the grid of $(2n+1)^3$ points, 3000 random points and the 12 edges. For n up to 16 the new set contains the old one, so its values are never smaller. Where the same points are used, the double and the 200-bit values agree (192.040 and 192.04 for the cycle of four at n = 16; 52.9647 and 52.9647 at n = 8).
 
 ## Results
 
@@ -187,54 +192,122 @@ What the study shows:
 
 QR-Fekete points are a numerical selection: they have no pattern that one can read from the picture. In two variables the Padua points are the opposite: they are the points where a generating curve, $(-\cos((n+1)t), -\cos(nt))$ for $t \in [0, \pi]$, meets the grid of Chebyshev-Lobatto points, so the curve is the pattern. This section looks for a set in three variables that keeps such a pattern and measures how much of the Lebesgue constant of QR-Fekete it gives up. Two families of constructions with exactly N points were measured, both from a rule and not from a selection among numbers.
 
-**Construction 1: parity lattices.** The direct extension of "j + k odd" to three indices: the grid with $\cos(i\pi/a)$, $\cos(j\pi/b)$, $\cos(k\pi/c)$, where (a, b, c) is a permutation of (n, n+1, n+2), and the points with $\alpha i + \beta j + \gamma k \equiv r \pmod M$ for M in 2, 3, 4, 6, 12. Every combination of coefficients from 1 to M − 1 and of r was scanned and only those with exactly N points were kept; the sets that differ by a permutation or a sign change of the axes were identified. Of the 25 to 27 different sets with N points for each n from 4 to 16, only 4 to 6 are unisolvent for the polynomials of degree n, and the best of them (almost always $i + j + k \equiv 0 \pmod 6$) has a Lebesgue constant of 1.7e+03 at n = 4 and 6.5e+09 at n = 16 (table below). The lattice is nicely ordered and useless for interpolation. A single curve through such a lattice was not searched for.
+**Construction 1: parity lattices.** The direct extension of "j + k odd" to three indices: the grid with $\cos(i\pi/a)$, $\cos(j\pi/b)$, $\cos(k\pi/c)$, where (a, b, c) is a permutation of (n, n+1, n+2), and the points with $\alpha i + \beta j + \gamma k \equiv r \pmod M$ for M in 2, 3, 4, 6, 12. Every combination of coefficients from 1 to M − 1 and of r was scanned and only those with exactly N points were kept; the sets that differ by a permutation or a sign change of the axes were identified. Of the 25 to 27 different sets with N points for each n from 4 to 16, only 4 to 6 are unisolvent for the polynomials of degree n, and the best of them (almost always $i + j + k \equiv 0 \pmod 6$) has a Lebesgue constant of 1.7e+03 at n = 4 and 6.5e+09 at n = 16 (the table after this paragraph). The lattice is nicely ordered and useless for interpolation. A single curve through such a lattice was not searched for.
+
+| n | N | rules with N points | different sets | unisolvent sets | Lebesgue constant of the best, 200 bits |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 35 | 1800 | 27 | 6 | 1696 |
+| 6 | 84 | 1728 | 25 | 4 | 9.51e+04 |
+| 8 | 165 | 1728 | 25 | 5 | 2.75e+05 |
+| 10 | 286 | 1800 | 27 | 6 | 3.33e+06 |
+| 12 | 455 | 1728 | 25 | 4 | 6.79e+07 |
+| 14 | 680 | 1728 | 25 | 5 | 5.67e+08 |
+| 16 | 969 | 1800 | 27 | 4 | 6.45e+09 |
+
+The 200-bit values of the lattices use the earlier test points (150 worst points of the grid and 150 random points).
 
 **Construction 2: a stack of Padua curves.** In the layer i the points are the Padua points of degree n − i at the height $z_i$, that is the points of the curve $(-\cos((n-i+1)t), -\cos((n-i)t))$ on the grid; the layers have (n+1)(n+2)/2, n(n+1)/2, ..., 1 points and N in total (Step 2 is the case with Lobatto heights). A point of a layer lies on the curve of that layer to within 1.2e-4, the resolution of the sampled curve, checked for degrees 1 to 12. The construction has three choices: the set of heights, which layer gets which height, and the family (rotation by 90 degrees) of each layer. Heights tested: Lobatto, Gauss-Chebyshev, and a Leja sequence, each with the layer of degree n at the height of largest $|z|$ first (outward) or last (inward); for Leja the order of the sequence is the order of the layers, or its reverse. A Leja sequence starts at $z = 1$ and takes each next height where the product of the distances to the previous ones is largest, on 4001 Chebyshev-spaced candidates; for n = 10 it is 1, −1, 0, −0.5776, 0.6590, −0.8392, 0.8702, 0.3060, −0.3217, −0.9430, 0.9527. Families: one family for all the layers, alternating between the first and the second, or the cycle of the four.
 
-The Lebesgue constant, 200 bits, each set at its own worst points (Step 5):
+The Lebesgue constant in double precision, each set at the same candidate points (Step 5, second rule):
 
-| n | N | Leja, cycle of 4 | Leja, alternating | Leja, one family | Leja reversed | Gauss-Chebyshev, outward | Gauss-Chebyshev, inward | Lobatto, outward | Lobatto, inward |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2 | 10 | 6.1 | 6.1 | 6.4 | 9.5 | 6.5 | 10.7 | 6.4 | 9.5 |
-| 4 | 35 | 13.0 | 15.8 | 18.8 | 39.0 | 26.0 | 62.2 | 31.1 | 41.8 |
-| 6 | 84 | 27.2 | 31.6 | 37.0 | 66.1 | 137 | 379 | 166 | 239 |
-| 8 | 165 | 53.0 | 53.2 | 60.4 | 382 | 558 | 2282 | 908 | 1340 |
-| 10 | 286 | 83.2 | 82.2 | 91.7 | 135 | 2669 | 1.18e+04 | 4805 | 7745 |
-| 12 | 455 | 105 | 108 | 121 | 376 | 1.36e+04 | 1.17e+05 | 2.70e+04 | 5.53e+04 |
-| 14 | 680 | 148 | 149 | 173 | 3263 | 9.12e+04 | 9.81e+05 | 2.42e+05 | 2.82e+05 |
-| 16 | 969 | 192 | 193 | 213 | 4534 | 6.85e+05 | 1.00e+07 | 2.70e+06 | 3.32e+06 |
+| n | N | Leja, cycle of 4 | Leja, alternating | Leja, one family | Leja reversed | Gauss-Chebyshev, outward | Lobatto, outward |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 10 | 6.1 | 6.1 | 6.6 | 9.5 | 6.6 | 6.6 |
+| 4 | 35 | 13.1 | 16.2 | 19.1 | 39.0 | 26.6 | 31.8 |
+| 6 | 84 | 28.3 | 32.0 | 37.9 | 66.1 | 137 | 170 |
+| 8 | 165 | 53.0 | 53.2 | 60.4 | 382 | 566 | 924 |
+| 10 | 286 | 83.2 | 84.2 | 93.1 | 135 | 2693 | 4872 |
+| 12 | 455 | 112 | 113 | 127 | 376 | 1.37e+04 | 2.72e+04 |
+| 14 | 680 | 157 | 149 | 181 | 3263 | 9.12e+04 | 2.42e+05 |
+| 16 | 969 | 192 | 193 | 219 | 4534 | 6.85e+05 | 2.70e+06 |
 
-The heights are the choice that matters: at n = 16 the Lobatto and the Gauss-Chebyshev heights give 2.7e+06 and 6.8e+05 against 213 for Leja with one family, and the same Leja heights in the reverse order give 4534, 21 times more. The rotation of the layers changes the value by at most 11 % at n = 16 (213, 193 and 192 for one family, alternating and the cycle of four) and by a factor 1.45 at most at the other degrees (n = 4: 18.8 against 13.0). Compared with QR-Fekete (the values of the table of the Results, measured with other random test points):
+The heights are the choice that matters: at n = 16 the Lobatto and the Gauss-Chebyshev heights give 2.7e+06 and 6.8e+05 against 219 for Leja with one family, and the same Leja heights in the reverse order give 4534, 21 times more. The rotation of the layers changes the value by a factor 1.14 at n = 16 (219 for one family, 193 alternating and 192 for the cycle of four) and by 1.46 at most over the degrees measured (n = 4: 19.1 against 13.1). Compared with QR-Fekete, which was selected and measured with the same candidate points, and extended to n = 30:
 
-| n | QR-Fekete | Leja layers, cycle of 4 | ratio | parity lattice |
-|---:|---:|---:|---:|---:|
-| 2 | 7.0 | 6.1 | 0.87 | not run |
-| 4 | 11.7 | 13.0 | 1.11 | 1696 |
-| 6 | 25.3 | 27.2 | 1.07 | 9.51e+04 |
-| 8 | 43.7 | 53.0 | 1.21 | 2.75e+05 |
-| 10 | 80.7 | 83.2 | 1.03 | 3.33e+06 |
-| 12 | 99.1 | 105 | 1.06 | 6.79e+07 |
-| 14 | 162 | 148 | 0.92 | 5.67e+08 |
-| 16 | 186 | 192 | 1.03 | 6.45e+09 |
+| n | N | QR-Fekete | Leja, cycle of 4 | ratio | Leja, one family | ratio |
+|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 35 | 12.0 | 13.1 | 1.09 | 19.1 | 1.59 |
+| 6 | 84 | 25.7 | 28.3 | 1.10 | 37.9 | 1.48 |
+| 8 | 165 | 44.6 | 53.0 | 1.19 | 60.4 | 1.36 |
+| 10 | 286 | 80.7 | 83.2 | 1.03 | 93.1 | 1.15 |
+| 12 | 455 | 99.1 | 112 | 1.13 | 127 | 1.29 |
+| 14 | 680 | 162 | 157 | 0.97 | 181 | 1.12 |
+| 16 | 969 | 186 | 192 | 1.03 | 219 | 1.18 |
+| 18 | 1330 | 262 | 219 | 0.83 | 275 | 1.05 |
+| 20 | 1771 | 286 | 306 | 1.07 | 337 | 1.18 |
+| 22 | 2300 | 465 | 311 | 0.67 | 368 | 0.79 |
+| 24 | 2925 | 519 | 430 | 0.83 | 443 | 0.85 |
+| 26 | 3654 | 596 | 496 | 0.83 | 556 | 0.93 |
+| 28 | 4495 | 680 | 624 | 0.92 | 681 | 1.00 |
+| 30 | 5456 | 784 | 737 | 0.94 | 831 | 1.06 |
 
 ![The Lebesgue constant of the geometric constructions against n, with QR-Fekete in black; the stacks with Leja heights follow it, the Lobatto and Gauss-Chebyshev heights and the parity lattice do not](assets/padua_points_3d/geometric_convergence.png)
 
-The stack with Leja heights and the cycle of four rotations is at most 1.21 times QR-Fekete from n = 4 to 16 (1.03 at n = 16), and is below it at n = 2 and 14 (ratio 0.92 at n = 14), and its local exponent is 2.0 between n = 4 and 8 and 1.9 between n = 8 and 16, like QR-Fekete. At n = 16 the 969 points are 192.0 against 185.7, and the pattern is complete. 
+The stack with Leja heights and the cycle of four rotations is between 0.97 and 1.19 times QR-Fekete for n from 4 to 16 (1.03 at n = 16, 1.19 at n = 8, 0.97 at n = 14), and between 0.67 and 1.07 times it for n from 18 to 30: it is below it at six of these seven degrees, and above it at n = 20. Its local exponent is 2.0 between n = 4 and 8, 1.9 between n = 8 and 16 and 2.1 between n = 16 and 30; QR-Fekete has 1.9, 2.1 and 2.3. At n = 30 the 5456 points give 737 against 784, and the pattern is complete.
 
 The plot at the top of the page shows this stack: the curve of each layer and the points on it. Its buttons give the other constructions of this section.
 
-The set of the plot is the one for n = 10 (286 points): the layers of degree 10, 9, ..., 0 at the Leja heights above, with the family fixed; the buttons show the same construction with the Lobatto heights, the parity lattice $i + j + k \equiv 0 \pmod 6$ (on the grids of n + 1, n + 2 and n + 3 points, 3.3e+06), QR-Fekete and the permutation-symmetric selection. The Leja stack drawn is the one with one family (91.7 at n = 10); the cycle of four, 83.2 at n = 10, is the best of the table.
+The set of the plot is the one for n = 10 (286 points): the layers of degree 10, 9, ..., 0 at the Leja heights above, with the family fixed; the buttons show the same construction with the Lobatto heights, the parity lattice $i + j + k \equiv 0 \pmod 6$ (on the grids of n + 1, n + 2 and n + 3 points, 3.3e+06), QR-Fekete and the permutation-symmetric selection. The Leja stack drawn is the one with one family (93.1 at n = 10); the cycle of four, 83.2 at n = 10, is the best of the table.
 
 What the measurements say, and do not say:
 
-- A geometric set with a structure as simple as the stack of Padua curves has a Lebesgue constant at most 21 % above that of QR-Fekete for n from 4 to 16 (8 % below it at n = 14, and below it at n = 2), when the heights are a Leja sequence and the layers rotate in a cycle of four, and 14,000 times larger when they are Lobatto points (n = 16).
+- A geometric set with a structure as simple as the stack of Padua curves has a Lebesgue constant at most 19 % above that of QR-Fekete for n from 4 to 16 and at most 7 % above it for n from 18 to 30, when the heights are a Leja sequence and the layers rotate in a cycle of four; with Lobatto points it is 14,500 times larger at n = 16.
 - The order of the heights matters as much as the set: the same Leja heights in the reverse order are 21 times worse at n = 16.
-- The choice of Leja heights and of the rotation cycle was made by measuring; nothing here explains it, and no other sequence of heights was tried than Lobatto, Gauss-Chebyshev, Leja and the zeros of zeta of the ablation. The best value of each degree in the first kernel, selected among 18 variants by a screening at random points, is not used in the tables: they are the values of the second kernel, where every set was measured.
+- The choice of Leja heights and of the rotation cycle was made by measuring; nothing here explains it, and no other sequence of heights was tried than Lobatto, Gauss-Chebyshev, Leja and the zeros of zeta of the ablation. The first measurement of these sets, in 200 bits, used 150 worst points of the grid and 150 random points; with the larger candidate set of Step 5 the constants of the Leja stacks are up to 7 % higher (for instance 112.4 against 105.4 at n = 12 for the cycle of four, 157.4 against 148.3 at n = 14), so the earlier statement that the stack is below QR-Fekete at n = 14 by 8 % was a difference of test points; the comparison of record is the table above.
+
+## Cubature on the stack, and the layer-by-layer reconstruction
+
+The integral of the interpolant over the cube is a cubature formula with its nodes at the N points of the stack. Its weights are the integrals of the Lagrange functions: with $V$ the interpolation matrix of Step 1 and $m_k = \int \Phi_k$, the vector of the weights solves $V^{\mathsf T} w = m$, which costs $O(N^3)$ operations with a dense solver, and N = 5456 at n = 30. The stack allows a faster way. Write the interpolant in the Newton form in z, $p(x, y, z) = \sum_{i=0}^{n} \omega_i(z)\, r_i(x, y)$, with $\omega_i(z) = \prod_{l<i}(z - z_l)$ and $r_i$ a polynomial of total degree $n - i$ in (x, y). The layer i has $\omega_l(z_i) = 0$ for $l > i$, so the values of the layer i give $r_i$ once the lower terms are subtracted:
+
+$$ r_i = \frac{1}{\omega_i(z_i)}\, \mathcal{P}_{n-i}\Bigl[ f(\cdot, \cdot, z_i) - \sum_{l<i} \omega_l(z_i)\, r_l \Bigr] , $$
+
+where $\mathcal{P}_m$ is the two-variable Padua formula of [the page on the points in two variables](padua_points.md) (the coefficients $c'_j$ of the layer, with the correction of the coefficient $(m, 0)$). The reconstruction is a loop on the layers, each step an ordinary two-variable interpolation. The weights come from the same recursion run backwards: the integral is $\sum_i \int\omega_i \cdot \sum_j m_j c^{(i)}_j$, and the adjoint of each step (the transposed matrices of $\mathcal{P}_m$ and of the evaluation of $r_l$ at the points of the layer i) gives the weight of each point. The cost is a few matrix products per pair of layers, $O(n^6)$ operations in the worst case but with small matrices, against $O(n^9)$ for the dense solve. The code is `padua3d_stack.py`: the class `Stack` has `reconstruct`, `evaluate` and `cubature_weights`, and `dense_weights` is the reference.
+
+Measured with the stack of Leja heights and one family, double precision (the dense solve is `numpy.linalg.solve` on the matrix of Step 1, with the time of building it):
+
+| n | N | layer by layer (s) | dense solve (s) | largest difference of the weights | error of the integral, layer by layer | error, dense solve | relative error, layer by layer | sum of the absolute weights | smallest weight |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 35 | 0.010 | 0.003 | 1.3e-15 | 3.06e-01 | 3.06e-01 | 2.36e-02 | 18.4 | -1.27 |
+| 6 | 84 | 0.003 | 0.001 | 1.1e-15 | 6.61e-04 | 6.61e-04 | 5.09e-05 | 20.2 | -0.61 |
+| 8 | 165 | 0.008 | 0.003 | 3.3e-15 | 1.88e-04 | 1.88e-04 | 1.45e-05 | 39.9 | -0.86 |
+| 10 | 286 | 0.008 | 0.007 | 1.8e-15 | 6.93e-06 | 6.93e-06 | 5.34e-07 | 29.1 | -0.36 |
+| 12 | 455 | 0.010 | 0.011 | 1.8e-15 | 6.40e-08 | 6.40e-08 | 4.93e-09 | 25.7 | -0.35 |
+| 14 | 680 | 0.011 | 0.025 | 8.3e-16 | 3.63e-10 | 3.63e-10 | 2.79e-11 | 25.8 | -0.26 |
+| 16 | 969 | 0.017 | 0.069 | 2.0e-15 | 3.13e-12 | 3.11e-12 | 2.41e-13 | 38.9 | -0.26 |
+| 18 | 1330 | 0.022 | 0.105 | 2.4e-15 | 5.33e-14 | 4.26e-14 | 4.10e-15 | 61.5 | -0.30 |
+| 20 | 1771 | 0.036 | 0.215 | 2.1e-15 | 3.55e-15 | 2.13e-14 | 2.74e-16 | 44.2 | -0.12 |
+| 22 | 2300 | 0.040 | 0.391 | 1.4e-15 | 5.33e-15 | 5.33e-14 | 4.10e-16 | 34.0 | -0.09 |
+| 24 | 2925 | 0.086 | 0.732 | 2.1e-15 | 3.55e-15 | 6.57e-14 | 2.74e-16 | 56.0 | -0.21 |
+| 26 | 3654 | 0.103 | 1.349 | 2.2e-15 | 5.33e-15 | 6.04e-14 | 4.10e-16 | 50.6 | -0.10 |
+| 28 | 4495 | 0.120 | 2.468 | 3.2e-15 | 3.55e-15 | 7.10e-14 | 2.74e-16 | 53.8 | -0.12 |
+| 30 | 5456 | 0.137 | 4.081 | 2.4e-15 | 7.11e-15 | 1.56e-13 | 5.47e-16 | 54.7 | -0.12 |
+
+For the cycle of four rotations the values from n = 16 are:
+
+| n | error of the integral, layer by layer | relative | sum of the absolute weights | smallest weight |
+|---:|---:|---:|---:|---:|
+| 16 | 9.72e-12 | 7.49e-13 | 33.8 | -0.20 |
+| 18 | 1.74e-13 | 1.34e-14 | 63.0 | -0.36 |
+| 20 | 8.88e-15 | 6.84e-16 | 39.4 | -0.21 |
+| 22 | 8.88e-15 | 6.84e-16 | 27.5 | -0.08 |
+| 24 | 7.11e-15 | 5.47e-16 | 50.2 | -0.23 |
+| 26 | 1.42e-14 | 1.09e-15 | 50.2 | -0.12 |
+| 28 | 8.88e-15 | 6.84e-16 | 57.0 | -0.19 |
+| 30 | 7.11e-15 | 5.47e-16 | 60.5 | -0.16 |
+
+![Left: the error of the integral of exp(x + y + z) over the cube against n, layer by layer and with the dense solve, for the two choices of the families; the dotted line is the machine epsilon times the integral. Right: the time of the weights against the number of points](assets/padua_points_3d/cubature.png)
+
+What the table shows:
+
+- The weights of the layer-by-layer algorithm and of the dense solve agree to 3.3e-15 at worst (every n and both family rules, 28 runs), so the algorithm computes the same weights.
+- The error of the integral of exp(x + y + z), whose value is $(2\sinh 1)^3 = 12.9$, falls from 3e-1 at n = 4 to 3.6e-15 at n = 20 with one family, which is 2.7e-16 relative, and stays between 3.6e-15 and 7.1e-15 up to n = 30 (2.7e-16 to 5.5e-16 relative). With the cycle of four it is between 7.1e-15 and 1.4e-14 for n from 20 to 30. The function is entire, so up to about n = 18 the error is the truncation of the polynomial, and after that it is rounding.
+- The layer-by-layer weights are more accurate than the dense ones, which give 2.1e-14 at n = 20 and up to 1.6e-13 at n = 30.
+- The time at n = 30 is 0.14 s against 4.1 s, 30 times less; the two are equal at n = 12 and the layer-by-layer one is faster from n = 14 (N = 680). The reconstruction of the interpolant from the values takes 0.09 s at n = 30, the interpolation error of exp(x + y + z) on 500 random points is 5.7e-14, and the value at the nodes is reproduced to 7e-14.
+- The cubature is not stable in the sense of the two-variable one: the sum of the absolute weights is between 18 and 63 for n from 4 to 30 (the volume of the cube is 8) and does not tend to 8, and the smallest weight is between −0.08 and −1.75. For n from 20 the sum is between 27 and 61, which fits a floor of 3e-15 to 1e-14: about $10^{-16} \times 60 \times$ the size of the values. The measured error is that of one smooth function; no bound for other functions is claimed.
 
 ## Details
 
-**What was not measured.** The values are lower bounds taken at 300 points per set (the 150 worst points of the grid of step π/(2n) and 150 random points), not the maximum over the cube, and no theorem is used. The exponents quoted are measured between two degrees, not fitted. The degrees above 16 were not run: the 200-bit measurement takes 44 to 74 s per set at n = 16. The symmetric selection is a greedy heuristic, and the choice of the order of the orbits (the largest volume per point) is one of several; the fraction of points in complete orbits is a measure of how far it is from a symmetric set, not of the quality of the interpolation. In the layers of Steps 2 and the ablation the Padua points are those of the first family; the rotated families were tried only in the last section.
+**What was not measured.** The values are lower bounds taken at 300 points per set (the 150 worst points of the grid of step π/(2n) and 150 random points), not the maximum over the cube, and no theorem is used. The exponents quoted are measured between two degrees, not fitted. The 200-bit measurement was run up to n = 16 (44 to 74 s per set); the degrees 18 to 30 were measured in double precision on the larger candidate set of Step 5, only for QR-Fekete and the two Leja stacks, and the symmetric selections, the Lobatto and Gauss-Chebyshev stacks and the parity lattices were not run above n = 16. The symmetric selection is a greedy heuristic, and the choice of the order of the orbits (the largest volume per point) is one of several; the fraction of points in complete orbits is a measure of how far it is from a symmetric set, not of the quality of the interpolation. In the layers of Steps 2 and the ablation the Padua points are those of the first family; the rotated families were tried only in the last section.
 
 **What the numbers say about the stacked layers.** The two-dimensional Padua set is good because the constant grows like log² n in the square. Stacking them does not preserve that: the layer at height $z_i$ has degree $n - i$ and the layers near $z = \pm 1$ have few points, and the constant measured at n = 16 is 2.7e+06. With Lobatto heights this holds; the last section shows that the same layers with Leja heights are close to QR-Fekete, so the heights are the cause and the layers are not.
 
-**How it was run.** Python 3.13 with NumPy, SciPy and python-flint, on Kaggle (CPU), for the 200-bit values; the figure of the points (n = 8) and the double precision values quoted for n = 4 and 8 in Steps 2 to 4 were computed locally. The tables come from `padua3d_sets.csv` and `padua3d_ablation.csv`, which are the printed outputs of the two Kaggle kernels with the columns renamed; the random test points use the seed 7 (point sets), 11 (ablation) and 5 (geometric constructions) of the kernels; the geometric constructions are in `padua3d_geometric.csv` and `padua3d_lattice.csv`, and `padua3d.py` has `leja_heights`, `layered_points`, `padua_curve` and `lattice_points`. A first run of the point sets used the worst points of the QR-Fekete set for every set, which understated the others; it was discarded and the table above is the run with the worst points of each set.
+**How it was run.** Python 3.13 with NumPy, SciPy and python-flint, on Kaggle (CPU), for the 200-bit values; the figure of the points (n = 8) and the double precision values quoted for n = 4 and 8 in Steps 2 to 4 were computed locally. The tables come from `padua3d_sets.csv` and `padua3d_ablation.csv`, which are the printed outputs of the two Kaggle kernels with the columns renamed; the random test points use the seed 7 (point sets), 11 (ablation) and 5 (geometric constructions) of the kernels; the geometric constructions are in `padua3d_geometric.csv` and `padua3d_lattice.csv`, and `padua3d.py` has `leja_heights`, `layered_points`, `padua_curve` and `lattice_points`. The comparison of the Lebesgue constants on the larger candidate set (up to n = 30) is `padua3d_unified.csv` (seed 9), the cubature weights and the timings are `padua3d_cubature.csv` (seed 3 for the 500 random points), both from Kaggle CPU kernels in double precision, and the layer-by-layer reconstruction and weights are `padua3d_stack.py`; the tests of the weights against the dense solve were also run locally for n up to 12. A first run of the point sets used the worst points of the QR-Fekete set for every set, which understated the others; it was discarded and the table above is the run with the worst points of each set.

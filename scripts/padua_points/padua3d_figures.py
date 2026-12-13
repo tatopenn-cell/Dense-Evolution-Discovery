@@ -140,20 +140,18 @@ def geometric_figure(n=10):
 
 
 def geometric_convergence_figure():
-    g = pd.read_csv(os.path.join(here, "padua3d_geometric.csv"))
-    g["v"] = pd.to_numeric(g.arb_max)
-    d = pd.read_csv(os.path.join(here, "padua3d_sets.csv"))
+    u = pd.read_csv(os.path.join(here, "padua3d_unified.csv"))
     lat = pd.read_csv(os.path.join(here, "padua3d_lattice.csv"))
     fig, ax = plt.subplots(figsize=(7.5, 4.6))
-    ax.semilogy(d[d.set == "fekete"].n, d[d.set == "fekete"].arb_max, "ko-", lw=2, label="QR-Fekete (not geometric)")
-    for h, r, lab in [("leja", "cycle4", "Leja layers, rotation cycle of 4"), ("leja", "alt2", "Leja layers, alternating"),
-                      ("leja", "fixed", "Leja layers, one family"), ("leja_rev", "fixed", "Leja heights in reverse order"),
-                      ("gauss_out", "fixed", "Gauss-Chebyshev heights"), ("lobatto_out", "fixed", "Lobatto heights")]:
-        t = g[(g.heights == h) & (g.family_rule == r)]
-        ax.semilogy(t.n, t.v, "o-", label=lab)
-    ax.semilogy(lat.n, lat.arb_best, "s--", label="parity lattice, best rule")
+    for s, lab, st in [("qr_fekete", "QR-Fekete (not geometric)", "ko-"), ("leja_cycle4", "Leja layers, rotation cycle of 4", "o-"),
+                       ("leja_alt2", "Leja layers, alternating", "o-"), ("leja_fixed", "Leja layers, one family", "o-"),
+                       ("leja_reverse", "Leja heights in reverse order", "o-"), ("gauss_stack", "Gauss-Chebyshev heights", "o-"),
+                       ("lobatto_stack", "Lobatto heights", "o-")]:
+        t = u[u.set == s]
+        ax.semilogy(t.n, t.lebesgue_lower_bound, st, lw=2 if s == "qr_fekete" else 1.5, label=lab)
+    ax.semilogy(lat.n, lat.arb_best, "s--", label="parity lattice, best rule (200 bits, earlier test points)")
     ax.set_xlabel("degree n")
-    ax.set_ylabel("Lebesgue constant (lower bound, 200 bits)")
+    ax.set_ylabel("Lebesgue constant (lower bound)")
     ax.grid(True, which="both", alpha=0.3)
     ax.legend(fontsize=7.5)
     fig.tight_layout()
@@ -161,8 +159,33 @@ def geometric_convergence_figure():
     plt.close(fig)
 
 
+def cubature_figure():
+    c = pd.read_csv(os.path.join(here, "padua3d_cubature.csv"))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.4))
+    for r, st in (("fixed", "o-"), ("cycle4", "s-")):
+        t = c[c.family_rule == r]
+        a1.semilogy(t.n, t.integral_error_layered.clip(lower=1e-16), st, label="layer by layer, " + ("one family" if r == "fixed" else "cycle of 4"))
+        a1.semilogy(t.n, t.integral_error_dense.clip(lower=1e-16), st, mfc="none", alpha=0.6, label="dense solve, " + ("one family" if r == "fixed" else "cycle of 4"))
+    a1.axhline(2.2e-16 * (2 * np.sinh(1.0)) ** 3, color="k", ls=":", lw=1, label="machine epsilon times the integral")
+    a1.set_xlabel("degree n")
+    a1.set_ylabel("error of the integral of exp(x+y+z)")
+    a1.grid(True, which="both", alpha=0.3)
+    a1.legend(fontsize=7.5)
+    t = c[c.family_rule == "cycle4"]
+    a2.loglog(t.dim, t.layered_weights_s.clip(lower=1e-4), "o-", label="layer by layer")
+    a2.loglog(t.dim, t.dense_weights_s.clip(lower=1e-4), "s-", label="dense solve")
+    a2.set_xlabel("number of points N")
+    a2.set_ylabel("time of the weights (s)")
+    a2.grid(True, which="both", alpha=0.3)
+    a2.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "cubature.png"), dpi=130)
+    plt.close(fig)
+
+
 points_figure()
 geometric_convergence_figure()
+cubature_figure()
 geometric_figure()
 surface_figure()
 convergence_figure()
