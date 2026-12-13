@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(__file__))
-from padua3d import fekete_points, lebesgue_function, stacked_points, symmetric_fekete
+from padua3d import fekete_points, lattice_points, layered_points, lebesgue_function, leja_heights, padua_curve, stacked_points, symmetric_fekete
 
 here = os.path.dirname(__file__)
 out = os.path.join(here, "..", "..", "docs", "assets", "padua_points_3d")
@@ -126,7 +126,79 @@ def interactive_figure(n=10):
     fig.write_html(os.path.join(out, "cube_interactive.html"), include_plotlyjs="cdn", full_html=True)
 
 
+def geometric_figure(n=10):
+    import plotly.graph_objects as go
+
+    t = np.linspace(0, np.pi, 301)
+    lob = np.cos(np.arange(n + 1) * np.pi / n)
+    lob = lob[np.argsort(-np.abs(lob), kind="stable")]
+    sets = [("Leja layers", layered_points(n, leja_heights(n)), leja_heights(n)),
+            ("Lobatto layers", layered_points(n, lob), lob),
+            ("Parity lattice", lattice_points(n), None),
+            ("QR-Fekete", fekete_points(n), None)]
+    box = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+    ex, ey, ez = [], [], []
+    for u in box:
+        for v in box:
+            if sum(abs(u[i] - v[i]) > 0 for i in range(3)) == 1 and u < v:
+                ex += [u[0], v[0], None]
+                ey += [u[1], v[1], None]
+                ez += [u[2], v[2], None]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter3d(x=ex, y=ey, z=ez, mode="lines", line=dict(color="black", width=3), name="Cube", hoverinfo="skip"))
+    owner = []
+    for k, (name, p, z) in enumerate(sets):
+        if z is not None:
+            cx, cy, cz = [], [], []
+            for i in range(n):
+                x, y = padua_curve(n - i, t)
+                cx += list(x) + [None]
+                cy += list(y) + [None]
+                cz += [z[i]] * len(t) + [None]
+            fig.add_trace(go.Scatter3d(x=cx, y=cy, z=cz, mode="lines", line=dict(color="rgba(31,119,180,0.55)", width=2),
+                                       name="Padua curves", visible=(k == 0), hoverinfo="skip"))
+            owner.append(k)
+        fig.add_trace(go.Scatter3d(x=p[:, 0], y=p[:, 1], z=p[:, 2], mode="markers", name="%s (%d points)" % (name, len(p)),
+                                   marker=dict(size=4, color=p[:, 2], colorscale="Viridis", cmin=-1, cmax=1),
+                                   visible=(k == 0)))
+        owner.append(k)
+    buttons = []
+    for k, (name, p, z) in enumerate(sets):
+        vis = [True] + [o == k for o in owner]
+        buttons.append(dict(label=name, method="update", args=[{"visible": vis}, {"title": "%s, n = %d, %d points" % (name, n, len(p))}]))
+    fig.update_layout(title="%s, n = %d, %d points" % (sets[0][0], n, len(sets[0][1])),
+                      updatemenus=[dict(type="buttons", direction="right", x=0.0, y=1.12, buttons=buttons)],
+                      scene=dict(xaxis=dict(range=[-1.05, 1.05], title="x"), yaxis=dict(range=[-1.05, 1.05], title="y"),
+                                 zaxis=dict(range=[-1.05, 1.05], title="z"), aspectmode="cube"),
+                      margin=dict(l=0, r=0, t=70, b=0), height=540, showlegend=False)
+    fig.write_html(os.path.join(out, "cube_geometric.html"), include_plotlyjs="cdn", full_html=True)
+
+
+def geometric_convergence_figure():
+    g = pd.read_csv(os.path.join(here, "padua3d_geometric.csv"))
+    g["v"] = pd.to_numeric(g.arb_max)
+    d = pd.read_csv(os.path.join(here, "padua3d_sets.csv"))
+    lat = pd.read_csv(os.path.join(here, "padua3d_lattice.csv"))
+    fig, ax = plt.subplots(figsize=(7.5, 4.6))
+    ax.semilogy(d[d.set == "fekete"].n, d[d.set == "fekete"].arb_max, "ko-", lw=2, label="QR-Fekete (not geometric)")
+    for h, r, lab in [("leja", "cycle4", "Leja layers, rotation cycle of 4"), ("leja", "alt2", "Leja layers, alternating"),
+                      ("leja", "fixed", "Leja layers, one family"), ("leja_rev", "fixed", "Leja heights in reverse order"),
+                      ("gauss_out", "fixed", "Gauss-Chebyshev heights"), ("lobatto_out", "fixed", "Lobatto heights")]:
+        t = g[(g.heights == h) & (g.family_rule == r)]
+        ax.semilogy(t.n, t.v, "o-", label=lab)
+    ax.semilogy(lat.n, lat.arb_best, "s--", label="parity lattice, best rule")
+    ax.set_xlabel("degree n")
+    ax.set_ylabel("Lebesgue constant (lower bound, 200 bits)")
+    ax.grid(True, which="both", alpha=0.3)
+    ax.legend(fontsize=7.5)
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "geometric_convergence.png"), dpi=130)
+    plt.close(fig)
+
+
 points_figure()
+geometric_convergence_figure()
+geometric_figure()
 interactive_figure()
 surface_figure()
 convergence_figure()

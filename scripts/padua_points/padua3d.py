@@ -117,3 +117,29 @@ def symmetric_fekete(n, kind):
 def orbit_fraction(p, kind):
     s = {key(x) for x in p}
     return sum(all(key(image(x, q, t)) in s for q, t in group(kind)) for x in p) / len(p)
+
+
+def leja_heights(n):
+    c = np.cos(np.linspace(0.0, np.pi, 4001))
+    z = [1.0]
+    while len(z) < n + 1:
+        d = np.ones_like(c)
+        for q in z:
+            d *= np.abs(c - q)
+        z.append(float(c[np.argmax(d)]))
+    return np.array(z)
+
+
+def layered_points(n, z):
+    return np.array([(x, y, z[i]) for i in range(n + 1) for x, y in padua_layer(n - i)])
+
+
+def padua_curve(m, t):
+    return -np.cos((m + 1) * t), -np.cos(m * t)
+
+
+def lattice_points(n, sizes=None, mod=6, res=0):
+    s = (n + 1, n, n + 2) if sizes is None else sizes
+    i, j, k = np.meshgrid(*[np.arange(a + 1) for a in s], indexing="ij")
+    keep = (i + j + k) % mod == res
+    return np.column_stack([np.cos(i[keep] * np.pi / s[0]), np.cos(j[keep] * np.pi / s[1]), np.cos(k[keep] * np.pi / s[2])])

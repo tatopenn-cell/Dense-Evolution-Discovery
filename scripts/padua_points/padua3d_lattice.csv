@@ -1,0 +1,8 @@
+n,dim,rules_with_N_points,classes,unisolvent_classes,screen_best,arb_best,rule
+4,35,1800,27,6,1696.28,1696.27942810,"sizes (4; 6; 5) M 6 coefficients (1; 1; 1) r 0"
+6,84,1728,25,4,93615,95120.9714350,"sizes (7; 6; 8) M 6 coefficients (1; 1; 2) r 0"
+8,165,1728,25,5,275052,275051.625093,"sizes (8; 10; 9) M 6 coefficients (1; 1; 1) r 0"
+10,286,1800,27,6,3.15359e+06,3331595.71243,"sizes (11; 10; 12) M 6 coefficients (1; 1; 1) r 0"
+12,455,1728,25,4,6.63688e+07,67902665.3450,"sizes (14; 13; 12) M 6 coefficients (1; 1; 1) r 0"
+14,680,1728,25,5,5.53576e+08,567039334.339,"sizes (16; 15; 14) M 6 coefficients (1; 1; 1) r 0"
+16,969,1800,27,4,6.23281e+09,6454483826.59,"sizes (18; 17; 16) M 6 coefficients (1; 1; 1) r 0"
