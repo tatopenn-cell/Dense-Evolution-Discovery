@@ -219,9 +219,9 @@ The heights are the choice that matters: at n = 16 the Lobatto and the Gauss-Che
 
 ![The Lebesgue constant of the geometric constructions against n, with QR-Fekete in black; the stacks with Leja heights follow it, the Lobatto and Gauss-Chebyshev heights and the parity lattice do not](assets/padua_points_3d/geometric_convergence.png)
 
-The stack with Leja heights and the cycle of four rotations is at most 1.21 times QR-Fekete from n = 4 to 16 (1.03 at n = 16), and is below it at n = 2 and 14 (ratio 0.92 at n = 14), and its local exponent is 2.0 between n = 4 and 8 and 1.9 between n = 8 and 16, like QR-Fekete. At n = 16 the 969 points are 192.0 against 185.7, and the pattern is complete: the plot below shows the curve of each layer and the points on it. Use the buttons for the other constructions of this section.
+The stack with Leja heights and the cycle of four rotations is at most 1.21 times QR-Fekete from n = 4 to 16 (1.03 at n = 16), and is below it at n = 2 and 14 (ratio 0.92 at n = 14), and its local exponent is 2.0 between n = 4 and 8 and 1.9 between n = 8 and 16, like QR-Fekete. At n = 16 the 969 points are 192.0 against 185.7, and the pattern is complete. 
 
-<iframe src="../assets/padua_points_3d/cube_geometric.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the stack of Padua curves, n = 10"></iframe>
+The plot at the top of the page shows this stack: the curve of each layer and the points on it. Its buttons give the other constructions of this section.
 
 The set of the plot is the one for n = 10 (286 points): the layers of degree 10, 9, ..., 0 at the Leja heights above, with the family fixed; the buttons show the same construction with the Lobatto heights, the parity lattice $i + j + k \equiv 0 \pmod 6$ (on the grids of n + 1, n + 2 and n + 3 points, 3.3e+06), QR-Fekete and the permutation-symmetric selection. The Leja stack drawn is the one with one family (91.7 at n = 10); the cycle of four, 83.2 at n = 10, is the best of the table.
 
