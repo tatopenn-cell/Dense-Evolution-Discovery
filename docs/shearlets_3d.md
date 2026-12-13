@@ -14,7 +14,7 @@ For a volume `vol` of N³ samples, `v = fftshift(fftn(vol))` is its Fourier tran
 f = \sum_\psi \mathrm{ifft}\big(\psi \cdot \mathrm{fft}( \mathrm{ifft}(\hat f \psi) )\big) ,
 ```
 
-so the coefficients `ifftn(v * psi)` keep all the energy (a Parseval frame) and `f` is the sum of `psi * fftn(c)` over the windows. The windows are: a low-pass `w_low` for the largest scale; for each of `J` scales a band `w_band` in the max-norm of the frequency, split by the three cones (the direction of largest frequency is x, y or z), and in every cone `K = 2^j` directions in each of the two slopes `fy/fx` and `fz/fx`, with `K² = 4^j` windows. With `J = 3` this makes 1 + 3 (1 + 4 + 16) = 64 windows. The edges of all the windows are the Meyer step `meyer_step`, a smooth polynomial transition, so that the squares add up exactly.
+so the coefficients `ifftn(v * psi)` keep all the energy (a Parseval frame) and `f` is the sum of `psi * fftn(c)` over the windows. The windows are: a low-pass `w_low` for the largest scale; for each of `J` scales a band `w_band` in the max-norm of the frequency (the radii of the bands are 2⁻ᴶ, ..., 1, in steps of 2, and the edge of a band is a Meyer step between 0.75 and 1.25 times the radius), split by the three cones (the direction of largest frequency is x, y or z), and in every cone `K = 2^j` directions in each of the two slopes `fy/fx` and `fz/fx`, with `K² = 4^j` windows. With `J = 3` this makes 1 + 3 (1 + 4 + 16) = 64 windows. The edges of all the windows are the Meyer step `meyer_step`, a smooth polynomial transition, so that the squares add up exactly.
 
 ```python
 import numpy as np
@@ -149,6 +149,61 @@ The slope is the slope of the log of the error against the log of M over the fiv
 
 Why the frame is poor at a small M is not shown by these runs. One reading is that the low-pass window of `J = 3` covers a box of about (N/4)³ coefficients, 32,768 at N = 128, in which a smooth ball is spread over thousands of positions, while the 3 levels of the wavelet leave (N/8)³ = 4,096 and Fourier needs a few modes; a larger `J` at a larger N would shrink it. This is not tested here.
 
+## Step 7: a smaller low-pass window, at the price of redundancy
+
+At M = 1,000 the frame is much worse than Fourier at N = 96 and 128 (Step 6). The low-pass window of `J = 3` is the ball of radius 2⁻³ of the maximum frequency, and its coefficients are the values of a smooth, subsampled copy of the volume: a ball is spread over thousands of them. In `shearlet3d.py` the radii of the bands are `2**-J, ..., 1` (the same as before for `J = 3`), so `J = 4` halves the radius of the low-pass window and adds a band. The same comparison at N = 128 and M coefficients, sphere and phantom (Kaggle, `curves.py --sizes 128 --js 3,4`; `J = 5` ended without a result: the process died silently, most likely for memory, because the frame keeps all its coefficients here and `J = 4` already has 259 million):
+
+| Volume | Method | M = 1,000 | 5,000 | 10,000 | 50,000 | 100,000 | Coefficients of the frame |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sphere | Shearlet, `J = 3` | 6.73e-01 | 7.58e-02 | 4.05e-02 | 2.39e-02 | 1.97e-02 | 85,250,969 (redundancy 40.7) |
+| Sphere | Shearlet, `J = 4` | 6.13e-02 | 4.35e-02 | 3.83e-02 | 2.71e-02 | 2.35e-02 | 259,503,006 (redundancy 123.7) |
+| Sphere | Wavelet db4 | 4.25e-01 | 3.58e-02 | 2.25e-02 | 3.09e-03 | 5.30e-04 | 2,097,152 |
+| Sphere | Fourier | 6.54e-02 | 5.03e-02 | 4.48e-02 | 3.40e-02 | 2.99e-02 | 2,097,152 |
+| Phantom | Shearlet, `J = 3` | 7.41e-01 | 5.68e-01 | 5.13e-01 | 3.57e-01 | 3.00e-01 | 85,250,969 |
+| Phantom | Shearlet, `J = 4` | 6.75e-01 | 5.77e-01 | 5.20e-01 | 3.72e-01 | 3.16e-01 | 259,503,006 |
+| Phantom | Wavelet db4 | 6.70e-01 | 4.39e-01 | 3.57e-01 | 1.72e-01 | 8.82e-02 | 2,097,152 |
+
+On the sphere the smaller low-pass window takes the error at M = 1,000 from 0.67 to 0.061, the value of Fourier (0.065), and it takes the error at M = 100,000 from 0.0197 to 0.0235, worse; on the phantom it changes little. So the reading of Step 6 holds for a small M on the sphere; for a larger M the extra band does not help, and the wavelet is better than both at M ≥ 5,000. The price is the redundancy, three times more coefficients and 2.7 times more time (102 s against 38 s) for one more band. The points are in `curves_N128_J3_J4.csv`.
+
+## Step 8: no array of the size of the cube
+
+The windows of Steps 1 to 4 are made from a few arrays of N³ numbers (the maximum norm of the frequency, the three cone masks, the band weight and the three grids of frequencies), and the memory of the crop does not shrink because of them: the peak of the cropped version is 43.0 MiB against 42.1 MiB of the dense one at N = 64. `blocks_lowmem` makes every window on its own box from the one-dimensional vector of the frequencies and the two-dimensional arrays of the slopes, with the box found from the support of the band (the transition of the Meyer step reaches 1.25 times its edge) and of the directional windows; it gives the same 64 windows and the same error of reconstruction.
+
+```python
+from shearlet3d import make_volume, roundtrip
+
+vol = make_volume(64)
+print(roundtrip(vol, 3, True, False))
+print(roundtrip(vol, 3, True, True))
+```
+
+```
+(np.float64(7.889885912848431e-16), 64)
+(np.float64(7.901084792913146e-16), 64)
+```
+
+(`roundtrip` returns the error of reconstruction and the number of windows: the two versions agree to 1e-18 on the error.) The peak memory of the three versions, each in a process of its own (`memory_bench.py`, Kaggle, numpy peak of `tracemalloc` and the peak resident memory less that of the process after the volume is built):
+
+| N | J | Version | Time | NumPy peak | Extra resident peak |
+| ---: | ---: | :--- | ---: | ---: | ---: |
+| 64 | 3 | dense | 1.2 s | 42.1 MiB | 36.4 MiB |
+| 64 | 3 | cropped | 1.0 s | 43.0 MiB | 42.8 MiB |
+| 64 | 3 | no cube array | 2.8 s | 30.2 MiB | 23.7 MiB |
+| 128 | 3 | dense | 13.5 s | 336.3 MiB | 288.4 MiB |
+| 128 | 3 | cropped | 10.0 s | 342.3 MiB | 318.9 MiB |
+| 128 | 3 | no cube array | 24.9 s | 240.8 MiB | 190.1 MiB |
+| 192 | 3 | dense | 46.8 s | 1134.6 MiB | 813.1 MiB |
+| 192 | 3 | cropped | 33.3 s | 1154.4 MiB | 857.8 MiB |
+| 192 | 3 | no cube array | 109.0 s | 811.9 MiB | 529.3 MiB |
+| 128 | 4 | dense | 51.0 s | 336.4 MiB | 288.5 MiB |
+| 128 | 4 | cropped | 28.4 s | 342.7 MiB | 341.4 MiB |
+| 128 | 4 | no cube array | 75.1 s | 241.3 MiB | 206.0 MiB |
+| 192 | 4 | dense | 178.7 s | 1134.9 MiB | 813.8 MiB |
+| 192 | 4 | cropped | 94.4 s | 1155.1 MiB | 946.4 MiB |
+| 192 | 4 | no cube array | 309.9 s | 812.9 MiB | 490.6 MiB |
+
+The version with no array of the size of the cube has a peak 28 % lower in NumPy (241 against 336 MiB at N = 128; 812 against 1,135 MiB at N = 192) and 34 % to 48 % lower in resident memory, and takes 2.5 to 3.3 times longer than the cropped one, because every window is evaluated twice on small boxes (the first time to find its support, the second to cut it). Every version has an error of reconstruction below 8e-16. The peak does not go to the size of one box: the volume in the Fourier domain, the sum of the windows and the result are three arrays of N³ complex numbers (33.5 MiB each at N = 128, the same size as the volume), and the transforms need more; the peak at N = 128 is 7.2 of these cubes. The gain is 28 % to 48 %, not 90 %, and it is paid in time.
+
 ## Details
 
 ### Limits
@@ -157,7 +212,7 @@ Why the frame is poor at a small M is not shown by these runs. One reading is th
 - **Against Fourier a small advantage; against wavelets a loss.** At N = 32 the shearlets are worse than Fourier (7.4e-02 against 6.9e-02), at N = 48 better by 7 % and at N = 64 by 15 %, with M = 2 % of N³. Step 6 adds the orthogonal wavelet db4, which beats the frame on both volumes at almost every M (at N = 128 and M = 100,000, 5.3e-04 against 1.97e-02 on the sphere), and the frame with `J = 3` is worse than Fourier at M = 1,000 from N = 96. The advantage over Fourier in the first table is real and small, and it is not an advantage over the standard reference. The slopes of Step 6 do not confirm a rate: they are measured over a range of M where the wavelet already resolves the whole surface of the ball (at N = 128 the ball has about 10⁴ surface voxels).
 - **The theory.** For functions that are smooth away from C² surfaces, [Guo and Labate (2010)](https://www.math.uh.edu/~dlabate/shear3D_ERA.pdf) prove, for their Parseval frame of 3D shearlets, that the N largest coefficients give an error ‖f − f_N‖² of order N⁻¹ (log N)², against N⁻¹ᐟ² for wavelets, and the paper says N⁻¹ᐟ³ for Fourier; the longer proof is in the [SIAM paper (2012)](https://www.math.uh.edu/~dlabate/shear3D_SIMA.pdf). The frame of this page (Meyer-type windows, three smooth cones, directions by slope) follows the same idea and is not their construction, so the theorem is not claimed for it, and the three sizes above neither confirm nor contradict the rate.
 - **The round trip does not test the coefficients.** See Step 4: without thresholding it checks the partition of Parseval and the crop, and a mistake in the shape of a window that keeps `Σ psi² = 1` would not be seen by it. The threshold test sees the shape, but only through the error of one volume.
-- **Redundancy 40.** The boxes of the large scales are almost the whole cube, and the frame is the 64 windows. The coefficients are not stored by `roundtrip`, which is the zero-memory case; `analysis` stores all of them (10.5 million complex numbers at N = 64).
+- **Redundancy 40 for `J = 3`, 124 for `J = 4`.** The boxes of the large scales are almost the whole cube, and the frame is the 64 windows. The coefficients are not stored by `roundtrip`, which is the zero-memory case; `analysis` stores all of them (10.5 million complex numbers at N = 64).
 - **No Hermitian symmetry is used.** The windows are not symmetric under `ξ → −ξ`, so the coefficients are complex; the Fourier coefficients are counted the same way, with the same number `m`, although half of them are the conjugates of the others.
 - **Python only.** The slices, the products and the transforms are NumPy and SciPy; a C++17 version is not written. Nothing here is a claim about Boost.Math.
 - **Sources.** The papers of Guo and Labate were read for the abstract and the statement of the rate; Kutyniok and Labate's book and the papers on compactly supported shearlets were not read for this page, and the quantum RAG of the author has no paper on shearlets.

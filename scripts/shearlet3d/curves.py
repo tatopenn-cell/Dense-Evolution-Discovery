@@ -88,26 +88,25 @@ def slope(ms, errs):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--sizes", default="64,128")
-    ap.add_argument("--j", type=int, default=3)
+    ap.add_argument("--js", default="3")
     ap.add_argument("--out", default="curves.csv")
     a = ap.parse_args()
     ms = [10**3, 5 * 10**3, 10**4, 5 * 10**4, 10**5]
     f = open(a.out, "w")
-    f.write("volume,N,method,budget,M,rel_error" + chr(10))
+    f.write("volume,N,method,J,budget,M,rel_error" + chr(10))
     for n in (int(x) for x in a.sizes.split(",")):
         for name, vol in (("sphere", S.make_volume(n)), ("phantom", phantom(n))):
-            t = time.time()
-            res = {}
-            for rb in (False, True):
-                sh, ncoef = shearlet_curve(vol, ms, a.j, rb)
-                fo = fourier_curve(vol, ms, rb)
-                res[("shearlet", rb)], res[("fourier", rb)] = sh, fo
-            wv = wavelet_curve(vol, ms)
-            res[("wavelet", False)] = wv
-            res[("wavelet", True)] = wv
-            for (meth, rb), d in res.items():
+            def emit(meth, j, d):
                 for m in ms:
-                    f.write("%s,%d,%s,%s,%d,%.4e%s" % (name, n, meth, "real numbers" if rb else "coefficients", m, d[m], chr(10)))
-                print("CURVE %s N=%d %s budget=%s: " % (name, n, meth, "real" if rb else "coef") + " ".join("%.2e" % d[m] for m in ms) + " | slope %.2f" % slope(ms, [d[m] for m in ms]), flush=True)
-            print("TIME %s N=%d %.0f s, shearlet coefficients %d" % (name, n, time.time() - t, ncoef), flush=True)
+                    f.write("%s,%d,%s,%d,coefficients,%d,%.4e%s" % (name, n, meth, j, m, d[m], chr(10)))
+                f.flush()
+                print("CURVE %s N=%d %s J=%d: " % (name, n, meth, j) + " ".join("%.2e" % d[m] for m in ms) + " | slope %.2f" % slope(ms, [d[m] for m in ms]), flush=True)
+
+            emit("fourier", 0, fourier_curve(vol, ms, False))
+            emit("wavelet", 0, wavelet_curve(vol, ms))
+            for j in (int(x) for x in a.js.split(",")):
+                t = time.time()
+                d, ncoef = shearlet_curve(vol, ms, j, False)
+                print("TIME %s N=%d J=%d %.0f s, shearlet coefficients %d, redundancy %.1f" % (name, n, j, time.time() - t, ncoef, ncoef / n**3), flush=True)
+                emit("shearlet", j, d)
     f.close()

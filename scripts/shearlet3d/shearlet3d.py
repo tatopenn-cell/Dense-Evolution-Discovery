@@ -3,7 +3,7 @@ window to a 5-smooth box (scipy.fft.next_fast_len), and the same transform witho
 
     python shearlet3d.py --sizes 32,48,64 --repeat 2
 
-The frame is the Parseval frame of Guo and Labate (the squares of the windows add up to 1), with the Meyer-type window of the
+The frame is the Parseval frame of the kind of Guo and Labate (the squares of the windows add up to 1), with the Meyer-type window of the
 script it comes from. `blocks(n, j, crop)` yields, for every window, the slices of the box in the cube and the window on the box;
 `analysis` gives the coefficients ifftn(v * psi) (orthonormal), `synthesis` adds psi * fftn(c) back.
 """
@@ -57,7 +57,7 @@ def setup(n, j_max):
     cz = rem * t_ab[None, :, :]
     fx, fy, fz = np.meshgrid(f1d, f1d, f1d, indexing="ij")
     r_inf = np.maximum(np.maximum(np.abs(fx), np.abs(fy)), np.abs(fz))
-    r_edges = np.geomspace(0.125, 1.0, j_max + 1)
+    r_edges = np.geomspace(2.0**-j_max, 1.0, j_max + 1)
     return s_ab, (cx, cy, cz), r_inf, r_edges
 
 
@@ -113,6 +113,102 @@ def blocks(n, j_max, crop):
                         yield full, psi
 
 
+def cum_edge(r, edge):
+    return np.sqrt(np.maximum(0.0, 1.0 - meyer_step((r - 0.75 * edge) / (0.5 * edge)) ** 2)) ** 2
+
+
+def axis_slice(f1d, lo, hi, n):
+    idx = np.flatnonzero((np.abs(f1d) >= lo) & (np.abs(f1d) <= hi))
+    if len(idx) == 0:
+        return None
+    return int(idx[0]), int(idx[-1])
+
+
+def blocks_lowmem(n, j_max):
+    """The same windows as `blocks(n, j_max, True)`, computed on the box of each window from one-dimensional vectors and
+    two-dimensional arrays: no array of the size of the cube is made (the largest array is the box of one window)."""
+    f1d = np.fft.fftshift(np.fft.fftfreq(n) * 2.0)
+    fa, fb = np.meshgrid(f1d, f1d, indexing="ij")
+    aa, ab = np.abs(fa) + 1e-12, np.abs(fb) + 1e-12
+    t2 = meyer_step((ab / aa - 0.8) / 0.4)
+    s2 = fb / np.where(aa > 1e-8, fa, 1.0)
+    del fa, fb, aa, ab
+    r_edges = np.geomspace(2.0**-j_max, 1.0, j_max + 1)
+    af = np.abs(f1d)
+
+    def rbox(sx, sy, sz):
+        return np.maximum(np.maximum(af[sx][:, None, None], af[sy][None, :, None]), af[sz][None, None, :])
+
+    def crop_abs(lo_hi):
+        c_min, c_max = lo_hi
+        return fast_len_slice(c_min, c_max, n)
+
+    def extent(vals):
+        idx = np.flatnonzero(vals)
+        return (int(idx[0]), int(idx[-1])) if len(idx) else None
+
+    r0 = r_edges[0]
+    lo_hi = [axis_slice(f1d, 0.0, 1.25 * r0, n)] * 3
+    sl = tuple(crop_abs(e) for e in lo_hi)
+    w = np.sqrt(np.maximum(0.0, 1.0 - meyer_step((rbox(*sl) - 0.75 * r0) / (0.5 * r0)) ** 2))
+    nzs = [extent(w.any(axis=(1, 2))), extent(w.any(axis=(0, 2))), extent(w.any(axis=(0, 1)))]
+    sl2 = tuple(crop_abs((sl[i].start + nzs[i][0], sl[i].start + nzs[i][1])) for i in range(3))
+    w = np.sqrt(np.maximum(0.0, 1.0 - meyer_step((rbox(*sl2) - 0.75 * r0) / (0.5 * r0)) ** 2))
+    yield sl2, w
+    for j in range(j_max):
+        k_dirs = 2**j
+        lo_edge = r_edges[j]
+        hi_edge = r_edges[j + 1]
+        wins = directional_windows_2d(s2, k_dirs)
+        d_range = axis_slice(f1d, 0.75 * lo_edge / 1.6, 1.25 * hi_edge, n)
+        if d_range is None:
+            continue
+
+        def psi_on(sl_t, ax_d, ax_1, ax_2, k1, k2, cone):
+            sx, sy, sz = sl_t
+            r = rbox(sx, sy, sz)
+            nxt = np.ones_like(r) if j == j_max - 1 else cum_edge(r, r_edges[j + 1])
+            prv = cum_edge(r, r_edges[0]) if j == 0 else cum_edge(r, r_edges[j])
+            band = np.sqrt(np.maximum(0.0, nxt - prv))
+            del nxt, prv, r
+            t_xy = t2[sx, sy][:, :, None]
+            t_xz = t2[sx, sz][:, None, :]
+            t_yz = t2[sy, sz][None, :, :]
+            cx = np.sqrt(np.maximum(0.0, (1.0 - t_xy**2) * (1.0 - t_xz**2)))
+            if cone == 0:
+                c = cx
+            else:
+                rem = np.sqrt(np.maximum(0.0, 1.0 - cx**2))
+                c = rem * (np.sqrt(np.maximum(0.0, 1.0 - t_yz**2)) if cone == 1 else t_yz)
+            sl_b = sl_t
+            w1 = wins[k1][(sl_b[ax_d], sl_b[ax_1])]
+            w1_3d = {(0, 1): w1[:, :, None], (1, 0): w1.T[:, :, None], (2, 0): w1.T[:, None, :]}[(ax_d, ax_1)]
+            w2 = wins[k2][(sl_b[ax_d], sl_b[ax_2])]
+            w2_3d = {(0, 2): w2[:, None, :], (1, 2): w2[None, :, :], (2, 1): w2.T[None, :, :]}[(ax_d, ax_2)]
+            return band * c * w1_3d * w2_3d
+
+        for cone, (ax_d, ax_1, ax_2) in enumerate([(0, 1, 2), (1, 0, 2), (2, 0, 1)]):
+            for k1 in range(k_dirs):
+                for k2 in range(k_dirs):
+                    ext = []
+                    for ax_o, k in ((ax_1, k1), (ax_2, k2)):
+                        win = wins[k][d_range[0] : d_range[1] + 1, :]
+                        ok = win.any(axis=0) & (af <= 1.25 * hi_edge)
+                        ext.append(extent(ok))
+                    if ext[0] is None or ext[1] is None:
+                        continue
+                    sl_c = [None, None, None]
+                    sl_c[ax_d] = slice(d_range[0], d_range[1] + 1)
+                    sl_c[ax_1] = slice(ext[0][0], ext[0][1] + 1)
+                    sl_c[ax_2] = slice(ext[1][0], ext[1][1] + 1)
+                    psi = psi_on(tuple(sl_c), ax_d, ax_1, ax_2, k1, k2, cone)
+                    nz = [extent(psi.any(axis=(1, 2))), extent(psi.any(axis=(0, 2))), extent(psi.any(axis=(0, 1)))]
+                    if nz[0] is None:
+                        continue
+                    sl_f = tuple(crop_abs((sl_c[i].start + nz[i][0], sl_c[i].start + nz[i][1])) for i in range(3))
+                    yield sl_f, psi_on(sl_f, ax_d, ax_1, ax_2, k1, k2, cone)
+
+
 def to_fourier(vol):
     return np.fft.fftshift(sfft.fftn(vol, norm="ortho"))
 
@@ -121,11 +217,11 @@ def from_fourier(v):
     return sfft.ifftn(np.fft.ifftshift(v), norm="ortho").real
 
 
-def roundtrip(vol, j_max, crop):
+def roundtrip(vol, j_max, crop, lowmem=False):
     v = to_fourier(vol)
     rec = np.zeros_like(v)
     count = 0
-    for sl, psi in blocks(vol.shape[0], j_max, crop):
+    for sl, psi in (blocks_lowmem(vol.shape[0], j_max) if lowmem else blocks(vol.shape[0], j_max, crop)):
         c = sfft.ifftn(v[sl] * psi, norm="ortho")
         rec[sl] += psi * sfft.fftn(c, norm="ortho")
         count += 1
@@ -133,9 +229,10 @@ def roundtrip(vol, j_max, crop):
     return np.linalg.norm(out - vol) / np.linalg.norm(vol), count
 
 
-def analysis(vol, j_max, crop):
+def analysis(vol, j_max, crop, lowmem=False):
     v = to_fourier(vol)
-    return [(sl, psi, sfft.ifftn(v[sl] * psi, norm="ortho")) for sl, psi in blocks(vol.shape[0], j_max, crop)]
+    gen = blocks_lowmem(vol.shape[0], j_max) if lowmem else blocks(vol.shape[0], j_max, crop)
+    return [(sl, psi, sfft.ifftn(v[sl] * psi, norm="ortho")) for sl, psi in gen]
 
 
 def synthesis(items, shape):
