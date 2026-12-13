@@ -1,0 +1,558 @@
+//  Copyright Salvatore Pennacchio 2026.
+//  Use, modification and distribution are subject to the
+//  Boost Software License, Version 1.0. (See accompanying file
+//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
+
+// The Hurwitz zeta function zeta(s, a) = sum_{k >= 0} (a + k)^(-s), for complex s and a with Re a > 0, by the
+// Euler-Maclaurin formula in double-double arithmetic (about 32 digits), and its regular limit near the pole s = 1.
+//
+//    zeta(s, a) = sum_{k<N} (a+k)^(-s) + w^(1-s) / (s-1) + w^(-s) / 2 + sum_{j=1}^{M} B_2j / (2j)! (s)_(2j-1) w^(-s-2j+1) + R,
+//
+// with w = a + N, (s)_n the rising factorial and B_2j the Bernoulli numbers. For abs(s - 1) < 0.5 the pole is split off and
+// the function computes zeta(s, a) - 1/(s - 1), where (w^(1-s) - 1)/(s - 1) is evaluated by its Taylor series; at s = 1
+// this regular part is -psi(a). Otherwise the pole term is kept whole, which avoids a cancellation between 1/(s - 1) and the
+// regular part when zeta is small.
+//
+// The result is computed in double-double and rounded to RealType, float or double. The cancellation index kappa (the sum of
+// the absolute values of the terms over the absolute value of the result) gives the estimate 2e-29 kappa + 1.2e-16 of the
+// relative error; the function raises an evaluation error (NaN with a policy that does not throw) when the estimate is
+// above 1e-10, when kappa is above 2^106, when the series does not converge, and when a value leaves the range of double.
+// A domain error is raised for Re a <= 0 and abs(s) > 400, a pole error for s = 1.
+//
+// The error-free transformations of the double-double arithmetic need the IEEE 754 rounding of every operation: do not
+// compile this header with -ffast-math (or /fp:fast). The products use std::fma, so a contraction of a * b + c is harmless.
+
+#ifndef BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
+#define BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
+
+#ifdef _MSC_VER
+#pragma once
+#endif
+
+#include <boost/math/tools/config.hpp>
+
+#ifdef BOOST_MATH_NO_CXX17_IF_CONSTEXPR
+#error "The header <boost/math/special_functions/hurwitz_zeta.hpp> requires C++17 or later."
+#endif
+
+#ifndef BOOST_MATH_BUILD_MODULE
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <limits>
+#include <type_traits>
+#endif
+#include <boost/math/policies/error_handling.hpp>
+#include <boost/math/policies/policy.hpp>
+
+BOOST_MATH_NAMESPACE_BEGIN namespace detail {
+
+struct hz_dd
+{
+   double hi;
+   double lo;
+};
+
+struct hz_c
+{
+   hz_dd re;
+   hz_dd im;
+};
+
+inline hz_dd hz_two_sum(double a, double b)
+{
+   const double s = a + b;
+   const double bb = s - a;
+   return {s, (a - (s - bb)) + (b - bb)};
+}
+
+inline hz_dd hz_quick_two_sum(double a, double b)
+{
+   const double s = a + b;
+   return {s, b - (s - a)};
+}
+
+inline hz_dd hz_two_prod(double a, double b)
+{
+   const double p = a * b;
+   return {p, std::fma(a, b, -p)};
+}
+
+inline hz_dd hz_add(hz_dd a, hz_dd b)
+{
+   hz_dd s = hz_two_sum(a.hi, b.hi);
+   const hz_dd t = hz_two_sum(a.lo, b.lo);
+   s.lo += t.hi;
+   s = hz_quick_two_sum(s.hi, s.lo);
+   s.lo += t.lo;
+   return hz_quick_two_sum(s.hi, s.lo);
+}
+
+inline hz_dd hz_neg(hz_dd a) { return {-a.hi, -a.lo}; }
+
+inline hz_dd hz_sub(hz_dd a, hz_dd b) { return hz_add(a, hz_neg(b)); }
+
+inline hz_dd hz_mul(hz_dd a, hz_dd b)
+{
+   hz_dd p = hz_two_prod(a.hi, b.hi);
+   p.lo += a.hi * b.lo + a.lo * b.hi;
+   return hz_quick_two_sum(p.hi, p.lo);
+}
+
+inline hz_dd hz_mul_d(hz_dd a, double b)
+{
+   hz_dd p = hz_two_prod(a.hi, b);
+   p.lo += a.lo * b;
+   return hz_quick_two_sum(p.hi, p.lo);
+}
+
+inline hz_dd hz_div(hz_dd a, hz_dd b)
+{
+   const double q1 = a.hi / b.hi;
+   hz_dd r = hz_sub(a, hz_mul_d(b, q1));
+   const double q2 = r.hi / b.hi;
+   r = hz_sub(r, hz_mul_d(b, q2));
+   const double q3 = r.hi / b.hi;
+   return hz_add(hz_quick_two_sum(q1, q2), hz_dd{q3, 0.0});
+}
+
+inline hz_dd hz_exp(hz_dd x)
+{
+   constexpr hz_dd ln2 = {0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56};
+   if (x.hi > 709.0)
+   {
+      return {std::numeric_limits<double>::infinity(), 0.0};
+   }
+   if (x.hi < -745.0)
+   {
+      return {0.0, 0.0};
+   }
+   const double k = std::nearbyint(x.hi / ln2.hi);
+   const hz_dd r = hz_mul_d(hz_sub(x, hz_mul_d(ln2, k)), 1.0 / 512.0);
+   hz_dd p = hz_mul(r, r);
+   hz_dd s = hz_add(r, hz_mul_d(p, 0.5));
+   p = hz_mul(p, r);
+   s = hz_add(s, hz_div(p, hz_dd{6.0, 0.0}));
+   double factorial = 6.0;
+   for (int n = 4; n < 10; ++n)
+   {
+      factorial *= n;
+      p = hz_mul(p, r);
+      s = hz_add(s, hz_div(p, hz_dd{factorial, 0.0}));
+   }
+   for (int i = 0; i < 9; ++i)
+   {
+      s = hz_add(hz_mul_d(s, 2.0), hz_mul(s, s));
+   }
+   s = hz_add(s, hz_dd{1.0, 0.0});
+   const int ki = static_cast<int>(k);
+   return {std::ldexp(s.hi, ki), std::ldexp(s.lo, ki)};
+}
+
+inline hz_dd hz_log(hz_dd x)
+{
+   const hz_dd y = {std::log(x.hi), 0.0};
+   const hz_dd e = hz_exp(hz_neg(y));
+   return hz_add(y, hz_sub(hz_mul(x, e), hz_dd{1.0, 0.0}));
+}
+
+inline void hz_sincos(hz_dd x, hz_dd& sn, hz_dd& cs)
+{
+   constexpr hz_dd two_pi = {0x1.921fb54442d18p+2, 0x1.1a62633145c07p-52};
+   const double k = std::nearbyint(x.hi / two_pi.hi);
+   hz_dd r = hz_sub(x, hz_mul_d(two_pi, k));
+   r = hz_mul_d(r, 1.0 / 16.0);
+   const hz_dd r2 = hz_mul(r, r);
+   sn = r;
+   cs = {1.0, 0.0};
+   hz_dd term_s = r;
+   hz_dd term_c = {1.0, 0.0};
+   for (int n = 1; n < 16; ++n)
+   {
+      term_c = hz_neg(hz_div(hz_mul(term_c, r2), hz_dd{static_cast<double>((2 * n - 1) * (2 * n)), 0.0}));
+      term_s = hz_neg(hz_div(hz_mul(term_s, r2), hz_dd{static_cast<double>((2 * n) * (2 * n + 1)), 0.0}));
+      cs = hz_add(cs, term_c);
+      sn = hz_add(sn, term_s);
+   }
+   for (int i = 0; i < 4; ++i)
+   {
+      const hz_dd s2 = hz_mul_d(hz_mul(sn, cs), 2.0);
+      const hz_dd c2 = hz_sub(hz_dd{1.0, 0.0}, hz_mul_d(hz_mul(sn, sn), 2.0));
+      sn = s2;
+      cs = c2;
+   }
+}
+
+inline hz_dd hz_atan2(hz_dd y, hz_dd x)
+{
+   const double t0 = std::atan2(y.hi, x.hi);
+   hz_dd sn, cs;
+   hz_sincos(hz_dd{t0, 0.0}, sn, cs);
+   const hz_dd num = hz_sub(hz_mul(y, cs), hz_mul(x, sn));
+   const hz_dd den = hz_add(hz_mul(x, cs), hz_mul(y, sn));
+   return hz_add(hz_dd{t0, 0.0}, hz_div(num, den));
+}
+
+inline hz_c hz_cadd(hz_c a, hz_c b) { return {hz_add(a.re, b.re), hz_add(a.im, b.im)}; }
+inline hz_c hz_csub(hz_c a, hz_c b) { return {hz_sub(a.re, b.re), hz_sub(a.im, b.im)}; }
+inline hz_c hz_cneg(hz_c a) { return {hz_neg(a.re), hz_neg(a.im)}; }
+inline hz_c hz_cmul(hz_c a, hz_c b)
+{
+   return {hz_sub(hz_mul(a.re, b.re), hz_mul(a.im, b.im)), hz_add(hz_mul(a.re, b.im), hz_mul(a.im, b.re))};
+}
+inline hz_c hz_creal(hz_c a, hz_dd x) { return {hz_mul(a.re, x), hz_mul(a.im, x)}; }
+inline hz_c hz_cdiv(hz_c a, hz_c b)
+{
+   const hz_dd den = hz_add(hz_mul(b.re, b.re), hz_mul(b.im, b.im));
+   const hz_c num = hz_cmul(a, hz_c{b.re, hz_neg(b.im)});
+   return {hz_div(num.re, den), hz_div(num.im, den)};
+}
+inline double hz_cabs(hz_c a) { return std::hypot(a.re.hi, a.im.hi); }
+inline hz_c hz_cd(std::complex<double> x) { return {{x.real(), 0.0}, {x.imag(), 0.0}}; }
+
+inline hz_c hz_clog(hz_c w)
+{
+   const hz_dd r2 = hz_add(hz_mul(w.re, w.re), hz_mul(w.im, w.im));
+   return {hz_mul_d(hz_log(r2), 0.5), hz_atan2(w.im, w.re)};
+}
+
+inline hz_c hz_cexp(hz_c z)
+{
+   const hz_dd e = hz_exp(z.re);
+   hz_dd sn, cs;
+   hz_sincos(z.im, sn, cs);
+   return {hz_mul(e, cs), hz_mul(e, sn)};
+}
+
+inline bool hz_finite(hz_c a)
+{
+   return std::isfinite(a.re.hi) && std::isfinite(a.im.hi) && std::isfinite(a.re.lo) && std::isfinite(a.im.lo);
+}
+
+// sum_{n >= 0} x^n / (n + 1)!, the series of (exp(x) - 1) / x, for abs(x) < 0.5
+inline hz_c hz_phi(hz_c x)
+{
+   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
+   hz_c total = one;
+   hz_c term = one;
+   for (int n = 1; n < 40; ++n)
+   {
+      term = hz_cdiv(hz_cmul(term, x), hz_cd(std::complex<double>(n + 1, 0.0)));
+      total = hz_cadd(total, term);
+      if (hz_cabs(term) < 1e-34)
+      {
+         break;
+      }
+   }
+   return total;
+}
+
+// generated by scripts/hurwitz_zeta/gen_cpp_tables.py: B_2j / (2j)! in double-double, j = 1..60
+inline constexpr double hz_coef[61][2] = {
+   {0x0p+0, 0x0p+0},
+   {0x1.5555555555555p-4, 0x1.5555555555555p-58},
+   {-0x1.6c16c16c16c17p-10, 0x1.f49f49f49f49fp-65},
+   {0x1.1566abc011567p-15, -0x1.50ffbaa655100p-69},
+   {-0x1.bbd779334ef0bp-21, 0x1.4e65f77088199p-75},
+   {0x1.66a8f2bf70ebep-26, -0x1.75a7bb0599f07p-80},
+   {-0x1.22805d644267fp-31, 0x1.16a73200360d2p-88},
+   {0x1.d6db2c4e09162p-37, -0x1.1ed444b9ec588p-95},
+   {-0x1.7da4e1f79955cp-42, -0x1.2ff894d037a17p-96},
+   {0x1.355871d652e9ep-47, -0x1.88d4ccd141422p-101},
+   {-0x1.f57d968caacf1p-53, 0x1.9c31f0af5255fp-108},
+   {0x1.967e1f09c376fp-58, -0x1.3ea5a927db8abp-116},
+   {-0x1.497d9033a2b5cp-63, -0x1.b843f32aad364p-117},
+   {0x1.0b132d7c6ad06p-68, 0x1.01d4526c8e75ep-122},
+   {-0x1.b0f72d59f1c16p-74, -0x1.f30b7489fb679p-128},
+   {0x1.5ef2da4cca26dp-79, 0x1.6b993adfdd467p-133},
+   {-0x1.1c77df96de38bp-84, 0x1.dac59dd0d33acp-143},
+   {0x1.cd299de521b62p-90, -0x1.4075f86821e83p-144},
+   {-0x1.75cde656574a7p-95, 0x1.89cf9cb4d5178p-150},
+   {0x1.2efe8db3b4adfp-100, -0x1.cc0e9671edd3fp-155},
+   {-0x1.eb322904761ffp-106, 0x1.3082df2e94ceep-162},
+   {0x1.8e25ff9328464p-111, 0x1.857b060807e1ap-166},
+   {-0x1.42ba1a349b5d3p-116, 0x1.a4e6a837d57bbp-171},
+   {0x1.0597b61cb30d4p-121, -0x1.c3c944137025dp-175},
+   {-0x1.a813f6eaa7073p-127, 0x1.625a078b3ac75p-182},
+   {0x1.57bea2950f124p-132, -0x1.7a0aec792749ep-186},
+   {-0x1.16a101c5fde97p-137, -0x1.b396f8faef3cep-192},
+   {0x1.c3b23b05e39f9p-143, 0x1.05c83a5d11a4bp-198},
+   {-0x1.6e2193ae496d5p-148, -0x1.6c0e0eaa78934p-202},
+   {0x1.28c65557ea2a6p-153, -0x1.ef314e3332960p-207},
+   {-0x1.e11cf33c632a8p-159, -0x1.b8a3195fa69e3p-214},
+   {0x1.85f9bf8d6b2b2p-164, -0x1.2a07632a10a42p-218},
+   {-0x1.3c1a3035e663dp-169, 0x1.b6e0246478591p-225},
+   {0x1.00390e238ecb8p-174, 0x1.210d2954046e1p-228},
+   {-0x1.9f5f74b6c8690p-180, 0x1.d8eb035c302f1p-234},
+   {0x1.50b0462832a12p-185, -0x1.89d3a4722aac7p-240},
+   {-0x1.10e8d36905d5ep-190, 0x1.94a5316b7a0d6p-245},
+   {0x1.ba6c96ed10bc4p-196, 0x1.af25ec432751fp-251},
+   {-0x1.669d9371721f7p-201, 0x1.ab74e14fc6b0cp-255},
+   {0x1.22aecc05ace19p-206, 0x1.3a34b6509977dp-260},
+   {-0x1.d73cb99591091p-212, 0x1.3f16a443b1f3dp-268},
+   {0x1.7df8723315bfcp-217, -0x1.e8372dc5edf4fp-271},
+   {-0x1.359d1628b7da8p-222, 0x1.7e42b2944ce8dp-279},
+   {0x1.f5ed3bd476459p-228, 0x1.3a5ee75eca690p-286},
+   {-0x1.96d8b1366dc40p-233, -0x1.c9e0dc2e84aa4p-287},
+   {0x1.49c6fe119408fp-238, -0x1.3d0d9a9e6c56dp-294},
+   {-0x1.0b4eb33edc78ap-243, -0x1.c349246cf8c54p-297},
+   {0x1.b157ac319d001p-249, 0x1.091b7c48a8286p-305},
+   {-0x1.5f4111bbef1f7p-254, -0x1.fc360fb21e576p-310},
+   {0x1.1cb745fc9b633p-259, -0x1.7b4cd68b4f4dap-316},
+   {-0x1.cd9065a12ae55p-265, 0x1.183f76a50de9bp-320},
+   {0x1.762135d3b7626p-270, 0x1.1457e57f3daf2p-327},
+   {-0x1.2f42151d3e836p-275, -0x1.5ee53db84bf1ap-329},
+   {0x1.eb9fa2508e48dp-281, -0x1.f767a4488925bp-335},
+   {-0x1.8e7ebc0670e83p-286, -0x1.2889d042de776p-341},
+   {0x1.4302077771e3dp-291, 0x1.4bd139c45b822p-345},
+   {-0x1.05d20356e10a9p-296, -0x1.4304c82894791p-350},
+   {0x1.a8727ac8a00c8p-302, 0x1.747a92c233abbp-357},
+   {-0x1.580b3f036df3ap-307, -0x1.2845f888f054bp-361},
+   {0x1.16df1b02e485dp-312, -0x1.1a5c178a36a27p-367},
+   {-0x1.c416e6a7847b9p-318, -0x1.532f2e3d4880dp-373}
+};
+
+struct hz_core
+{
+   hz_c value;
+   double abs_sum;
+   int terms;
+   bool ok;
+};
+
+// zeta(s, a) - 1/(s - 1) (split true) or zeta(s, a) (split false); with eps given, s = 1 + eps exactly
+inline hz_core hz_regular(std::complex<double> s, std::complex<double> a, const std::complex<double>* eps, bool split)
+{
+   constexpr int jmax = 60;
+   const hz_c zero = {{0.0, 0.0}, {0.0, 0.0}};
+   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
+   hz_c s_dd, eps_dd;
+   if (eps)
+   {
+      s = std::complex<double>(1.0, 0.0) + *eps;
+      s_dd = {hz_two_sum(1.0, eps->real()), {eps->imag(), 0.0}};
+      eps_dd = hz_cd(*eps);
+   }
+   else
+   {
+      s_dd = hz_cd(s);
+      eps_dd = hz_csub(s_dd, one);
+   }
+   hz_core bad = {zero, 0.0, 0, false};
+   if (!(a.real() > 0.0) || !(std::abs(s) <= 400.0))
+   {
+      return bad;
+   }
+   const hz_c a_dd = hz_cd(a);
+   int n = std::max(10, static_cast<int>(std::abs(s) / 2.0) + 4);
+   hz_c partial = zero;
+   int k_done = 0;
+   double abs_sum = 0.0;
+   for (int attempt = 0; attempt < 14; ++attempt)
+   {
+      while (k_done < n)
+      {
+         const hz_c w_k = hz_cadd(a_dd, hz_cd(std::complex<double>(k_done, 0.0)));
+         const hz_c t = hz_cexp(hz_cmul(hz_cneg(s_dd), hz_clog(w_k)));
+         if (!hz_finite(t))
+         {
+            return bad;
+         }
+         partial = hz_cadd(partial, t);
+         abs_sum += hz_cabs(t);
+         ++k_done;
+      }
+      const hz_c w = hz_cadd(a_dd, hz_cd(std::complex<double>(n, 0.0)));
+      const hz_c lw = hz_clog(w);
+      const hz_c w_pow = hz_cexp(hz_cmul(hz_cneg(s_dd), lw));
+      if (!hz_finite(w_pow))
+      {
+         return bad;
+      }
+      const hz_c x = hz_cneg(hz_cmul(eps_dd, lw));
+      hz_c pole;
+      if (!split)
+      {
+         pole = hz_cdiv(hz_cmul(w, w_pow), eps_dd);
+      }
+      else if (hz_cabs(x) < 0.5)
+      {
+         pole = hz_cneg(hz_cmul(lw, hz_phi(x)));
+      }
+      else
+      {
+         pole = hz_cdiv(hz_csub(hz_cmul(w, w_pow), one), eps_dd);
+      }
+      hz_c total = hz_cadd(partial, pole);
+      const double abs_pole = hz_cabs(pole);
+      const hz_c half = hz_creal(w_pow, hz_dd{0.5, 0.0});
+      total = hz_cadd(total, half);
+      const hz_c winv = hz_cdiv(one, w);
+      const hz_c winv2 = hz_cmul(winv, winv);
+      hz_c poch = s_dd;
+      hz_c wodd = winv;
+      double extra = 0.0;
+      bool converged = false;
+      double prev = std::numeric_limits<double>::infinity();
+      int used = 0;
+      for (int j = 1; j <= jmax; ++j)
+      {
+         const hz_c term = hz_cmul(hz_creal(hz_cmul(poch, w_pow), hz_dd{hz_coef[j][0], hz_coef[j][1]}), wodd);
+         const double m = hz_cabs(term);
+         if (m > prev && j > 3)
+         {
+            break;
+         }
+         total = hz_cadd(total, term);
+         extra += m;
+         used = j;
+         prev = m;
+         if (m <= 1e-33 * std::max(hz_cabs(total), 1e-300))
+         {
+            converged = true;
+            break;
+         }
+         poch = hz_cmul(poch, hz_cmul(hz_cadd(s_dd, hz_cd(std::complex<double>(2 * j - 1, 0.0))),
+                                      hz_cadd(s_dd, hz_cd(std::complex<double>(2 * j, 0.0)))));
+         wodd = hz_cmul(wodd, winv2);
+      }
+      if (converged && hz_finite(total))
+      {
+         return {total, abs_sum + abs_pole + hz_cabs(half) + extra, n + used, true};
+      }
+      n = static_cast<int>(n * 1.6) + 4;
+      if (n > 6000)
+      {
+         return bad;
+      }
+   }
+   return bad;
+}
+
+struct hz_result
+{
+   std::complex<double> value;
+   double kappa;
+   double error;
+   int status; // 0 ok, 1 domain (Re a <= 0 or abs(s) > 400), 2 pole, 3 evaluation (series, range, cancellation)
+};
+
+inline hz_result hz_zeta(std::complex<double> s, std::complex<double> a, const std::complex<double>* eps, double tol)
+{
+   const double nan = std::numeric_limits<double>::quiet_NaN();
+   const hz_result domain = {{nan, nan}, nan, nan, 1};
+   if (!(a.real() > 0.0) || !(std::abs(eps ? 1.0 + *eps : s) <= 400.0) || !std::isfinite(a.imag()) || !std::isfinite(s.real()) || !std::isfinite(s.imag()))
+   {
+      return domain;
+   }
+   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
+   const hz_c eps_dd = eps ? hz_cd(*eps) : hz_csub(hz_cd(s), one);
+   if (eps_dd.re.hi == 0.0 && eps_dd.im.hi == 0.0)
+   {
+      return {{nan, nan}, nan, nan, 2};
+   }
+   const bool split = hz_cabs(eps_dd) < 0.5;
+   const hz_core core = hz_regular(s, a, eps, split);
+   if (!core.ok)
+   {
+      return {{nan, nan}, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), 3};
+   }
+   const hz_c zero = {{0.0, 0.0}, {0.0, 0.0}};
+   const hz_c pole = split ? hz_cdiv(one, eps_dd) : zero;
+   const hz_c z = hz_cadd(core.value, pole);
+   const double zabs = hz_cabs(z);
+   if (zabs == 0.0 || !hz_finite(z))
+   {
+      return {{nan, nan}, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), 3};
+   }
+   const double kappa = (core.abs_sum + hz_cabs(pole)) / zabs;
+   const double est = 2e-29 * kappa + 1.2e-16;
+   if (kappa > 8.112963841460668e31 || est > tol)
+   {
+      return {{nan, nan}, kappa, est, 3};
+   }
+   return {std::complex<double>(z.re.hi + z.re.lo, z.im.hi + z.im.lo), kappa, est, 0};
+}
+
+template <class RealType, class Policy>
+std::complex<RealType> hz_finish(const hz_result& r, const char* function, std::complex<RealType> s, const Policy& pol)
+{
+   using policies::raise_domain_error;
+   using policies::raise_evaluation_error;
+   using policies::raise_pole_error;
+   if (r.status == 0)
+   {
+      return std::complex<RealType>(static_cast<RealType>(r.value.real()), static_cast<RealType>(r.value.imag()));
+   }
+   RealType bad = std::numeric_limits<RealType>::quiet_NaN();
+   if (r.status == 1)
+   {
+      bad = raise_domain_error<RealType>(function, "Requires Re(a) > 0 and abs(s) <= 400, but got s = %1%.", s.real(), pol);
+   }
+   else if (r.status == 2)
+   {
+      bad = raise_pole_error<RealType>(function, "The function has a pole at s = 1, s = %1%.", s.real(), pol);
+   }
+   else
+   {
+      // with a policy that ignores the error, raise_evaluation_error returns the value it is given: give it a NaN
+      bad = raise_evaluation_error<RealType>(function, "The series did not converge, the cancellation is too large or the value is out of range, got %1%.", std::numeric_limits<RealType>::quiet_NaN(), pol);
+   }
+   return std::complex<RealType>(bad, bad);
+}
+
+} // namespace detail
+
+// zeta(s, a) for complex s and a with Re a > 0 and abs(s) <= 400, s != 1.
+BOOST_MATH_EXPORT template <class RealType, class Policy>
+std::complex<RealType> hurwitz_zeta(std::complex<RealType> s, std::complex<RealType> a, const Policy& pol)
+{
+   static_assert(std::is_same<RealType, float>::value || std::is_same<RealType, double>::value,
+                 "hurwitz_zeta is implemented for float and double");
+   constexpr const char* function = "boost::math::hurwitz_zeta<%1%>(complex<%1%>, complex<%1%>)";
+   const std::complex<double> sd(static_cast<double>(s.real()), static_cast<double>(s.imag()));
+   const std::complex<double> ad(static_cast<double>(a.real()), static_cast<double>(a.imag()));
+   return detail::hz_finish<RealType>(detail::hz_zeta(sd, ad, nullptr, 1e-10), function, s, pol);
+}
+
+BOOST_MATH_EXPORT template <class RealType>
+std::complex<RealType> hurwitz_zeta(std::complex<RealType> s, std::complex<RealType> a)
+{
+   return hurwitz_zeta(s, a, policies::policy<>());
+}
+
+// zeta(1 + eps, a), with the offset eps from the pole given exactly: 1 + eps is not representable when abs(eps) < 1e-16.
+BOOST_MATH_EXPORT template <class RealType, class Policy>
+std::complex<RealType> hurwitz_zeta_near_one(std::complex<RealType> eps, std::complex<RealType> a, const Policy& pol)
+{
+   static_assert(std::is_same<RealType, float>::value || std::is_same<RealType, double>::value,
+                 "hurwitz_zeta_near_one is implemented for float and double");
+   constexpr const char* function = "boost::math::hurwitz_zeta_near_one<%1%>(complex<%1%>, complex<%1%>)";
+   const std::complex<double> ed(static_cast<double>(eps.real()), static_cast<double>(eps.imag()));
+   const std::complex<double> ad(static_cast<double>(a.real()), static_cast<double>(a.imag()));
+   const std::complex<double> sd = std::complex<double>(1.0, 0.0) + ed;
+   return detail::hz_finish<RealType>(detail::hz_zeta(sd, ad, &ed, 1e-10), function, std::complex<RealType>(static_cast<RealType>(sd.real()), static_cast<RealType>(sd.imag())), pol);
+}
+
+BOOST_MATH_EXPORT template <class RealType>
+std::complex<RealType> hurwitz_zeta_near_one(std::complex<RealType> eps, std::complex<RealType> a)
+{
+   return hurwitz_zeta_near_one(eps, a, policies::policy<>());
+}
+
+// the real function, for real s != 1 and real a > 0
+BOOST_MATH_EXPORT template <class RealType, class Policy>
+RealType hurwitz_zeta(RealType s, RealType a, const Policy& pol)
+{
+   return hurwitz_zeta(std::complex<RealType>(s, 0), std::complex<RealType>(a, 0), pol).real();
+}
+
+BOOST_MATH_EXPORT template <class RealType>
+RealType hurwitz_zeta(RealType s, RealType a)
+{
+   return hurwitz_zeta(s, a, policies::policy<>());
+}
+
+BOOST_MATH_NAMESPACE_END
+
+#endif
