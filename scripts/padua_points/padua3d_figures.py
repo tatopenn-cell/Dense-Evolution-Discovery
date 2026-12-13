@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(__file__))
-from padua3d import fekete_points, stacked_points, symmetric_fekete
+from padua3d import fekete_points, lebesgue_function, stacked_points, symmetric_fekete
 
 here = os.path.dirname(__file__)
 out = os.path.join(here, "..", "..", "docs", "assets", "padua_points_3d")
@@ -72,6 +72,25 @@ def ablation_figure():
     plt.close(fig)
 
 
+def surface_figure(n=8, m=61):
+    u = np.linspace(-1, 1, m)
+    xx, yy = np.meshgrid(u, u)
+    fig = plt.figure(figsize=(12, 5))
+    for k, (name, p) in enumerate([("stacked Padua layers", stacked_points(n)), ("QR-Fekete", fekete_points(n))]):
+        t = np.column_stack([xx.ravel(), yy.ravel(), np.zeros(m * m)])
+        lam = lebesgue_function(p, n, t).reshape(m, m)
+        ax = fig.add_subplot(1, 2, k + 1, projection="3d")
+        ax.plot_surface(xx, yy, lam, cmap="viridis", linewidth=0, antialiased=True)
+        ax.set_title("%s, n = %d: Lebesgue function on the plane z = 0, maximum %.1f" % (name, n, lam.max()), fontsize=10)
+        ax.set_xlabel("x")
+        ax.set_ylabel("y")
+        ax.set_zlabel("sum of |l_a|")
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.88, bottom=0.04, wspace=0.08)
+    fig.savefig(os.path.join(out, "lebesgue_function_n8.png"), dpi=130)
+    plt.close(fig)
+
+
 points_figure()
+surface_figure()
 convergence_figure()
 ablation_figure()

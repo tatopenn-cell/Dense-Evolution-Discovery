@@ -110,6 +110,10 @@ The Lebesgue constant, 200 bits, at the 300 test points of each set (N is the nu
 
 The QR-Fekete constant grows like a power of n: the exponent measured between n = 4 and 8 is 1.90 and between n = 8 and 16 is 2.09. The stacked layers grow much faster, with a local exponent of 4.9 and then 11.5: their constant is 11 times larger at n = 16 than at n = 14. The symmetric sets stay within a factor 1.3 of the QR-Fekete set for permutations (242 against 186 at n = 16), and are worse for signs (560) and for both (928), where the local exponent between n = 8 and 16 is 3.0 and 3.6.
 
+The Lebesgue function itself, on the plane z = 0 of the cube, for n = 8 (165 points), computed in double precision on a grid of 61 × 61 points. The stacked layers have a smooth surface that rises to 907.8 at a corner of the plane, which is also their maximum over the cube; the QR-Fekete surface is rough, with many peaks of similar height, and its maximum on this plane is 28.2, against 43.7 over the cube.
+
+![The Lebesgue function on the plane z = 0 for n = 8: stacked Padua layers (maximum 907.8) and QR-Fekete points (maximum 28.2 on the plane)](assets/padua_points_3d/lebesgue_function_n8.png)
+
 The symmetric selections are not symmetric sets. The fraction of the points in complete orbits and the number of single points that fill the rest:
 
 | n | permutations: in complete orbits | single points | signs: in complete orbits | single points | signs and permutations: in complete orbits | single points |
