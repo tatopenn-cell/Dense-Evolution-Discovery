@@ -75,6 +75,7 @@ nav:
       - "hyp2f1 for b - a an integer and abs(z) > 1": hyp2f1_463.md
       - "The Lerch transcendent and polylogarithms": lerch_transcendent.md
       - "Complex Hurwitz zeta in double-double C++17": hurwitz_zeta.md
+      - "Parseval shearlets in 3D, cropped to 5-smooth boxes": shearlets_3d.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md
       - "Padua points: interpolation and cubature in two variables": padua_points.md

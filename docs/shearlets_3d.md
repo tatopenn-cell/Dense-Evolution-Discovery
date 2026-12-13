@@ -1,0 +1,127 @@
+# Parseval shearlets in 3D in the Fourier domain, with the windows cropped to 5-smooth boxes
+
+A shearlet system covers the Fourier space of a volume with windows that are long in one direction and thin in the others, at several scales and many orientations, so that a surface in the volume (a sphere, a front) is described by few coefficients. This page shows a Parseval frame of this kind written in the Fourier domain in about 120 lines of NumPy and SciPy, with two choices that make it cheaper: the 3D directional window is a product of two 2D windows (the factorisation), and every window is cropped to the smallest box of 5-smooth size (`scipy.fft.next_fast_len`) that holds its support. It reports what the crop saves, which is less than one might hope, and what the frame does on a real test, keeping the 2 % largest coefficients of a volume with a spherical front, against keeping the 2 % largest Fourier coefficients.
+
+The wish list of Boost.Math ([boostorg/math#303](https://github.com/boostorg/math/issues/303)) asks for further work in multidimensional harmonic analysis. This is a Python sketch, nothing is proposed to Boost.Math, and there is no C++ version.
+
+## Step 1: the frame
+
+For a volume `vol` of N³ samples, `v = fftshift(fftn(vol))` is its Fourier transform. A window `psi` is a real function on the same grid, and the frame is a list of windows whose squares add up to 1 at every frequency. Then, with orthonormal transforms,
+
+```latex
+\sum_\psi \big\| \mathrm{ifft}(\hat f \, \psi) \big\|^2 = \sum_\psi \sum_\xi \psi(\xi)^2 |\hat f(\xi)|^2 = \| f \|^2 ,
+\qquad
+f = \sum_\psi \mathrm{ifft}\big(\psi \cdot \mathrm{fft}( \mathrm{ifft}(\hat f \psi) )\big) ,
+```
+
+so the coefficients `ifftn(v * psi)` keep all the energy (a Parseval frame) and `f` is the sum of `psi * fftn(c)` over the windows. The windows are: a low-pass `w_low` for the largest scale; for each of `J` scales a band `w_band` in the max-norm of the frequency, split by the three cones (the direction of largest frequency is x, y or z), and in every cone `K = 2^j` directions in each of the two slopes `fy/fx` and `fz/fx`, with `K² = 4^j` windows. With `J = 3` this makes 1 + 3 (1 + 4 + 16) = 64 windows. The edges of all the windows are the Meyer step `meyer_step`, a smooth polynomial transition, so that the squares add up exactly.
+
+```python
+import numpy as np
+from shearlet3d import blocks
+
+n = 32
+tot = np.zeros((n, n, n))
+for sl, psi in blocks(n, 3, False):
+    tot += psi**2
+print(tot.min(), tot.max())
+```
+
+```
+0.9999999999999996 1.0000000000000004
+```
+
+The sum of the squares of the 64 windows is 1 to 4.4e-16 at every one of the 32³ frequencies. This is the Parseval property; everything else is bookkeeping.
+
+## Step 2: factorising the directional windows
+
+A 3D window in the cone of x is the product of a radial band, a cone mask and two directional factors, one in the slope `fy/fx` and one in `fz/fx`. The code builds the K windows of a slope once, on a 2D grid, and gets the 3D window by an outer product: for the cone of x, `w1[:, :, None] * w2[:, None, :]`, and for the cones of y and z the same with the axes permuted (and transposed). The memory of the windows is then K 2D arrays instead of K² 3D arrays, and the product `base * w1 * w2` is computed when the window is needed. This is the "zero memory" of the title: no window or coefficient is kept after its contribution is added.
+
+The cones come from a smooth mask `t = meyer_step((|fb| / |fa| - 0.8) / 0.4)` of the ratio of two frequencies, with `cx = sqrt((1 - t_ab²)(1 - t_ac²))`, `cy`, `cz` such that `cx² + cy² + cz² = 1` (the sum was 1.000000 at N = 32, with both the minimum and the maximum over the cube).
+
+## Step 3: cropping the window to a 5-smooth box
+
+A window is zero on most of the cube. The code finds the smallest box that holds its support, and enlarges the length of the box to the next 5-smooth number (`scipy.fft.next_fast_len`), so that the FFT of the box is fast, and then transforms only the box. The first version of this crop had a bug, and its correction is the line that matters on this page. The box was placed with `start = centre - flen // 2`, `centre = (c_min + c_max) // 2`; for an even length the box missed the last index of the support. For indices 4 to 27 (24 values) the box was 3 to 26, and the window lost its last plane. At N = 32 this lost energy in 36 of the 63 band windows (the low-pass was not counted) and gave a reconstruction error of 1.6e-06; at N = 48, 1.9e-07; at N = 64 the lengths happened to be fine and the error was 6.7e-16. The box must start where the support starts, less half of the extra length:
+
+```python
+def fast_len_slice(c_min, c_max, n):
+    length = int(c_max - c_min + 1)
+    flen = sfft.next_fast_len(length)
+    if flen >= n:
+        return slice(0, n)
+    start = max(0, min(n - flen, int(c_min) - (flen - length) // 2))
+    return slice(start, start + flen)
+```
+
+With this line, the reconstruction error is 4e-16 at N = 32, 48 and 64 (table below).
+
+## Step 4: the exact reconstruction, with and without the crop
+
+```python
+from shearlet3d import make_volume, roundtrip
+
+vol = make_volume(32)
+e, nb = roundtrip(vol, 3, True)
+print(nb, e)
+```
+
+```
+64 4.2e-16
+```
+
+The 64 windows reconstruct the volume (a Gaussian shell around radius 0.55 plus a ball of radius 0.45 with a jump of 0.5 on its surface) to 4.2e-16 in relative norm. `roundtrip` computes `ifftn(v * psi)` and then `psi * fftn(c)` for every window. **This test verifies the partition of Parseval and the crop, not the coefficients:** `psi * fftn(ifftn(v * psi))` is `psi² v`, whatever the box is, so the error is the sum of `psi²` minus 1 plus the energy that the crop loses. It is the test that found the bug of Step 3, and a test of this kind cannot say that the coefficients are sparse.
+
+## Step 5: the coefficients, and keeping the largest 2 %
+
+For the volume of Step 4, whose front is a sphere (the ball), we keep the largest coefficients of the frame and the largest Fourier coefficients, the same number `m` of each, `m` = 2 % of N³, and compare the relative error of what is rebuilt:
+
+```python
+from shearlet3d import make_volume, threshold_test
+
+vol = make_volume(32)
+es, ef, nc, m, en, eo, mo = threshold_test(vol, 3, 0.02)
+print(m, nc, es, ef, en)
+```
+
+```
+655 1288844 0.0741 0.06922 1.0
+```
+
+The frame has 1,288,844 coefficients at N = 32 (a redundancy of 39 times, because the boxes of the low scales are the whole cube), and 655 of them (the largest by modulus) give a relative error of 0.0741; the 655 largest Fourier coefficients give 0.0692. The last number, 1.0, is the energy of all the coefficients over the energy of the volume.
+
+## Results
+
+Kaggle, 4 CPU cores, NumPy 2.1.3 and SciPy 1.16.3, `J = 3` (64 windows), the best of 3 runs. The dense method has the same windows, the same arithmetic, and no crop and no bounding box: every window is a cube of N³ and every transform is of size N³. The memory is the peak of `tracemalloc` in a separate run.
+
+| N | Cropped | Dense | Speed-up | Memory, cropped | Memory, dense | Error, cropped | Error, dense |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 129 ms | 186 ms | 1.44 | 5.5 MiB | 5.3 MiB | 3.8e-16 | 4.6e-16 |
+| 48 | 463 ms | 569 ms | 1.23 | 18.2 MiB | 17.8 MiB | 3.9e-16 | 4.2e-16 |
+| 64 | 1070 ms | 1378 ms | 1.29 | 43.0 MiB | 42.1 MiB | 7.2e-16 | 3.6e-16 |
+
+The keep-the-largest test, `m` = 2 % of N³ coefficients for both (the Parseval frame has orthonormal coefficients, so the moduli are comparable):
+
+| N | Coefficients of the frame | Redundancy | Kept | Error, shearlet | Error, Fourier | Energy of the coefficients over energy of the volume |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 1,288,844 | 39.3 | 655 | 7.41e-02 | 6.93e-02 | 1.000000 |
+| 48 | 4,367,392 | 39.5 | 2,212 | 5.35e-02 | 5.78e-02 | 1.000000 |
+| 64 | 10,539,726 | 40.2 | 5,243 | 4.25e-02 | 5.01e-02 | 1.000000 |
+
+Keeping 2 % of the coefficients of the frame itself (210,795 at N = 64, 0.05 % of N³ times the redundancy) gives an error of 2.77e-02 at N = 32, 1.79e-02 at N = 48 and 1.25e-02 at N = 64; this uses 40 times more numbers and is not an equal comparison.
+
+## Details
+
+### Limits
+
+- **The crop gains 1.2 to 1.4 times, and no memory.** The windows of the large scales fill most of the cube, and the transform of a box that is nearly the cube costs nearly the same. The peak of memory is the same (the cropped run is 2 % to 4 % above the dense one) because the arrays of the setup (the radial norm, the three cone masks, the frequency grids), all N³, are made in both. The script it came from printed "vs 3321.6 ms" next to its time; that figure is not in the code, and the dense run on the same machine of this page takes 1.4 s at N = 64.
+- **Equal numbers, a small advantage.** At N = 32 the shearlets are worse than Fourier (7.4e-02 against 6.9e-02), at N = 48 better by 7 % and at N = 64 by 15 %. Three sizes do not give a rate; the single test volume (a Gaussian shell and a ball) has a smooth part that Fourier handles well.
+- **The theory.** For functions that are smooth away from C² surfaces, [Guo and Labate (2010)](https://www.math.uh.edu/~dlabate/shear3D_ERA.pdf) prove, for their Parseval frame of 3D shearlets, that the N largest coefficients give an error ‖f − f_N‖² of order N⁻¹ (log N)², against N⁻¹ᐟ² for wavelets, and the paper says N⁻¹ᐟ³ for Fourier; the longer proof is in the [SIAM paper (2012)](https://www.math.uh.edu/~dlabate/shear3D_SIMA.pdf). The frame of this page (Meyer-type windows, three smooth cones, directions by slope) follows the same idea and is not their construction, so the theorem is not claimed for it, and the three sizes above neither confirm nor contradict the rate.
+- **The round trip does not test the coefficients.** See Step 4: without thresholding it checks the partition of Parseval and the crop, and a mistake in the shape of a window that keeps `Σ psi² = 1` would not be seen by it. The threshold test sees the shape, but only through the error of one volume.
+- **Redundancy 40.** The boxes of the large scales are almost the whole cube, and the frame is the 64 windows. The coefficients are not stored by `roundtrip`, which is the zero-memory case; `analysis` stores all of them (10.5 million complex numbers at N = 64).
+- **No Hermitian symmetry is used.** The windows are not symmetric under `ξ → −ξ`, so the coefficients are complex; the Fourier coefficients are counted the same way, with the same number `m`, although half of them are the conjugates of the others.
+- **Python only.** The slices, the products and the transforms are NumPy and SciPy; a C++17 version is not written. Nothing here is a claim about Boost.Math.
+- **Sources.** The papers of Guo and Labate were read for the abstract and the statement of the rate; Kutyniok and Labate's book and the papers on compactly supported shearlets were not read for this page, and the quantum RAG of the author has no paper on shearlets.
+
+### Files
+
+[scripts/shearlet3d](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/shearlet3d): `shearlet3d.py` has the whole frame, the dense and cropped round trip, the threshold test and the benchmark (`python shearlet3d.py --sizes 32,48,64 --repeat 3`). The Kaggle run of the tables is the same file.
