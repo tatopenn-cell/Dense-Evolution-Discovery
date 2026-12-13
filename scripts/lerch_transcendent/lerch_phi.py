@@ -361,7 +361,50 @@ def lerch_phi(z, s, a, tol=1e-10):
     return NAN, "none", float("inf"), float("inf"), 0
 
 
+def polylog_inversion(s, z):
+    """Li_s(z) for abs(z) > 1 from Li_s(1/z) and a Hurwitz zeta of complex second argument:
+
+        Li_s(z) = -(-1)^s Li_s(1/z) + (2 pi i)^s / Gamma(s) * zeta(1 - s, 1/2 + ln(-z) / (2 pi i)),
+
+    with the principal branches, z not on [1, inf). Returns (value, estimated relative error, cancellation index, terms) or
+    None. The Hurwitz zeta, the gamma function and the second argument come from arb (python-flint), at 250 bits.
+    """
+    from flint import acb, ctx
+
+    if abs(z) <= 1.0 or (z.imag == 0.0 and z.real >= 1.0):
+        return None
+    zi = 1.0 / z
+    sub = lerch_phi(zi, s, 1.0)
+    if sub[1] == "none":
+        return None
+    li_inv = zi * sub[0]
+    ctx.prec = 250
+    lz = cmath.log(-z)
+    ac = acb(0.5) + acb(lz.real, lz.imag) / acb(0, 2 * math.pi)
+    zt = complex(acb(1 - s.real, -s.imag).zeta(ac))
+    g = complex(acb(s.real, s.imag).gamma())
+    if g == 0 or not (math.isfinite(g.real) and math.isfinite(g.imag) and math.isfinite(zt.real) and math.isfinite(zt.imag)):
+        return None
+    big_a = -cmath.exp(1j * math.pi * s) * li_inv
+    big_b = cmath.exp(s * cmath.log(2j * math.pi)) / g * zt
+    total = big_a + big_b
+    if total == 0 or not (math.isfinite(total.real) and math.isfinite(total.imag)):
+        return None
+    kappa = (abs(big_a) + abs(big_b)) / abs(total)
+    est = EPS * kappa * (6.0 + 3.0 * abs(s)) + sub[2] * abs(big_a) / abs(total)
+    return total, est, kappa, sub[4]
+
+
 def polylog(s, z, tol=1e-10):
-    """Li_s(z) = z Phi(z, s, 1), with the same return as lerch_phi (the value is z times the value of Phi)."""
+    """Li_s(z) = z Phi(z, s, 1), with the same return as lerch_phi (the value is z times the value of Phi).
+
+    For abs(z) > 1, where no branch of Phi answers, the inversion formula of `polylog_inversion` is tried.
+    """
+    s, z = complex(s), complex(z)
     v, branch, est, kappa, terms = lerch_phi(z, s, 1.0, tol)
-    return complex(z) * v, branch, est, kappa, terms
+    if branch != "none":
+        return z * v, branch, est, kappa, terms
+    r = polylog_inversion(s, z)
+    if r is not None and r[1] <= tol:
+        return r[0], "inversion", r[1], r[2], r[3]
+    return NAN, "none", (r[1] if r is not None else est), (r[2] if r is not None else kappa), terms

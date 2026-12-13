@@ -1,9 +1,10 @@
 """Blind test of lerch_phi on uniform samples, against arb at 800 bits (python-flint).
 
-    python benchmark_blind.py            # the tables of the page
-    python benchmark_blind.py --maps     # also the two region maps and the kappa figure (needs matplotlib)
+    python benchmark_blind.py                                  # the tables of the page, on the four domains
+    python benchmark_blind.py --maps                           # also the region maps (needs matplotlib)
+    python benchmark_blind.py --domains polylog,polylog_noinv --seeds 9101,9102,9103
 
-The samples use the seeds 7301, 7302 and 7303. The first version of the estimates was measured on the seeds 6201 to 6203, which are therefore not blind any more. A point is wrong when
+The seeds of the four domains of the page are 7301, 7302 and 7303 (the first version of the estimates was measured on 6201 to 6203, which are not blind any more). The inversion formula of the polylogarithm was calibrated on the seeds 8101 to 8103 and tested on 9101 to 9103. A point is wrong when
 the value is not NaN and its relative error is above 1e-10.
 """
 
@@ -20,6 +21,7 @@ from flint import acb, ctx
 import lerch_phi as L
 
 SEEDS = (7301, 7302, 7303)
+DOMAINS = ("moderate", "large_s", "large_a", "polylog")
 N_PER = 400
 
 
@@ -44,7 +46,7 @@ def draw(rnd, domain):
 def truth(domain, z, s, a):
     ctx.prec = 800
     zz, ss = acb(z.real, z.imag), acb(s.real, s.imag)
-    g = zz.polylog(ss) if domain == "polylog" else zz.lerch_phi(ss, acb(a))
+    g = zz.polylog(ss) if domain.startswith("polylog") else zz.lerch_phi(ss, acb(a))
     if not g.is_finite() or g.rel_accuracy_bits() < 60:
         return None
     return complex(g)
@@ -54,14 +56,17 @@ def run_domain(domain, writer):
     rows = []
     skipped = 0
     for seed in SEEDS:
-        rnd = random.Random(seed * 10 + len(domain))
+        rnd = random.Random(seed * 10 + len(domain.replace("_noinv", "")))
         for _ in range(N_PER):
             z, s, a = draw(rnd, domain)
             gt = truth(domain, z, s, a)
             if gt is None or gt == 0:
                 skipped += 1
                 continue
-            if domain == "polylog":
+            if domain == "polylog_noinv":
+                v, br, est, kap, terms = L.lerch_phi(z, s, 1.0)
+                v = z * v
+            elif domain == "polylog":
                 v, br, est, kap, terms = L.polylog(s, z)
             else:
                 v, br, est, kap, terms = L.lerch_phi(z, s, a)
@@ -109,8 +114,8 @@ def maps(path_prefix):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    names = ["direct", "erdelyi", "hasse_dd", "uniform_ml", "none"]
-    colors = ["#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#dddddd"]
+    names = ["direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "none"]
+    colors = ["#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#d62728", "#dddddd"]
     fig, axes = plt.subplots(2, 2, figsize=(11, 9))
     for col, (title, s, a, dom) in enumerate([("Phi(z, 2.5 + 1i, 1.5)", 2.5 + 1j, 1.5, "lerch"), ("Li_s(z), s = 2.5 + 1i", 2.5 + 1j, 1.0, "polylog")]):
         xs = np.linspace(-2.5, 2.5, 51)
@@ -121,7 +126,7 @@ def maps(path_prefix):
             for j, x in enumerate(xs):
                 z = complex(x, y)
                 if abs(y) < 1e-9 and x >= 1:
-                    B[i, j] = 4
+                    B[i, j] = 5
                     continue
                 v, br, est, kap, t = L.polylog(s, z) if dom == "polylog" else L.lerch_phi(z, s, a)
                 B[i, j] = names.index(br)
@@ -130,7 +135,7 @@ def maps(path_prefix):
                     if gt:
                         E[i, j] = max(abs(v - gt) / abs(gt), 1e-17)
         cm = matplotlib.colors.ListedColormap(colors)
-        axes[0, col].imshow(B, origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap=cm, vmin=0, vmax=4)
+        axes[0, col].imshow(B, origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap=cm, vmin=0, vmax=5)
         axes[0, col].set_title(title + ": branch")
         im = axes[1, col].imshow(np.log10(E), origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap="viridis", vmin=-17, vmax=-10)
         axes[1, col].set_title(title + ": log10 relative error (white: NaN)")
@@ -138,7 +143,7 @@ def maps(path_prefix):
         for r in (0, 1):
             axes[r, col].set_xlabel("Re z")
             axes[r, col].set_ylabel("Im z")
-    handles = [matplotlib.patches.Patch(color=c, label=n) for n, c in zip(["direct", "erdelyi", "hasse_dd", "uniform_ml", "NaN"], colors)]
+    handles = [matplotlib.patches.Patch(color=c, label=n) for n, c in zip(["direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion (a = 1)", "NaN"], colors)]
     axes[0, 0].legend(handles=handles, loc="lower left", fontsize=8)
     fig.tight_layout()
     fig.savefig(path_prefix + "region_map.png", dpi=120)
@@ -149,11 +154,17 @@ if __name__ == "__main__":
     out = open("lerch_blind_points.csv", "w", newline="")
     w = csv.writer(out)
     w.writerow(["domain", "branch", "rel_error", "estimate", "kappa", "z_re", "z_im", "s_re", "s_im", "a"])
-    for domain in ("moderate", "large_s", "large_a", "polylog"):
+    for arg in sys.argv[1:]:
+        if arg.startswith("--seeds"):
+            SEEDS = tuple(int(x) for x in sys.argv[sys.argv.index(arg) + 1].split(","))
+        if arg.startswith("--domains"):
+            DOMAINS = tuple(sys.argv[sys.argv.index(arg) + 1].split(","))
+    for domain in DOMAINS:
         rows, skipped = run_domain(domain, w)
         summarise(domain, rows, skipped)
     out.close()
-    hard_cases()
+    if "polylog" not in DOMAINS or len(DOMAINS) > 1:
+        hard_cases()
     if "--maps" in sys.argv:
         maps("lerch_")
     print("time %.0f s" % (time.time() - t0))

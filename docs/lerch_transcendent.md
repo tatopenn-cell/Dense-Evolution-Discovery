@@ -4,7 +4,7 @@ The Lerch transcendent Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0, 
 
 ![The branch chosen by lerch_phi in the z plane for Φ(z, 2.5 + i, 1.5) and for Li_s(z), s = 2.5 + i, and the relative error against arb at 800 bits; the grey area is NaN](assets/lerch_transcendent/region_map.png)
 
-On four uniform samples (seeds 7301 to 7303, 4,523 points with a reference) the method gave **no wrong answer** and no answer with an error above its own estimate. It answered 43 % to 94 % of the points; the rest is NaN, and about half of the disc abs(z) ≤ 3 is not covered (Results and Limits).
+On uniform samples against arb at 800 bits (4,523 points with a reference) the method gave **no wrong answer** and no answer with an error above its own estimate. For Φ it answers 43 % to 94 % of the points, and about half of the disc abs(z) ≤ 3 is NaN. For the polylogarithm the inversion formula (Step 5) raises the share of answered points from 49 % to 84 % on the same 1,200 points (Results and Limits).
 
 ## Step 1: the series and where it fails
 
@@ -27,7 +27,7 @@ print(abs(v - ref) / abs(ref), kappa, est, terms)
 
 The relative error of the direct sum is 1.9e-08 (1.8e-08 on the cloud machine of the tables below: the last digit depends on the math library). The number `kappa` is the cancellation index, the sum of the absolute values of the terms over the absolute value of their sum: 2.7e+07 here, so about 7 digits are lost in the summation, and the rest in the evaluation of the powers.
 
-## Step 2: four ways, one selector
+## Step 2: five ways, one selector
 
 | Branch | Where it is used | What it computes |
 | :--- | :--- | :--- |
@@ -35,6 +35,7 @@ The relative error of the direct sum is 1.9e-08 (1.8e-08 on the cloud machine of
 | `erdelyi` | abs(z - 1) ≤ 0.45 and abs(a ln z) ≤ 2 | an expansion in ln z with Hurwitz zeta coefficients |
 | `hasse_dd` | abs(z / (1 - z)) ≤ 0.72 | Hasse's series in w = -z / (1 - z), in double-double |
 | `uniform_ml` | a ≥ 250 and abs(s) ≤ 0.25 a | a uniform expansion for large a |
+| `inversion` | a = 1 (the polylogarithm), abs(z) > 1, when no other branch answers | Li_s(z) from Li_s(1/z) and a Hurwitz zeta (Step 5) |
 
 The selector tries the branches whose region contains the point, in this order, and takes the first one whose estimated error is at most `tol` (1e-10). If none is, it returns NaN, and a point on the cut [1, ∞) is NaN too. The selector is not a table of thresholds on s: it is the estimate that decides.
 
@@ -46,7 +47,7 @@ The estimates are (ε = 2.2e-16, `kappa` the cancellation index of the branch, K
 \hat e_{\text{hasse}} = 10^{-27} \kappa + 2\varepsilon ,
 ```
 
-and a constant 3e-11 for `uniform_ml`. The constants were chosen after a first run (Details).
+a constant 3e-11 for `uniform_ml`, and, for the inversion, the cancellation index of the sum of its two terms times ε (6 + 3 abs(s)) plus the estimate of the branch that computed Li_s(1/z). The constants of the first four were chosen after a first run, the one of the inversion before any run (Details).
 
 ## Step 3: Hasse's series in double-double
 
@@ -95,21 +96,48 @@ print(v, branch)
 
 The value agrees with the one of arb at 800 bits to a relative 5.6e-16.
 
+## Step 5: the inversion formula, for abs(z) > 1
+
+The branches of Φ stop near abs(z) = 1.4, and half of a disc of radius 3 is NaN. For the polylogarithm the points outside the unit disc come back inside it: for z not on [1, ∞) and the principal branches,
+
+```latex
+\mathrm{Li}_s(z) = -(-1)^s\, \mathrm{Li}_s(1/z) + \frac{(2\pi i)^s}{\Gamma(s)}\, \zeta\!\left(1 - s,\ \tfrac12 + \frac{\ln(-z)}{2\pi i}\right) ,
+```
+
+with (-1)^s = exp(iπs) and (2πi)^s = exp(s ln(2πi)). The sign of the second term is plus: the form with a minus, which can be found written, fails the check at s = 2 against the known identity Li_2(z) + Li_2(1/z) = -π²/6 - ln²(-z)/2, where both sides agree to 1e-15 with the plus sign. The first term is computed with the branches above (abs(1/z) < 1). The second term needs a Hurwitz zeta whose second argument is complex, which is not in the checkout of Boost.Math and which the module takes from arb (python-flint) at 250 bits: this is the part to write in C++.
+
+```python
+from lerch_phi import polylog
+
+v, branch, est, kappa, terms = polylog(2.5 + 1j, 2.0 + 1.0j)
+print(v, branch)
+```
+
+```
+(2.726492779592054+2.7013303671116273j) inversion
+```
+
+The value agrees with the one of arb at 800 bits to a relative 7.8e-16; Li_s(1/z) comes from the branch of Φ chosen for abs(1/z) = 0.45.
+
+The two terms of the formula can nearly cancel; the selector estimates the cancellation index of their sum, and returns NaN when the estimate is above `tol`.
+
 ## Results
 
-Python version against arb at 800 bits, seeds 7301, 7302 and 7303 (400 points each for every domain), with z = r exp(i θ), r uniform in [0, 3], θ uniform. A point is wrong when the value is not NaN and the relative error is above 1e-10; "above the estimate" counts the answered points whose error is above the estimate of the branch.
+Python version against arb at 800 bits, with z = r exp(i θ), r uniform in [0, 3], θ uniform, 400 points for every seed. The seeds are 7301, 7302 and 7303 for Moderate, Large s and Large a, and 9101, 9102 and 9103 for the two polylog lines. A point is wrong when the value is not NaN and the relative error is above 1e-10; "above the estimate" counts the answered points whose error is above the estimate of the branch.
 
 - Moderate: Re s in [-5, 15], Im s in [-5, 5], a log-uniform in [0.1, 50].
 - Large s: Re s in [-20, 40], Im s in [-20, 20], a log-uniform in [0.1, 50].
 - Large a: a uniform in [250, 500], Re s in [-5, 100], Im s in [-5, 5]. 277 of the 1,200 points were dropped because arb at 800 bits did not give 60 bits of accuracy, so the table has 923.
-- Polylog: a = 1, s as in Moderate, the reference is `acb.polylog`.
+- Polylog: a = 1, s as in Moderate, the reference is `acb.polylog`; with the inversion formula of Step 5. The inversion was calibrated on the seeds 8101 to 8103 (84.2 % answered, 0 wrong, the error never above 0.54 of the estimate, so no constant was changed) and the seeds above were not used before.
+- Polylog without inversion: the same 1,200 points with the branches of Φ only.
 
 | Domain | Points | Answered | NaN | NaN rejected by the estimate | Wrong | Above the estimate |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Moderate | 1200 | 593 (49.4 %) | 607 | 0 | **0** | **0** |
 | Large s | 1200 | 513 (42.8 %) | 687 | 5 | **0** | **0** |
 | Large a | 923 | 867 (93.9 %) | 56 | 0 | **0** | **0** |
-| Polylog | 1200 | 558 (46.5 %) | 642 | 0 | **0** | **0** |
+| Polylog, with inversion | 1200 | 1006 (83.8 %) | 194 | 106 | **0** | **0** |
+| Polylog, without inversion | 1200 | 589 (49.1 %) | 611 | 0 | **0** | **0** |
 
 | Domain | Branch | Points | Largest error | Median error | Above 1e-13 | Above 1e-10 | Largest error / estimate |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -122,34 +150,38 @@ Python version against arb at 800 bits, seeds 7301, 7302 and 7303 (400 points ea
 | Large a | `direct` | 287 | 1.1e-13 | 1.1e-14 | 1 | 0 | 0.49 |
 | Large a | `hasse_dd` | 150 | 0.0e+00 | 0.0e+00 | 0 | 0 | 0.00 |
 | Large a | `uniform_ml` | 430 | 2.1e-11 | 9.3e-13 | 391 | 0 | 0.71 |
-| Polylog | `direct` | 292 | 6.8e-13 | 1.8e-16 | 1 | 0 | 0.07 |
-| Polylog | `erdelyi` | 37 | 2.1e-15 | 1.7e-16 | 0 | 0 | 0.45 |
-| Polylog | `hasse_dd` | 229 | 2.3e-16 | 3.9e-17 | 0 | 0 | 0.52 |
+| Polylog, with inversion | `direct` | 314 | 1.4e-13 | 1.7e-16 | 1 | 0 | 0.06 |
+| Polylog, with inversion | `erdelyi` | 35 | 3.6e-15 | 1.7e-16 | 0 | 0 | 0.37 |
+| Polylog, with inversion | `hasse_dd` | 240 | 2.9e-16 | 4.5e-17 | 0 | 0 | 0.65 |
+| Polylog, with inversion | `inversion` | 417 | 9.0e-12 | 1.9e-15 | 54 | 0 | 0.55 |
+| Polylog, without inversion | `direct` | 314 | 1.4e-13 | 1.7e-16 | 1 | 0 | 0.06 |
+| Polylog, without inversion | `erdelyi` | 35 | 3.6e-15 | 1.7e-16 | 0 | 0 | 0.37 |
+| Polylog, without inversion | `hasse_dd` | 240 | 2.9e-16 | 4.5e-17 | 0 | 0 | 0.65 |
 
-The cancellation index decides which branch answers. The next figure has, for every answered point, the `kappa` of the branch that answered and its error: the direct series answers only with `kappa` up to 3.6e+03 and has errors up to 2.2e-12, and the double-double Hasse series answers with `kappa` up to 4.3e+15 and has errors of 2.3e-16 at most.
+The cancellation index decides which branch answers. The next figure has, for every answered point, the `kappa` of the branch that answered and its error: the direct series answers only with `kappa` up to 3.6e+03 and has errors up to 2.2e-12, the double-double Hasse series answers with `kappa` up to 4.3e+15 and has errors of 2.9e-16 at most, and the inversion answers with `kappa` up to 6.8e+03 and has errors up to 9.0e-12.
 
-![Relative error against the cancellation index of the branch that answered, for the four domains together](assets/lerch_transcendent/kappa_error.png)
+![Relative error against the cancellation index of the branch that answered, for the domains of the table together](assets/lerch_transcendent/kappa_error.png)
 
-The coverage depends on abs(z) (the three domains with a < 250 together):
+The coverage depends on abs(z). Φ is the Moderate and Large s domains together (a < 250); the polylogarithm is the same 1,200 points with and without the inversion:
 
-| abs(z) | Points | Answered |
-| :--- | ---: | ---: |
-| [0, 0.72) | 888 | 99.4 % |
-| [0.72, 1) | 369 | 63.7 % |
-| [1, 1.5) | 570 | 47.0 % |
-| [1.5, 2) | 591 | 31.3 % |
-| [2, 3] | 1182 | 7.9 % |
+| abs(z) | Points | Φ, a < 250 | Li_s, with inversion | Li_s, without inversion |
+| :--- | ---: | ---: | ---: | ---: |
+| [0, 0.72) | 593 (Φ), 315 (Li) | 99.2 % | 100.0 % | 100.0 % |
+| [0.72, 1) | 256 (Φ), 122 (Li) | 62.9 % | 70.5 % | 70.5 % |
+| [1, 1.5) | 376 (Φ), 211 (Li) | 45.5 % | 69.7 % | 54.0 % |
+| [1.5, 2) | 382 (Φ), 159 (Li) | 30.9 % | 83.0 % | 29.6 % |
+| [2, 3] | 793 (Φ), 393 (Li) | 8.6 % | 83.0 % | 6.9 % |
 
 ## Details
 
 ### Limits
 
-- **About half of the disc abs(z) ≤ 3 is NaN.** The branches cover abs(z) ≤ 0.72, a lens on the left (abs(z / (1 - z)) ≤ 0.72), a disc around 1 and, for large a, the uniform expansion. For abs(z) ≥ 2 only 8 % of the points are answered. Larger abs(z) needs the functional equation of the Lerch transcendent or the inversion formula of the polylogarithm, and they are not implemented.
-- **The branch `erdelyi` is not free of arb.** Its coefficients are the Hurwitz zeta ζ(s - k, a), the gamma and the digamma function of python-flint at 250 bits, converted to double. A pure implementation needs a complex Hurwitz zeta, which the checkout of Boost.Math does not have (`zeta` takes a real argument). All the other branches use no arb. The reference of the tests is arb at 800 bits.
+- **About half of the disc abs(z) ≤ 3 is NaN for Φ, and 16 % for the polylogarithm.** The branches of Φ cover abs(z) ≤ 0.72, a lens on the left (abs(z / (1 - z)) ≤ 0.72), a disc around 1 and, for large a, the uniform expansion. For abs(z) ≥ 2 only 8 % of the points of Φ are answered. The inversion formula exists here only for a = 1; for another a no inversion or functional equation was verified, and the points with abs(z) > 1 stay NaN. For the polylogarithm 106 of the 194 NaN points are rejected by the estimate of the inversion (the two terms cancel) and 88 are in no region, mostly near the unit circle.
+- **The branches `erdelyi` and `inversion` are not free of arb.** Their coefficients are the Hurwitz zeta (with a complex second argument for the inversion), the gamma and the digamma function of python-flint at 250 bits, converted to double. A pure implementation needs a complex Hurwitz zeta, which the checkout of Boost.Math does not have (`zeta` takes a real argument). The other branches use no arb. The reference of the tests is arb at 800 bits.
 - **`uniform_ml` is not accurate to machine precision.** On 430 points the median error is 9.4e-13 and the largest is 2.1e-11, with 391 points above 1e-13. Its estimate is a constant. The expansion comes from the script that the method was written from; its source paper is not identified on this page.
-- **The estimates are not bounds.** They held on every answered point of the four blind samples, and an estimate above 1 means "do not trust" (Step 3, fourth line); they are fitted to the sampled domains. The constants of `erdelyi`, `hasse_dd` and `uniform_ml` were changed after a first run on the seeds 6201 to 6203, where the error was above the estimate on 3, 12, 8 and 3 points (the worst ratio, 10.2, was `erdelyi`); the seeds above are the second run, and the first seeds are not blind any more.
+- **The estimates are not bounds.** They held on every answered point of the blind samples, and an estimate above 1 means "do not trust" (Step 3, fourth line); they are fitted to the sampled domains. The constants of `erdelyi`, `hasse_dd` and `uniform_ml` were changed after a first run on the seeds 6201 to 6203, where the error was above the estimate on 3, 12, 8 and 3 points (the worst ratio, 10.2, was `erdelyi`); the seeds above are the second run, and the first seeds are not blind any more.
 - **A real and positive.** The code takes `a` real and positive; complex `a` and the analytic continuation to abs(z) > 1 through the cut are not covered.
-- **Tolerance.** The target is a relative error of 1e-10 on the answered points; 99.5 % of them are within 1e-13 (the answers of `uniform_ml` excepted).
+- **Tolerance.** The target is a relative error of 1e-10 on the answered points; 99.6 % of them are within 1e-13 (the answers of `uniform_ml` excepted).
 - **No proof.** The four samples show that the method works on these points. The formulas of the branches (Hasse's series, the expansion of Erdélyi in ln z, the uniform expansion) were checked against arb only; the papers they come from were not read for this page.
 - **Python only.** About 0.02 to 0.05 s per point for the double-double branch. There is no C++ version, and Boost.Math has no double-double type that the method could use as it is.
 - **Reference.** 277 points of the Large a domain were dropped because the reference was not accurate enough; the polylog domain has no dropped point.
@@ -522,10 +554,53 @@ def lerch_phi(z, s, a, tol=1e-10):
     return NAN, "none", float("inf"), float("inf"), 0
 
 
+def polylog_inversion(s, z):
+    """Li_s(z) for abs(z) > 1 from Li_s(1/z) and a Hurwitz zeta of complex second argument:
+
+        Li_s(z) = -(-1)^s Li_s(1/z) + (2 pi i)^s / Gamma(s) * zeta(1 - s, 1/2 + ln(-z) / (2 pi i)),
+
+    with the principal branches, z not on [1, inf). Returns (value, estimated relative error, cancellation index, terms) or
+    None. The Hurwitz zeta, the gamma function and the second argument come from arb (python-flint), at 250 bits.
+    """
+    from flint import acb, ctx
+
+    if abs(z) <= 1.0 or (z.imag == 0.0 and z.real >= 1.0):
+        return None
+    zi = 1.0 / z
+    sub = lerch_phi(zi, s, 1.0)
+    if sub[1] == "none":
+        return None
+    li_inv = zi * sub[0]
+    ctx.prec = 250
+    lz = cmath.log(-z)
+    ac = acb(0.5) + acb(lz.real, lz.imag) / acb(0, 2 * math.pi)
+    zt = complex(acb(1 - s.real, -s.imag).zeta(ac))
+    g = complex(acb(s.real, s.imag).gamma())
+    if g == 0 or not (math.isfinite(g.real) and math.isfinite(g.imag) and math.isfinite(zt.real) and math.isfinite(zt.imag)):
+        return None
+    big_a = -cmath.exp(1j * math.pi * s) * li_inv
+    big_b = cmath.exp(s * cmath.log(2j * math.pi)) / g * zt
+    total = big_a + big_b
+    if total == 0 or not (math.isfinite(total.real) and math.isfinite(total.imag)):
+        return None
+    kappa = (abs(big_a) + abs(big_b)) / abs(total)
+    est = EPS * kappa * (6.0 + 3.0 * abs(s)) + sub[2] * abs(big_a) / abs(total)
+    return total, est, kappa, sub[4]
+
+
 def polylog(s, z, tol=1e-10):
-    """Li_s(z) = z Phi(z, s, 1), with the same return as lerch_phi (the value is z times the value of Phi)."""
+    """Li_s(z) = z Phi(z, s, 1), with the same return as lerch_phi (the value is z times the value of Phi).
+
+    For abs(z) > 1, where no branch of Phi answers, the inversion formula of `polylog_inversion` is tried.
+    """
+    s, z = complex(s), complex(z)
     v, branch, est, kappa, terms = lerch_phi(z, s, 1.0, tol)
-    return complex(z) * v, branch, est, kappa, terms
+    if branch != "none":
+        return z * v, branch, est, kappa, terms
+    r = polylog_inversion(s, z)
+    if r is not None and r[1] <= tol:
+        return r[0], "inversion", r[1], r[2], r[3]
+    return NAN, "none", (r[1] if r is not None else est), (r[2] if r is not None else kappa), terms
 ```
 
 Save as `benchmark_blind.py` (needs `python-flint`; `matplotlib` for `--maps`) and run `python benchmark_blind.py`. It prints the tables of the Results section, writes `lerch_blind_points.csv` (one line per point) and, with `--maps`, the figure at the top.
@@ -533,10 +608,11 @@ Save as `benchmark_blind.py` (needs `python-flint`; `matplotlib` for `--maps`) a
 ```python
 """Blind test of lerch_phi on uniform samples, against arb at 800 bits (python-flint).
 
-    python benchmark_blind.py            # the tables of the page
-    python benchmark_blind.py --maps     # also the two region maps and the kappa figure (needs matplotlib)
+    python benchmark_blind.py                                  # the tables of the page, on the four domains
+    python benchmark_blind.py --maps                           # also the region maps (needs matplotlib)
+    python benchmark_blind.py --domains polylog,polylog_noinv --seeds 9101,9102,9103
 
-The samples use the seeds 7301, 7302 and 7303. The first version of the estimates was measured on the seeds 6201 to 6203, which are therefore not blind any more. A point is wrong when
+The seeds of the four domains of the page are 7301, 7302 and 7303 (the first version of the estimates was measured on 6201 to 6203, which are not blind any more). The inversion formula of the polylogarithm was calibrated on the seeds 8101 to 8103 and tested on 9101 to 9103. A point is wrong when
 the value is not NaN and its relative error is above 1e-10.
 """
 
@@ -553,6 +629,7 @@ from flint import acb, ctx
 import lerch_phi as L
 
 SEEDS = (7301, 7302, 7303)
+DOMAINS = ("moderate", "large_s", "large_a", "polylog")
 N_PER = 400
 
 
@@ -577,7 +654,7 @@ def draw(rnd, domain):
 def truth(domain, z, s, a):
     ctx.prec = 800
     zz, ss = acb(z.real, z.imag), acb(s.real, s.imag)
-    g = zz.polylog(ss) if domain == "polylog" else zz.lerch_phi(ss, acb(a))
+    g = zz.polylog(ss) if domain.startswith("polylog") else zz.lerch_phi(ss, acb(a))
     if not g.is_finite() or g.rel_accuracy_bits() < 60:
         return None
     return complex(g)
@@ -587,14 +664,17 @@ def run_domain(domain, writer):
     rows = []
     skipped = 0
     for seed in SEEDS:
-        rnd = random.Random(seed * 10 + len(domain))
+        rnd = random.Random(seed * 10 + len(domain.replace("_noinv", "")))
         for _ in range(N_PER):
             z, s, a = draw(rnd, domain)
             gt = truth(domain, z, s, a)
             if gt is None or gt == 0:
                 skipped += 1
                 continue
-            if domain == "polylog":
+            if domain == "polylog_noinv":
+                v, br, est, kap, terms = L.lerch_phi(z, s, 1.0)
+                v = z * v
+            elif domain == "polylog":
                 v, br, est, kap, terms = L.polylog(s, z)
             else:
                 v, br, est, kap, terms = L.lerch_phi(z, s, a)
@@ -642,8 +722,8 @@ def maps(path_prefix):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    names = ["direct", "erdelyi", "hasse_dd", "uniform_ml", "none"]
-    colors = ["#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#dddddd"]
+    names = ["direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "none"]
+    colors = ["#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#d62728", "#dddddd"]
     fig, axes = plt.subplots(2, 2, figsize=(11, 9))
     for col, (title, s, a, dom) in enumerate([("Phi(z, 2.5 + 1i, 1.5)", 2.5 + 1j, 1.5, "lerch"), ("Li_s(z), s = 2.5 + 1i", 2.5 + 1j, 1.0, "polylog")]):
         xs = np.linspace(-2.5, 2.5, 51)
@@ -654,7 +734,7 @@ def maps(path_prefix):
             for j, x in enumerate(xs):
                 z = complex(x, y)
                 if abs(y) < 1e-9 and x >= 1:
-                    B[i, j] = 4
+                    B[i, j] = 5
                     continue
                 v, br, est, kap, t = L.polylog(s, z) if dom == "polylog" else L.lerch_phi(z, s, a)
                 B[i, j] = names.index(br)
@@ -663,7 +743,7 @@ def maps(path_prefix):
                     if gt:
                         E[i, j] = max(abs(v - gt) / abs(gt), 1e-17)
         cm = matplotlib.colors.ListedColormap(colors)
-        axes[0, col].imshow(B, origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap=cm, vmin=0, vmax=4)
+        axes[0, col].imshow(B, origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap=cm, vmin=0, vmax=5)
         axes[0, col].set_title(title + ": branch")
         im = axes[1, col].imshow(np.log10(E), origin="lower", extent=[-2.5, 2.5, -2.5, 2.5], cmap="viridis", vmin=-17, vmax=-10)
         axes[1, col].set_title(title + ": log10 relative error (white: NaN)")
@@ -671,7 +751,7 @@ def maps(path_prefix):
         for r in (0, 1):
             axes[r, col].set_xlabel("Re z")
             axes[r, col].set_ylabel("Im z")
-    handles = [matplotlib.patches.Patch(color=c, label=n) for n, c in zip(["direct", "erdelyi", "hasse_dd", "uniform_ml", "NaN"], colors)]
+    handles = [matplotlib.patches.Patch(color=c, label=n) for n, c in zip(["direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion (a = 1)", "NaN"], colors)]
     axes[0, 0].legend(handles=handles, loc="lower left", fontsize=8)
     fig.tight_layout()
     fig.savefig(path_prefix + "region_map.png", dpi=120)
@@ -682,11 +762,17 @@ if __name__ == "__main__":
     out = open("lerch_blind_points.csv", "w", newline="")
     w = csv.writer(out)
     w.writerow(["domain", "branch", "rel_error", "estimate", "kappa", "z_re", "z_im", "s_re", "s_im", "a"])
-    for domain in ("moderate", "large_s", "large_a", "polylog"):
+    for arg in sys.argv[1:]:
+        if arg.startswith("--seeds"):
+            SEEDS = tuple(int(x) for x in sys.argv[sys.argv.index(arg) + 1].split(","))
+        if arg.startswith("--domains"):
+            DOMAINS = tuple(sys.argv[sys.argv.index(arg) + 1].split(","))
+    for domain in DOMAINS:
         rows, skipped = run_domain(domain, w)
         summarise(domain, rows, skipped)
     out.close()
-    hard_cases()
+    if "polylog" not in DOMAINS or len(DOMAINS) > 1:
+        hard_cases()
     if "--maps" in sys.argv:
         maps("lerch_")
     print("time %.0f s" % (time.time() - t0))
