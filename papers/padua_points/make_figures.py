@@ -58,6 +58,6 @@ plt.close(fig)
 
 for src in ("padua_points/padua_points.png", "padua_points/padua_convergence.png", "padua_points_3d/points_n8.png",
             "padua_points_3d/convergence.png", "padua_points_3d/ablation.png", "padua_points_3d/lebesgue_function_n8.png",
-            "padua_points_3d/geometric_convergence.png"):
+            "padua_points_3d/geometric_convergence.png", "padua_points_3d/cubature.png"):
     shutil.copy(os.path.join(REPO, "docs", "assets", src), os.path.join(OUT, os.path.basename(src)))
 print(sorted(os.listdir(OUT)))
