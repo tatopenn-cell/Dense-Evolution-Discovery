@@ -30,7 +30,7 @@ The domain of the function is Re a > 0 and abs(s) ≤ 400, s ≠ 1. Outside it t
 
 ## 3. Double-double arithmetic in C++17
 
-A double-double number is a pair of doubles (hi, lo) with hi + lo exact and abs(lo) ≤ ulp(hi)/2. The sum is the error-free `two_sum` followed by a renormalisation, and the product uses `std::fma` for the exact error of the product of two doubles, where Dekker's splitting [4] was the earlier way. On top of these the header has the division, `exp`, `log`, `sin` and `cos` of a double-double number, written for the purpose (`exp` by argument reduction and nine squarings, `log` by one Newton step from the `log` of a double, `sin` and `cos` by the Taylor series after a reduction to abs(x) < π/16 and four doublings), and `atan2` by one Newton step. We measured their accuracy against mpmath at high precision: `exp` 1.9e-30 relative, `log` 3.8e-31, `sin` and `cos` about 2e-28 absolute. The complex gamma function of Section 5 is the Stirling series of ln Γ(w) after a shift to Re w ≥ 20 (20 terms), and the reflection formula for Re z < 1/2.
+A double-double number is a pair of doubles (hi, lo) with hi + lo exact and abs(lo) ≤ ulp(hi)/2. The header uses the arithmetic that Boost.Math already has in `boost/math/tools/compensated_arithmetic.hpp` (branch `develop`): the error-free `two_sum`, `two_product` (with `fma` where the platform has a correct one, and the splitting of Dekker and Veltkamp [4] where it has not), and the sum, product and quotient of `double_word_arithmetic`, the "sloppy" operations whose error is about u² times the operands, u the unit roundoff, which is the error that the cancellation index of Section 4 counts. On top of these the header has `exp`, `log`, `sin`, `cos` and `atan2` of a double-double number, which the library does not have, written for the purpose (`exp` by argument reduction and nine squarings, `log` by one Newton step from the `log` of a double, `sin` and `cos` by the Taylor series after a reduction to abs(x) < π/16 and four doublings), and `atan2` by one Newton step. We measured the accuracy of the Python versions of these functions (the same algorithms, with the accurate sum of the Python arithmetic) against mpmath at high precision: `exp` 1.9e-30 relative, `log` 3.8e-31, `sin` and `cos` about 2e-28 absolute; the C++ versions, on the library's arithmetic, were not measured one by one, but through the tests against arb of Section 6. The complex gamma function of Section 5 is the Stirling series of ln Γ(w) after a shift to Re w ≥ 20 (20 terms), and the reflection formula for Re z < 1/2.
 
 These transformations are exact only if every floating-point operation is rounded as IEEE 754 says. **The header must not be compiled with `-ffast-math` or `/fp:fast`.** A contraction of a·b + c into an `fma` by the compiler is harmless, because the products already use `fma`; we checked it (Table 4). The type of the result is `float` or `double`; `long double` and the multiprecision types are not supported, and a `static_assert` says so.
 
@@ -106,13 +106,13 @@ The reference is arb at 800 bits (python-flint); a point is dropped when arb giv
 
 | Domain | Points | Answered | NaN | Wrong | Largest error | Time per point |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Moderate | 600 | 598 | 2 | **0** | 1.2e-15 | 0.1 ms |
-| Large s | 600 | 410 | 190 | **0** | 3.4e-12 | 0.8 ms |
-| Large a | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
-| Near the pole | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
-| Real a | 600 | 600 | 0 | **0** | 0 | 0.1 ms |
+| Moderate | 600 | 598 | 2 | **0** | 1.1e-15 | 0.1 ms or less |
+| Large s | 600 | 410 | 190 | **0** | 3.9e-12 | 0.3 ms |
+| Large a | 600 | 600 | 0 | **0** | 0 | 0.1 ms or less |
+| Near the pole | 600 | 600 | 0 | **0** | 0 | 0.1 ms or less |
+| Real a | 600 | 600 | 0 | **0** | 0 | 0.1 ms or less |
 
-*Table 3b. The Hurwitz zeta in C++ (`g++ -O2`), seeds 5801 to 5803, 200 points per domain and seed. With `-O3 -march=native -ffp-contract=fast` the counts are the same and the largest errors 1.4e-15 and 3.5e-12.*
+*Table 3b. The Hurwitz zeta in C++ (`g++ -O2`), seeds 5801 to 5803, 200 points per domain and seed. With `-O3 -march=native -ffp-contract=fast` the counts are the same and the largest errors 1.3e-15 and 3.9e-12. The header is the version on the arithmetic of `compensated_arithmetic.hpp`; the first version, with its own copy of the arithmetic, had the same counts and the largest errors 1.2e-15 and 3.4e-12.*
 
 The test of the header (220 points of arb, 24 near the pole, the identities $\zeta(s,1)=\zeta(s)$, $\zeta(s,1/2)=(2^s-1)\zeta(s)$, $\zeta(0,a)=1/2-a$, $\zeta(-1,a)=-B_2(a)/2$ and $\zeta(2,a)-\zeta(2,a+1)=1/a^2$, `float`, and the error cases) printed "No errors detected" with the eight configurations of Table 4, all with `-Wall -Wextra -Werror`.
 
@@ -139,6 +139,8 @@ The test of the header (220 points of arb, 24 near the pole, the identities $\ze
 *Table 5. The Lerch transcendent and the polylogarithm in C++ against arb, seeds 9301 to 9303 (150 points per domain and seed; points where arb gave less than 60 bits dropped, 1,699 points in all), with `g++ -O2`, `g++ -O3 -march=native -ffp-contract=fast` and `clang++ -O2 -ffp-contract=off`; the three runs have the same counts. The domains are those of the Lerch page: $z = r e^{i\theta}$ with r in [0, 3]; Moderate and Large s have a log-uniform in [0.1, 50] and s in Re [-5, 15] and [-20, 40]; Large a has a in [250, 500]; the polylogarithm has a = 1.*
 
 By branch the largest errors are 1.1e-14 (`direct`, Moderate), 1.4e-16 (`hasse_dd`), 8.3e-15 (`erdelyi`, 5 points of Large s), 1.9e-11 (`uniform_ml`, which is not accurate to machine precision: its median error is 9.3e-13) and 4.3e-12 (`inversion`, 173 points). The branch `erdelyi` answers only 14 of the 1,699 points, because its region is small, so the Hurwitz and gamma coefficients of that branch are tested by 14 points and the inversion, which uses the same gamma and a Hurwitz zeta of complex argument, by 173.
+
+**The error in ulps.** The page of the Hurwitz function draws three heatmaps of its error in ulps (the tool of Boost.Math, `ulps_heatmap.hpp`, with a reference in 50 digits that was checked against arb at 25 points to 3.3e-43): zeta(s, a) for real s in [-10, 30] and a in [0.01, 100], and the modulus of zeta(s, 1) and of zeta(s, 0.3125 + 0.8125 i) for s in [-10, 30] x [-30, 30], 120,000 pixels each. On the real function 1,233 pixels (1.0 %) are above half an ulp, one pixel is NaN, and the worst error, 351.7 ulps, is at s = -9.93 and a = 0.484, next to a zero of zeta(-10, a) = -B_11(a)/11, where the error in ulps is unbounded. On the two maps of the modulus a quarter of the pixels are above half an ulp, which is partly the rounding of the modulus in double and not of the function, and the worst errors are 7.3 and 8.2 ulps, next to the trivial zero s = -10. The maps do not cover Re s below -10 or above 30.
 
 ## 7. Coverage: where the function answers and where it does not
 

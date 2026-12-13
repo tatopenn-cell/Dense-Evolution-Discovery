@@ -20,7 +20,8 @@
 // A domain error is raised for Re a <= 0 and abs(s) > 400, a pole error for s = 1.
 //
 // The error-free transformations of the double-double arithmetic need the IEEE 754 rounding of every operation: do not
-// compile this header with -ffast-math (or /fp:fast). The products use std::fma, so a contraction of a * b + c is harmless.
+// compile this header with -ffast-math (or /fp:fast); the arithmetic is that of compensated_arithmetic.hpp, which guards its own
+// functions against reassociation where the compiler allows it.
 
 #ifndef BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
 #define BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
@@ -44,14 +45,15 @@
 #endif
 #include <boost/math/policies/error_handling.hpp>
 #include <boost/math/policies/policy.hpp>
+#include <boost/math/tools/compensated_arithmetic.hpp>
 
 BOOST_MATH_NAMESPACE_BEGIN namespace detail {
 
-struct hz_dd
-{
-   double hi;
-   double lo;
-};
+// The double-double ("double-word") numbers and their arithmetic are those of boost/math/tools/compensated_arithmetic.hpp:
+// the error-free two_sum and two_product (with the fma or the splitting of Veltkamp, whichever the platform has), the sum, the
+// product and the quotient of Dekker's "sloppy" arithmetic, whose error is about u^2 times the operands (u the unit roundoff):
+// this is the error that the cancellation index kappa below accounts for.
+using hz_dd = double_word<double>;
 
 struct hz_c
 {
@@ -59,62 +61,27 @@ struct hz_c
    hz_dd im;
 };
 
-inline hz_dd hz_two_sum(double a, double b)
+inline const double_word_arithmetic<double>& hz_arith()
 {
-   const double s = a + b;
-   const double bb = s - a;
-   return {s, (a - (s - bb)) + (b - bb)};
+   static const double_word_arithmetic<double> arithmetic;
+   return arithmetic;
 }
 
-inline hz_dd hz_quick_two_sum(double a, double b)
-{
-   const double s = a + b;
-   return {s, b - (s - a)};
-}
+inline hz_dd hz_two_sum(double a, double b) { return double_word_arithmetic<double>::two_sum(a, b); }
 
-inline hz_dd hz_two_prod(double a, double b)
-{
-   const double p = a * b;
-   return {p, std::fma(a, b, -p)};
-}
+inline hz_dd hz_quick_two_sum(double a, double b) { return double_word_arithmetic<double>::fast_two_sum(a, b); }
 
-inline hz_dd hz_add(hz_dd a, hz_dd b)
-{
-   hz_dd s = hz_two_sum(a.hi, b.hi);
-   const hz_dd t = hz_two_sum(a.lo, b.lo);
-   s.lo += t.hi;
-   s = hz_quick_two_sum(s.hi, s.lo);
-   s.lo += t.lo;
-   return hz_quick_two_sum(s.hi, s.lo);
-}
+inline hz_dd hz_add(hz_dd a, hz_dd b) { return double_word_arithmetic<double>::add(a, b); }
 
-inline hz_dd hz_neg(hz_dd a) { return {-a.hi, -a.lo}; }
+inline hz_dd hz_neg(hz_dd a) { return double_word_arithmetic<double>::negate(a); }
 
 inline hz_dd hz_sub(hz_dd a, hz_dd b) { return hz_add(a, hz_neg(b)); }
 
-inline hz_dd hz_mul(hz_dd a, hz_dd b)
-{
-   hz_dd p = hz_two_prod(a.hi, b.hi);
-   p.lo += a.hi * b.lo + a.lo * b.hi;
-   return hz_quick_two_sum(p.hi, p.lo);
-}
+inline hz_dd hz_mul(hz_dd a, hz_dd b) { return hz_arith().multiply(a, b); }
 
-inline hz_dd hz_mul_d(hz_dd a, double b)
-{
-   hz_dd p = hz_two_prod(a.hi, b);
-   p.lo += a.lo * b;
-   return hz_quick_two_sum(p.hi, p.lo);
-}
+inline hz_dd hz_mul_d(hz_dd a, double b) { return hz_arith().multiply(a, b); }
 
-inline hz_dd hz_div(hz_dd a, hz_dd b)
-{
-   const double q1 = a.hi / b.hi;
-   hz_dd r = hz_sub(a, hz_mul_d(b, q1));
-   const double q2 = r.hi / b.hi;
-   r = hz_sub(r, hz_mul_d(b, q2));
-   const double q3 = r.hi / b.hi;
-   return hz_add(hz_quick_two_sum(q1, q2), hz_dd{q3, 0.0});
-}
+inline hz_dd hz_div(hz_dd a, hz_dd b) { return hz_arith().divide(a, b); }
 
 inline hz_dd hz_exp(hz_dd x)
 {
