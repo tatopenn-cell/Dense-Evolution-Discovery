@@ -90,7 +90,44 @@ def surface_figure(n=8, m=61):
     plt.close(fig)
 
 
+def interactive_figure(n=10):
+    import plotly.graph_objects as go
+
+    sym, _ = symmetric_fekete(n, "perm")
+    sets = [("QR-Fekete", fekete_points(n)), ("Stacked Padua layers", stacked_points(n)), ("Permutations", sym)]
+    kinds = [("Vertices", "#d62728"), ("Edges", "#ff7f0e"), ("Faces", "#1f77b4"), ("Interior", "#7f7f7f")]
+    box = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+    ex, ey, ez = [], [], []
+    for u in box:
+        for v in box:
+            if sum(abs(u[i] - v[i]) > 0 for i in range(3)) == 1 and u < v:
+                ex += [u[0], v[0], None]
+                ey += [u[1], v[1], None]
+                ez += [u[2], v[2], None]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter3d(x=ex, y=ey, z=ez, mode="lines", line=dict(color="black", width=3), name="Cube", hoverinfo="skip"))
+    owner = []
+    for k, (name, p) in enumerate(sets):
+        c = (np.abs(p) > 1 - 1e-9).sum(axis=1)
+        for j, (kind, color) in enumerate(kinds):
+            q = p[c == 3 - j]
+            fig.add_trace(go.Scatter3d(x=q[:, 0], y=q[:, 1], z=q[:, 2], mode="markers", name="%s (%d)" % (kind, len(q)),
+                                       marker=dict(size=4, color=color), visible=(k == 0), legendgroup=kind))
+            owner.append(k)
+    buttons = []
+    for k, (name, p) in enumerate(sets):
+        vis = [True] + [o == k for o in owner]
+        buttons.append(dict(label=name, method="update", args=[{"visible": vis}, {"title": "%s, n = %d, %d points" % (name, n, len(p))}]))
+    fig.update_layout(title="%s, n = %d, %d points" % (sets[0][0], n, len(sets[0][1])),
+                      updatemenus=[dict(type="buttons", direction="right", x=0.0, y=1.12, buttons=buttons)],
+                      scene=dict(xaxis=dict(range=[-1.05, 1.05], title="x"), yaxis=dict(range=[-1.05, 1.05], title="y"),
+                                 zaxis=dict(range=[-1.05, 1.05], title="z"), aspectmode="cube"),
+                      margin=dict(l=0, r=0, t=70, b=0), height=540)
+    fig.write_html(os.path.join(out, "cube_interactive.html"), include_plotlyjs="cdn", full_html=True)
+
+
 points_figure()
+interactive_figure()
 surface_figure()
 convergence_figure()
 ablation_figure()

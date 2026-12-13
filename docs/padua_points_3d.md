@@ -67,6 +67,10 @@ For n = 8 this gives 165 points and a Lebesgue constant of 43.7, which is 20.8 t
 
 ![The point sets for n = 8: stacked Padua layers, QR-Fekete points and the QR-Fekete points forced to be symmetric under permutations of the coordinates; each set has 165 points](assets/padua_points_3d/points_n8.png)
 
+The same sets for n = 10 (286 points) in an interactive plot: drag to rotate, scroll to zoom, and use the buttons to switch between QR-Fekete, stacked Padua layers and the permutation-symmetric selection. The points are coloured by where they lie in the cube: vertices (three coordinates at ±1), edges (two), faces (one) and interior (none). The plot loads Plotly from a CDN, so it needs a connection.
+
+<iframe src="../assets/padua_points_3d/cube_interactive.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the point sets for n = 10"></iframe>
+
 ## Step 4: symmetric selections
 
 The cube is invariant under the 48 maps that change the sign of a coordinate (8 ways) and permute the three coordinates (6 ways). A set that is invariant under a group of these maps has the same Lebesgue function on every image of a region, so the Lebesgue constant is the same in every image of a region. The greedy selection above does not give an invariant set. Here the candidates are grouped in orbits under the group (only signs, only permutations, or both), and at each step the selection takes the orbit that adds the most volume per point (the sum of the logarithms of the eigenvalues of the Gram matrix of the projected columns, divided by the size of the orbit), as long as the orbit is not larger than the number of points still missing. When no complete orbit is admissible the selection takes one single point, which breaks the symmetry.
