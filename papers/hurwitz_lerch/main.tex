@@ -19,7 +19,7 @@
 \maketitle
 
 \begin{abstract}
-We compute the Hurwitz zeta function $\zeta$(s, a) for complex s and a with Re a > 0, the Lerch transcendent $\Phi$(z, s, a) for complex z and s and real a > 0, and the polylogarithm Li\_s(z), in fixed precision (double, with double-double inside), in a C++17 header-only code that uses no library but the standard library and compiles without \texttt{-ffast-math}. Every call returns, or can return, an estimate of its relative error from a cancellation index $\kappa$, and the result is NaN when the estimate is above 1e-10; there is no fallback to a slower evaluation. On blind samples against arb at 800 bits (4,500 points for the Python version and 3,000 for the Hurwitz C++ header, 1,699 for the Lerch C++ header) no answered value has an error above 1e-10 and no answer is above its own estimate. The price of the rule is the coverage, which we report as it was measured: the Hurwitz function answers all 435 points of the sample with Re s in [0, 100] and abs(Im s) up to 100, about 11 \% of the points with Re s in [-20, 0) are NaN and nearly all of those with Re s below -60; the Lerch transcendent answers 40 \% to 93 \% of the points of the three domains and 81 \% of those of the polylogarithm. The remainder of the Euler--Maclaurin formula is checked against the bound of Johansson (arXiv:1309.2877, Theorem 1): it is below 3e-23 of the value on four of the five domains tested, and not on the fifth (abs(a) large), where we state only an empirical estimate. We do not prove the estimate for the Lerch branches.
+We compute the Hurwitz zeta function $\zeta$(s, a) for complex s and a with Re a > 0, the Lerch transcendent $\Phi$(z, s, a) for complex z and s and real a > 0, and the polylogarithm Li\_s(z), in fixed precision (double, with double-double inside), in a C++17 header-only code that uses no library but the standard library and compiles without \texttt{-ffast-math}. Every call returns, or can return, an estimate of its relative error from a cancellation index $\kappa$, and the result is NaN when the estimate is above 1e-10; there is no fallback to a slower evaluation. On blind samples against arb at 800 bits (4,500 points for the Python version and 3,000 for the Hurwitz C++ header, 1,699 for the Lerch C++ header) no answered value has an error above 1e-10 and no answer is above its own estimate. The price of the rule is the coverage, which we report as it was measured: the Hurwitz function answers all 435 points of the sample with Re s in [0, 100] and abs(Im s) up to 100, about 11 \% of the points with Re s in [-20, 0) are NaN and nearly all of those with Re s below -60; the Lerch transcendent answers 40 \% to 93 \% of the points of the three domains and 81 \% of those of the polylogarithm. The remainder of the Euler--Maclaurin formula is bounded with the bound of Johansson (arXiv:1309.2877, Theorem 1) and with a tighter one that follows from its proof for complex a: on 593 points of the five domains tested the tighter bound is below 4e-21 of the value on 586 of them, and the other 7 are points where the theorem does not apply and where the measured remainder is below 3e-35 of the value. The estimate itself, which includes the cancellation and the arithmetic, and the five Lerch formulas are not proved.
 \end{abstract}
 
 \section{The problem and what exists}
@@ -64,28 +64,34 @@ the first term for the double-double and the second for the rounding of the resu
 |R_{N,M}(s)| \le \frac{4\,|(s)_{2M}|}{(2\pi)^{2M}}\; K\; \frac{(\alpha+N)^{1-\sigma-2M}}{\sigma+2M-1}, \qquad K = \exp\Bigl(\max\bigl(0,\ \tau \arctan\tfrac{\beta}{\alpha+N}\bigr)\Bigr) .
 \end{equation}
 
-(This is the term k = 0 of the theorem, in which the symbols of the constants C and K were read from the proof in the text of the paper, the extraction of the file having lost the Greek letters; the logarithm term C does not enter at k = 0.) We evaluated this bound at the N and M that the code used, on 120 answered points of every domain of the Python blind test (the seeds 5701 to 5703), against the value of the function:
+(This is the term k = 0 of the theorem, in which the symbols of the constants C and K were read from the proof in the text of the paper, the extraction of the file having lost the Greek letters; the logarithm term C does not enter at k = 0.) The factor ($\alpha$ + N)\textasciicircum{}(1-$\sigma$-2M) comes from bounding the modulus of a + t by $\alpha$ + t, which is crude when abs($\beta$) is large against $\alpha$, as it is in the Large a domain (abs(Im a) up to 100). Keeping the modulus gives a bound that follows from the same proof. With w = a + N and $\theta$ = arg w, abs(a + t) increases with t, and cos of arg(a + t) increases too, so the integral of abs(a + t)\textasciicircum{}(-($\sigma$+2M)) over t $\geq$ N is at most sec $\theta$ $\cdot$ abs(w)\textasciicircum{}(1-$\sigma$-2M)/($\sigma$ + 2M - 1), and
+
+\begin{equation}
+\left|R_{N,M}(s)\right| \le \frac{4\,|(s)_{2M}|}{(2\pi)^{2M}}\; K\; \sec\,theta\; \frac{|w|^{1-\sigma-2M}}{\sigma+2M-1}, \qquad K = \exp\Bigl(\max\bigl(0,\ \tau \arctan\tfrac{\beta}{\alpha+N}\bigr)\Bigr) ,
+\end{equation}
+
+valid for $\alpha$ + N > 0 and $\sigma$ + 2M > 1; for $\beta$ = 0 it is the bound above. This is a step we took, not a theorem of the paper that we read, so we tested it: against the true remainder (the difference between $\zeta$(s, a) at 3,000 bits and the formula with the same N and M), on 40 answered points of each domain, it was never violated, and the ratio of the bound to the true remainder was at least 4.4. We evaluated both bounds at the N and M that the code used, on 120 answered points of every domain of the Python blind test (the seeds 5701 to 5703), against the value of the function:
 
 \begin{table}[H]
 \centering
 \small
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lllll}
+\begin{tabular}{lllllll}
 \toprule
-Domain & Points & Without bound & Largest bound over value & Above 1.2e-16 \\
+Domain & Points & Without bound & Largest, Johansson & Above 1.2e-16 & Largest, tighter & Above 1.2e-16 \\
 \midrule
-Moderate & 120 & 0 & 2.9e-23 & 0 \\
-Large s & 116 & 4 & 1.4e-26 & 0 \\
-Large a & 117 & 3 & 2.4e-10 & 3 \\
-Near the pole & 120 & 0 & 2.0e-35 & 0 \\
-Real a & 120 & 0 & 2.3e-33 & 0 \\
+Moderate & 120 & 0 & 2.9e-23 & 0 & 4.5e-29 & 0 \\
+Large s & 116 & 4 & 1.4e-26 & 0 & 3.0e-27 & 0 \\
+Large a & 117 & 3 & 2.4e-10 & 3 & 3.0e-21 & 0 \\
+Near the pole & 120 & 0 & 2.0e-35 & 0 & 2.0e-35 & 0 \\
+Real a & 120 & 0 & 2.3e-33 & 0 & 2.3e-33 & 0 \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
-\emph{Table 1. The remainder bound of Johansson (Theorem 1, k = 0) at the number of terms used, over the value. "Without bound" counts the points for which the theorem does not apply ($\sigma$ + 2M $\leq$ 1).}
+\emph{Table 1. The remainder bound of Johansson (Theorem 1, k = 0) and the tighter bound above, at the number of terms used, over the value. "Without bound" counts the points for which the theorems do not apply ($\sigma$ + 2M $\leq$ 1).}
 
-On the domains Moderate, Large s, Near the pole and Real a the proved bound of the remainder is below 3e-23 of the value, so the truncation error of the formula is covered by a bound and is not an effect of the estimate. For Large a the bound is above 1.2e-16 on 3 of the 117 points (the largest is 2.4e-10): the bound of the paper is known to be crude for large abs(a), and for those points the stopping rule is empirical. In the blind test the error of every answered point of this domain is 0 (equal to the double rounding of the reference), but this is a measurement. The estimate $\hat{e}$ itself, which includes the cancellation and the arithmetic, is not covered by the bound in any domain.
+With the tighter bound the truncation error of the formula is covered on all five domains: the largest bound over the value is 3.0e-21 (Large a), where Johansson's bound reached 2.4e-10. The 7 points without a bound (4 in Large s, 3 in Large a) have $\sigma$ + 2M between -14.7 and 1, so the remainder integral of the formula diverges for that M and no bound applies; there the code was checked by measurement: the difference between the true value and the formula with the same N and M is at most 3e-35 of the value (largest 2.9e-35, in the points with $\sigma$ + 2M = -2.1), which is far below the digits of a double-double and below the tolerance, but is a measurement and not a proof. In the blind test the error of every answered point is below 4.3e-12, and 0 in four of the five domains. The estimate $\hat{e}$ itself, which includes the cancellation and the arithmetic, is not covered by the bound in any domain.
 
 \section{The Lerch transcendent and the polylogarithm}
 
@@ -235,7 +241,7 @@ Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is ans
 \section{Limits}
 
 \begin{itemize}
-\item \textbf{No proof of the estimate.} The estimate $\hat{e}$ is empirical. The part of it that is the remainder of the Euler--Maclaurin formula is checked against a proved bound on four domains and not on the fifth (Table 1), and the arithmetic and the cancellation are not covered by a bound. The five Lerch formulas are checked against arb only.
+\item \textbf{No proof of the estimate.} The estimate $\hat{e}$ is empirical. The part of it that is the remainder of the Euler--Maclaurin formula is covered by a bound on all five domains (Table 1, with the tighter bound that we derived, which was tested against the true remainder and not proved in a published paper) except 7 of 593 points, where it was measured; the arithmetic of the double-double, the functions \texttt{exp}, \texttt{log}, \texttt{sin} and \texttt{cos} written for it and the cancellation are not covered by a bound. The five Lerch formulas are checked against arb only.
 \item \textbf{Coverage.} The function refuses points where the estimate is above 1e-10; that is a third of the points with abs(s) up to 140 and most of those with Re s below -60 for the Hurwitz zeta, and about half of the points of $\Phi$ at abs(z) $\leq$ 3.
 \item \textbf{Domain.} Re a > 0 and abs(s) $\leq$ 400 for the Hurwitz zeta; a real and positive for the Lerch transcendent; the cut [1, $\infty$) is not defined. Complex a for $\Phi$ is not supported.
 \item \textbf{Precision.} \texttt{float} and \texttt{double} only; the header is not accurate beyond about 1e-16 (the result is rounded to a double), and \texttt{uniform\_ml} is accurate to 2e-11 only.
