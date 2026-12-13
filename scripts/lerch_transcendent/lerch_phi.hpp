@@ -59,79 +59,79 @@ struct lp_result
 
 inline lp_result lp_fail() { return {{std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN()}, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), 0, 0, false}; }
 
-inline hz_c hz_from_dd(hz_dd re, hz_dd im) { return {re, im}; }
-inline std::complex<double> hz_to_double(hz_c a) { return {a.re.hi + a.re.lo, a.im.hi + a.im.lo}; }
-inline hz_c hz_cint(double x) { return {{x, 0.0}, {0.0, 0.0}}; }
+inline dw_complex hz_from_dd(dw64 re, dw64 im) { return {re, im}; }
+inline std::complex<double> hz_to_double(dw_complex a) { return {a.re.hi + a.re.lo, a.im.hi + a.im.lo}; }
+inline dw_complex hz_cint(double x) { return {{x, 0.0}, {0.0, 0.0}}; }
 
 // complex gamma function in double-double: the Stirling series of ln Gamma(w) after shifting to Re w >= 20, and the
 // reflection formula for Re z < 1/2. Returns false when the value leaves the range of double.
-inline bool hz_cgamma(hz_c z, hz_c& out)
+inline bool hz_cgamma(dw_complex z, dw_complex& out)
 {
-   constexpr hz_dd pi_dd = {0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53};
-   constexpr hz_dd half_ln_2pi = {0x1.d67f1c864beb5p-1, -0x1.65b5a1b7ff5dfp-55};
+   constexpr dw64 pi_dd = {0x1.921fb54442d18p+1, 0x1.1a62633145c07p-53};
+   constexpr dw64 half_ln_2pi = {0x1.d67f1c864beb5p-1, -0x1.65b5a1b7ff5dfp-55};
    if (z.re.hi < 0.5)
    {
-      hz_c w = {hz_sub(hz_dd{1.0, 0.0}, z.re), hz_neg(z.im)};
-      hz_c gw;
+      dw_complex w = {dw_sub(dw64{1.0, 0.0}, z.re), dw_neg(z.im)};
+      dw_complex gw;
       if (!hz_cgamma(w, gw))
       {
          return false;
       }
-      hz_dd sn, cs;
-      hz_sincos(hz_mul(pi_dd, z.re), sn, cs);
-      const hz_dd t = hz_mul(pi_dd, z.im);
-      const hz_dd e = hz_exp(t);
-      const hz_dd ei = hz_div(hz_dd{1.0, 0.0}, e);
+      dw64 sn, cs;
+      dw_sincos(dw_mul(pi_dd, z.re), sn, cs);
+      const dw64 t = dw_mul(pi_dd, z.im);
+      const dw64 e = dw_exp(t);
+      const dw64 ei = dw_div(dw64{1.0, 0.0}, e);
       if (!std::isfinite(e.hi) || e.hi == 0.0 || !std::isfinite(ei.hi))
       {
          return false;
       }
-      const hz_dd ch = hz_mul_d(hz_add(e, ei), 0.5);
-      const hz_dd sh = hz_mul_d(hz_sub(e, ei), 0.5);
-      const hz_c sin_pi = {hz_mul(sn, ch), hz_mul(cs, sh)};
-      const hz_c den = hz_cmul(sin_pi, gw);
-      if (!hz_finite(den) || hz_cabs(den) == 0.0)
+      const dw64 ch = dw_mul_d(dw_add(e, ei), 0.5);
+      const dw64 sh = dw_mul_d(dw_sub(e, ei), 0.5);
+      const dw_complex sin_pi = {dw_mul(sn, ch), dw_mul(cs, sh)};
+      const dw_complex den = dw_cmul(sin_pi, gw);
+      if (!dw_cfinite(den) || dw_cabs(den) == 0.0)
       {
          return false;
       }
-      out = hz_cdiv(hz_cint(1.0), den);
-      out = {hz_mul(pi_dd, out.re), hz_mul(pi_dd, out.im)};
-      return hz_finite(out);
+      out = dw_cdiv(hz_cint(1.0), den);
+      out = {dw_mul(pi_dd, out.re), dw_mul(pi_dd, out.im)};
+      return dw_cfinite(out);
    }
    int shifts = 0;
-   hz_c w = z;
-   hz_c prod = hz_cint(1.0);
+   dw_complex w = z;
+   dw_complex prod = hz_cint(1.0);
    while (w.re.hi < 20.0)
    {
-      prod = hz_cmul(prod, w);
-      w = hz_cadd(w, hz_cint(1.0));
+      prod = dw_cmul(prod, w);
+      w = dw_cadd(w, hz_cint(1.0));
       ++shifts;
    }
-   const hz_c lw = hz_clog(w);
-   const hz_c half = {{0.5, 0.0}, {0.0, 0.0}};
-   hz_c s = hz_csub(hz_cmul(hz_csub(w, half), lw), w);
-   s = hz_cadd(s, hz_c{half_ln_2pi, {0.0, 0.0}});
-   const hz_c winv = hz_cdiv(hz_cint(1.0), w);
-   const hz_c winv2 = hz_cmul(winv, winv);
-   hz_c wp = winv;
-   hz_dd fact = {1.0, 0.0};
+   const dw_complex lw = dw_clog(w);
+   const dw_complex half = {{0.5, 0.0}, {0.0, 0.0}};
+   dw_complex s = dw_csub(dw_cmul(dw_csub(w, half), lw), w);
+   s = dw_cadd(s, dw_complex{half_ln_2pi, {0.0, 0.0}});
+   const dw_complex winv = dw_cdiv(hz_cint(1.0), w);
+   const dw_complex winv2 = dw_cmul(winv, winv);
+   dw_complex wp = winv;
+   dw64 fact = {1.0, 0.0};
    for (int k = 1; k <= 20; ++k)
    {
       if (k >= 2)
       {
-         fact = hz_mul_d(fact, static_cast<double>(2 * k - 3) * static_cast<double>(2 * k - 2));
+         fact = dw_mul_d(fact, static_cast<double>(2 * k - 3) * static_cast<double>(2 * k - 2));
       }
-      const hz_dd c = hz_mul(hz_dd{hz_coef[k][0], hz_coef[k][1]}, fact);
-      s = hz_cadd(s, hz_creal(wp, c));
-      wp = hz_cmul(wp, winv2);
+      const dw64 c = dw_mul(dw64{hz_coef[k][0], hz_coef[k][1]}, fact);
+      s = dw_cadd(s, dw_creal(wp, c));
+      wp = dw_cmul(wp, winv2);
    }
-   const hz_c g = hz_cexp(s);
-   if (!hz_finite(g) || !std::isfinite(g.re.hi) )
+   const dw_complex g = dw_cexp(s);
+   if (!dw_cfinite(g) || !std::isfinite(g.re.hi) )
    {
       return false;
    }
-   out = shifts ? hz_cdiv(g, prod) : g;
-   return hz_finite(out);
+   out = shifts ? dw_cdiv(g, prod) : g;
+   return dw_cfinite(out);
 }
 
 inline lp_result lp_direct(std::complex<double> z, std::complex<double> s, double a)
@@ -227,8 +227,8 @@ inline lp_result lp_erdelyi(std::complex<double> z, std::complex<double> s, doub
    }
    if (!is_pos_int)
    {
-      hz_c g;
-      if (!hz_cgamma(hz_cd(1.0 - s), g))
+      dw_complex g;
+      if (!hz_cgamma(dw_cfrom(1.0 - s), g))
       {
          return lp_fail();
       }
@@ -252,33 +252,33 @@ inline lp_result lp_hasse(std::complex<double> z, std::complex<double> s, double
    {
       return lp_fail();
    }
-   const hz_c one_minus_z = {hz_two_sum(1.0, -z.real()), {-z.imag(), 0.0}};
-   const hz_c w = hz_cdiv(hz_cd(-z), one_minus_z);
-   const hz_c pref = hz_cdiv(hz_cint(1.0), one_minus_z);
-   const double wabs = hz_cabs(w);
-   std::vector<hz_c> d;
+   const dw_complex one_minus_z = {dw_two_sum(1.0, -z.real()), {-z.imag(), 0.0}};
+   const dw_complex w = dw_cdiv(dw_cfrom(-z), one_minus_z);
+   const dw_complex pref = dw_cdiv(hz_cint(1.0), one_minus_z);
+   const double wabs = dw_cabs(w);
+   std::vector<dw_complex> d;
    std::vector<double> fabs_v;
-   hz_c total = hz_cint(0.0);
-   hz_c wn = hz_cint(1.0);
+   dw_complex total = hz_cint(0.0);
+   dw_complex wn = hz_cint(1.0);
    double sum_abs = 0.0;
    int streak = 0, n = 0;
    bool done = false;
    for (; n < max_n; ++n)
    {
-      const hz_dd lg = hz_log(hz_two_sum(a, static_cast<double>(n)));
-      const hz_c fn = hz_cexp(hz_c{hz_mul_d(lg, -s.real()), hz_mul_d(lg, -s.imag())});
-      if (!hz_finite(fn))
+      const dw64 lg = dw_log(dw_two_sum(a, static_cast<double>(n)));
+      const dw_complex fn = dw_cexp(dw_complex{dw_mul_d(lg, -s.real()), dw_mul_d(lg, -s.imag())});
+      if (!dw_cfinite(fn))
       {
          return lp_fail();
       }
       d.push_back(fn);
-      fabs_v.push_back(hz_cabs(fn));
+      fabs_v.push_back(dw_cabs(fn));
       for (int j = n - 1; j >= 0; --j)
       {
-         d[j] = hz_csub(d[j], d[j + 1]);
+         d[j] = dw_csub(d[j], d[j + 1]);
       }
-      const hz_c term = hz_cmul(wn, d[0]);
-      total = hz_cadd(total, term);
+      const dw_complex term = dw_cmul(wn, d[0]);
+      total = dw_cadd(total, term);
       double s_n = 0.0, c = 1.0;
       for (int k = 0; k <= n; ++k)
       {
@@ -286,7 +286,7 @@ inline lp_result lp_hasse(std::complex<double> z, std::complex<double> s, double
          c = c * (n - k) / (k + 1);
       }
       sum_abs += std::pow(wabs, n) * s_n;
-      const double tt = hz_cabs(term), tot = hz_cabs(total);
+      const double tt = dw_cabs(term), tot = dw_cabs(total);
       if (n > 10 && tt <= 1e-17 * tot)
       {
          if (++streak >= 3)
@@ -299,14 +299,14 @@ inline lp_result lp_hasse(std::complex<double> z, std::complex<double> s, double
       {
          streak = 0;
       }
-      wn = hz_cmul(wn, w);
+      wn = dw_cmul(wn, w);
    }
-   const double tot = hz_cabs(total);
+   const double tot = dw_cabs(total);
    if (!done || tot == 0.0)
    {
       return lp_fail();
    }
-   const std::complex<double> value = hz_to_double(hz_cmul(pref, total));
+   const std::complex<double> value = hz_to_double(dw_cmul(pref, total));
    const double kappa = sum_abs / tot;
    return {value, 1e-27 * kappa + 2.0 * lp_eps, kappa, n + 1, 3, true};
 }
@@ -429,8 +429,8 @@ inline lp_result lp_inversion(std::complex<double> s, std::complex<double> z, do
    const std::complex<double> lz = std::log(-z);
    const std::complex<double> ac = 0.5 + lz / std::complex<double>(0.0, 2 * pi);
    const hz_result zt = hz_zeta(1.0 - s, ac, nullptr, 1e-10);
-   hz_c g;
-   if (zt.status != 0 || !hz_cgamma(hz_cd(s), g))
+   dw_complex g;
+   if (zt.status != 0 || !hz_cgamma(dw_cfrom(s), g))
    {
       return lp_fail();
    }

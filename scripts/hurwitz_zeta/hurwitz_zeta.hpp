@@ -19,9 +19,9 @@
 // above 1e-10, when kappa is above 2^106, when the series does not converge, and when a value leaves the range of double.
 // A domain error is raised for Re a <= 0 and abs(s) > 400, a pole error for s = 1.
 //
-// The error-free transformations of the double-double arithmetic need the IEEE 754 rounding of every operation: do not
-// compile this header with -ffast-math (or /fp:fast); the arithmetic is that of compensated_arithmetic.hpp, which guards its own
-// functions against reassociation where the compiler allows it.
+// The double-double arithmetic and its exp, log, sincos and atan2 are those of boost/math/tools/double_word_functions.hpp and
+// compensated_arithmetic.hpp. Their error-free transformations need the IEEE 754 rounding of every operation: do not compile this
+// header with -ffast-math (or /fp:fast).
 
 #ifndef BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
 #define BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_HPP
@@ -45,168 +45,21 @@
 #endif
 #include <boost/math/policies/error_handling.hpp>
 #include <boost/math/policies/policy.hpp>
-#include <boost/math/tools/compensated_arithmetic.hpp>
+#include <boost/math/tools/double_word_functions.hpp>
 
 BOOST_MATH_NAMESPACE_BEGIN namespace detail {
 
-// The double-double ("double-word") numbers and their arithmetic are those of boost/math/tools/compensated_arithmetic.hpp:
-// the error-free two_sum and two_product (with the fma or the splitting of Veltkamp, whichever the platform has), the sum, the
-// product and the quotient of Dekker's "sloppy" arithmetic, whose error is about u^2 times the operands (u the unit roundoff):
-// this is the error that the cancellation index kappa below accounts for.
-using hz_dd = double_word<double>;
-
-struct hz_c
-{
-   hz_dd re;
-   hz_dd im;
-};
-
-inline const double_word_arithmetic<double>& hz_arith()
-{
-   static const double_word_arithmetic<double> arithmetic;
-   return arithmetic;
-}
-
-inline hz_dd hz_two_sum(double a, double b) { return double_word_arithmetic<double>::two_sum(a, b); }
-
-inline hz_dd hz_quick_two_sum(double a, double b) { return double_word_arithmetic<double>::fast_two_sum(a, b); }
-
-inline hz_dd hz_add(hz_dd a, hz_dd b) { return double_word_arithmetic<double>::add(a, b); }
-
-inline hz_dd hz_neg(hz_dd a) { return double_word_arithmetic<double>::negate(a); }
-
-inline hz_dd hz_sub(hz_dd a, hz_dd b) { return hz_add(a, hz_neg(b)); }
-
-inline hz_dd hz_mul(hz_dd a, hz_dd b) { return hz_arith().multiply(a, b); }
-
-inline hz_dd hz_mul_d(hz_dd a, double b) { return hz_arith().multiply(a, b); }
-
-inline hz_dd hz_div(hz_dd a, hz_dd b) { return hz_arith().divide(a, b); }
-
-inline hz_dd hz_exp(hz_dd x)
-{
-   constexpr hz_dd ln2 = {0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56};
-   if (x.hi > 709.0)
-   {
-      return {std::numeric_limits<double>::infinity(), 0.0};
-   }
-   if (x.hi < -745.0)
-   {
-      return {0.0, 0.0};
-   }
-   const double k = std::nearbyint(x.hi / ln2.hi);
-   const hz_dd r = hz_mul_d(hz_sub(x, hz_mul_d(ln2, k)), 1.0 / 512.0);
-   hz_dd p = hz_mul(r, r);
-   hz_dd s = hz_add(r, hz_mul_d(p, 0.5));
-   p = hz_mul(p, r);
-   s = hz_add(s, hz_div(p, hz_dd{6.0, 0.0}));
-   double factorial = 6.0;
-   for (int n = 4; n < 10; ++n)
-   {
-      factorial *= n;
-      p = hz_mul(p, r);
-      s = hz_add(s, hz_div(p, hz_dd{factorial, 0.0}));
-   }
-   for (int i = 0; i < 9; ++i)
-   {
-      s = hz_add(hz_mul_d(s, 2.0), hz_mul(s, s));
-   }
-   s = hz_add(s, hz_dd{1.0, 0.0});
-   const int ki = static_cast<int>(k);
-   return {std::ldexp(s.hi, ki), std::ldexp(s.lo, ki)};
-}
-
-inline hz_dd hz_log(hz_dd x)
-{
-   const hz_dd y = {std::log(x.hi), 0.0};
-   const hz_dd e = hz_exp(hz_neg(y));
-   return hz_add(y, hz_sub(hz_mul(x, e), hz_dd{1.0, 0.0}));
-}
-
-inline void hz_sincos(hz_dd x, hz_dd& sn, hz_dd& cs)
-{
-   constexpr hz_dd two_pi = {0x1.921fb54442d18p+2, 0x1.1a62633145c07p-52};
-   const double k = std::nearbyint(x.hi / two_pi.hi);
-   hz_dd r = hz_sub(x, hz_mul_d(two_pi, k));
-   r = hz_mul_d(r, 1.0 / 16.0);
-   const hz_dd r2 = hz_mul(r, r);
-   sn = r;
-   cs = {1.0, 0.0};
-   hz_dd term_s = r;
-   hz_dd term_c = {1.0, 0.0};
-   for (int n = 1; n < 16; ++n)
-   {
-      term_c = hz_neg(hz_div(hz_mul(term_c, r2), hz_dd{static_cast<double>((2 * n - 1) * (2 * n)), 0.0}));
-      term_s = hz_neg(hz_div(hz_mul(term_s, r2), hz_dd{static_cast<double>((2 * n) * (2 * n + 1)), 0.0}));
-      cs = hz_add(cs, term_c);
-      sn = hz_add(sn, term_s);
-   }
-   for (int i = 0; i < 4; ++i)
-   {
-      const hz_dd s2 = hz_mul_d(hz_mul(sn, cs), 2.0);
-      const hz_dd c2 = hz_sub(hz_dd{1.0, 0.0}, hz_mul_d(hz_mul(sn, sn), 2.0));
-      sn = s2;
-      cs = c2;
-   }
-}
-
-inline hz_dd hz_atan2(hz_dd y, hz_dd x)
-{
-   const double t0 = std::atan2(y.hi, x.hi);
-   hz_dd sn, cs;
-   hz_sincos(hz_dd{t0, 0.0}, sn, cs);
-   const hz_dd num = hz_sub(hz_mul(y, cs), hz_mul(x, sn));
-   const hz_dd den = hz_add(hz_mul(x, cs), hz_mul(y, sn));
-   return hz_add(hz_dd{t0, 0.0}, hz_div(num, den));
-}
-
-inline hz_c hz_cadd(hz_c a, hz_c b) { return {hz_add(a.re, b.re), hz_add(a.im, b.im)}; }
-inline hz_c hz_csub(hz_c a, hz_c b) { return {hz_sub(a.re, b.re), hz_sub(a.im, b.im)}; }
-inline hz_c hz_cneg(hz_c a) { return {hz_neg(a.re), hz_neg(a.im)}; }
-inline hz_c hz_cmul(hz_c a, hz_c b)
-{
-   return {hz_sub(hz_mul(a.re, b.re), hz_mul(a.im, b.im)), hz_add(hz_mul(a.re, b.im), hz_mul(a.im, b.re))};
-}
-inline hz_c hz_creal(hz_c a, hz_dd x) { return {hz_mul(a.re, x), hz_mul(a.im, x)}; }
-inline hz_c hz_cdiv(hz_c a, hz_c b)
-{
-   const hz_dd den = hz_add(hz_mul(b.re, b.re), hz_mul(b.im, b.im));
-   const hz_c num = hz_cmul(a, hz_c{b.re, hz_neg(b.im)});
-   return {hz_div(num.re, den), hz_div(num.im, den)};
-}
-inline double hz_cabs(hz_c a) { return std::hypot(a.re.hi, a.im.hi); }
-inline hz_c hz_cd(std::complex<double> x) { return {{x.real(), 0.0}, {x.imag(), 0.0}}; }
-
-inline hz_c hz_clog(hz_c w)
-{
-   const hz_dd r2 = hz_add(hz_mul(w.re, w.re), hz_mul(w.im, w.im));
-   return {hz_mul_d(hz_log(r2), 0.5), hz_atan2(w.im, w.re)};
-}
-
-inline hz_c hz_cexp(hz_c z)
-{
-   const hz_dd e = hz_exp(z.re);
-   hz_dd sn, cs;
-   hz_sincos(z.im, sn, cs);
-   return {hz_mul(e, cs), hz_mul(e, sn)};
-}
-
-inline bool hz_finite(hz_c a)
-{
-   return std::isfinite(a.re.hi) && std::isfinite(a.im.hi) && std::isfinite(a.re.lo) && std::isfinite(a.im.lo);
-}
-
 // sum_{n >= 0} x^n / (n + 1)!, the series of (exp(x) - 1) / x, for abs(x) < 0.5
-inline hz_c hz_phi(hz_c x)
+inline dw_complex hz_phi(dw_complex x)
 {
-   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
-   hz_c total = one;
-   hz_c term = one;
+   const dw_complex one = {{1.0, 0.0}, {0.0, 0.0}};
+   dw_complex total = one;
+   dw_complex term = one;
    for (int n = 1; n < 40; ++n)
    {
-      term = hz_cdiv(hz_cmul(term, x), hz_cd(std::complex<double>(n + 1, 0.0)));
-      total = hz_cadd(total, term);
-      if (hz_cabs(term) < 1e-34)
+      term = dw_cdiv(dw_cmul(term, x), dw_cfrom(std::complex<double>(n + 1, 0.0)));
+      total = dw_cadd(total, term);
+      if (dw_cabs(term) < 1e-34)
       {
          break;
       }
@@ -281,7 +134,7 @@ inline constexpr double hz_coef[61][2] = {
 
 struct hz_core
 {
-   hz_c value;
+   dw_complex value;
    double abs_sum;
    int terms;
    bool ok;
@@ -291,101 +144,101 @@ struct hz_core
 inline hz_core hz_regular(std::complex<double> s, std::complex<double> a, const std::complex<double>* eps, bool split)
 {
    constexpr int jmax = 60;
-   const hz_c zero = {{0.0, 0.0}, {0.0, 0.0}};
-   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
-   hz_c s_dd, eps_dd;
+   const dw_complex zero = {{0.0, 0.0}, {0.0, 0.0}};
+   const dw_complex one = {{1.0, 0.0}, {0.0, 0.0}};
+   dw_complex s_dd, eps_dd;
    if (eps)
    {
       s = std::complex<double>(1.0, 0.0) + *eps;
-      s_dd = {hz_two_sum(1.0, eps->real()), {eps->imag(), 0.0}};
-      eps_dd = hz_cd(*eps);
+      s_dd = {dw_two_sum(1.0, eps->real()), {eps->imag(), 0.0}};
+      eps_dd = dw_cfrom(*eps);
    }
    else
    {
-      s_dd = hz_cd(s);
-      eps_dd = hz_csub(s_dd, one);
+      s_dd = dw_cfrom(s);
+      eps_dd = dw_csub(s_dd, one);
    }
    hz_core bad = {zero, 0.0, 0, false};
    if (!(a.real() > 0.0) || !(std::abs(s) <= 400.0))
    {
       return bad;
    }
-   const hz_c a_dd = hz_cd(a);
+   const dw_complex a_dd = dw_cfrom(a);
    int n = std::max(10, static_cast<int>(std::abs(s) / 2.0) + 4);
-   hz_c partial = zero;
+   dw_complex partial = zero;
    int k_done = 0;
    double abs_sum = 0.0;
    for (int attempt = 0; attempt < 14; ++attempt)
    {
       while (k_done < n)
       {
-         const hz_c w_k = hz_cadd(a_dd, hz_cd(std::complex<double>(k_done, 0.0)));
-         const hz_c t = hz_cexp(hz_cmul(hz_cneg(s_dd), hz_clog(w_k)));
-         if (!hz_finite(t))
+         const dw_complex w_k = dw_cadd(a_dd, dw_cfrom(std::complex<double>(k_done, 0.0)));
+         const dw_complex t = dw_cexp(dw_cmul(dw_cneg(s_dd), dw_clog(w_k)));
+         if (!dw_cfinite(t))
          {
             return bad;
          }
-         partial = hz_cadd(partial, t);
-         abs_sum += hz_cabs(t);
+         partial = dw_cadd(partial, t);
+         abs_sum += dw_cabs(t);
          ++k_done;
       }
-      const hz_c w = hz_cadd(a_dd, hz_cd(std::complex<double>(n, 0.0)));
-      const hz_c lw = hz_clog(w);
-      const hz_c w_pow = hz_cexp(hz_cmul(hz_cneg(s_dd), lw));
-      if (!hz_finite(w_pow))
+      const dw_complex w = dw_cadd(a_dd, dw_cfrom(std::complex<double>(n, 0.0)));
+      const dw_complex lw = dw_clog(w);
+      const dw_complex w_pow = dw_cexp(dw_cmul(dw_cneg(s_dd), lw));
+      if (!dw_cfinite(w_pow))
       {
          return bad;
       }
-      const hz_c x = hz_cneg(hz_cmul(eps_dd, lw));
-      hz_c pole;
+      const dw_complex x = dw_cneg(dw_cmul(eps_dd, lw));
+      dw_complex pole;
       if (!split)
       {
-         pole = hz_cdiv(hz_cmul(w, w_pow), eps_dd);
+         pole = dw_cdiv(dw_cmul(w, w_pow), eps_dd);
       }
-      else if (hz_cabs(x) < 0.5)
+      else if (dw_cabs(x) < 0.5)
       {
-         pole = hz_cneg(hz_cmul(lw, hz_phi(x)));
+         pole = dw_cneg(dw_cmul(lw, hz_phi(x)));
       }
       else
       {
-         pole = hz_cdiv(hz_csub(hz_cmul(w, w_pow), one), eps_dd);
+         pole = dw_cdiv(dw_csub(dw_cmul(w, w_pow), one), eps_dd);
       }
-      hz_c total = hz_cadd(partial, pole);
-      const double abs_pole = hz_cabs(pole);
-      const hz_c half = hz_creal(w_pow, hz_dd{0.5, 0.0});
-      total = hz_cadd(total, half);
-      const hz_c winv = hz_cdiv(one, w);
-      const hz_c winv2 = hz_cmul(winv, winv);
-      hz_c poch = s_dd;
-      hz_c wodd = winv;
+      dw_complex total = dw_cadd(partial, pole);
+      const double abs_pole = dw_cabs(pole);
+      const dw_complex half = dw_creal(w_pow, dw64{0.5, 0.0});
+      total = dw_cadd(total, half);
+      const dw_complex winv = dw_cdiv(one, w);
+      const dw_complex winv2 = dw_cmul(winv, winv);
+      dw_complex poch = s_dd;
+      dw_complex wodd = winv;
       double extra = 0.0;
       bool converged = false;
       double prev = std::numeric_limits<double>::infinity();
       int used = 0;
       for (int j = 1; j <= jmax; ++j)
       {
-         const hz_c term = hz_cmul(hz_creal(hz_cmul(poch, w_pow), hz_dd{hz_coef[j][0], hz_coef[j][1]}), wodd);
-         const double m = hz_cabs(term);
+         const dw_complex term = dw_cmul(dw_creal(dw_cmul(poch, w_pow), dw64{hz_coef[j][0], hz_coef[j][1]}), wodd);
+         const double m = dw_cabs(term);
          if (m > prev && j > 3)
          {
             break;
          }
-         total = hz_cadd(total, term);
+         total = dw_cadd(total, term);
          extra += m;
          used = j;
          prev = m;
-         if (m <= 1e-33 * std::max(hz_cabs(total), 1e-300))
+         if (m <= 1e-33 * std::max(dw_cabs(total), 1e-300))
          {
             converged = true;
             break;
          }
-         poch = hz_cmul(poch, hz_cmul(hz_cadd(s_dd, hz_cd(std::complex<double>(2 * j - 1, 0.0))),
-                                      hz_cadd(s_dd, hz_cd(std::complex<double>(2 * j, 0.0)))));
-         wodd = hz_cmul(wodd, winv2);
+         poch = dw_cmul(poch, dw_cmul(dw_cadd(s_dd, dw_cfrom(std::complex<double>(2 * j - 1, 0.0))),
+                                      dw_cadd(s_dd, dw_cfrom(std::complex<double>(2 * j, 0.0)))));
+         wodd = dw_cmul(wodd, winv2);
       }
-      if (converged && hz_finite(total))
+      if (converged && dw_cfinite(total))
       {
-         return {total, abs_sum + abs_pole + hz_cabs(half) + extra, n + used, true};
+         return {total, abs_sum + abs_pole + dw_cabs(half) + extra, n + used, true};
       }
       n = static_cast<int>(n * 1.6) + 4;
       if (n > 6000)
@@ -412,27 +265,27 @@ inline hz_result hz_zeta(std::complex<double> s, std::complex<double> a, const s
    {
       return domain;
    }
-   const hz_c one = {{1.0, 0.0}, {0.0, 0.0}};
-   const hz_c eps_dd = eps ? hz_cd(*eps) : hz_csub(hz_cd(s), one);
+   const dw_complex one = {{1.0, 0.0}, {0.0, 0.0}};
+   const dw_complex eps_dd = eps ? dw_cfrom(*eps) : dw_csub(dw_cfrom(s), one);
    if (eps_dd.re.hi == 0.0 && eps_dd.im.hi == 0.0)
    {
       return {{nan, nan}, nan, nan, 2};
    }
-   const bool split = hz_cabs(eps_dd) < 0.5;
+   const bool split = dw_cabs(eps_dd) < 0.5;
    const hz_core core = hz_regular(s, a, eps, split);
    if (!core.ok)
    {
       return {{nan, nan}, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), 3};
    }
-   const hz_c zero = {{0.0, 0.0}, {0.0, 0.0}};
-   const hz_c pole = split ? hz_cdiv(one, eps_dd) : zero;
-   const hz_c z = hz_cadd(core.value, pole);
-   const double zabs = hz_cabs(z);
-   if (zabs == 0.0 || !hz_finite(z))
+   const dw_complex zero = {{0.0, 0.0}, {0.0, 0.0}};
+   const dw_complex pole = split ? dw_cdiv(one, eps_dd) : zero;
+   const dw_complex z = dw_cadd(core.value, pole);
+   const double zabs = dw_cabs(z);
+   if (zabs == 0.0 || !dw_cfinite(z))
    {
       return {{nan, nan}, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), 3};
    }
-   const double kappa = (core.abs_sum + hz_cabs(pole)) / zabs;
+   const double kappa = (core.abs_sum + dw_cabs(pole)) / zabs;
    const double est = 2e-29 * kappa + 1.2e-16;
    if (kappa > 8.112963841460668e31 || est > tol)
    {
