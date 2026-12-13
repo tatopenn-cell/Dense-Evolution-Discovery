@@ -2,6 +2,10 @@
 
 A teaching note, and the measurements behind it. In two variables the Padua points ([Padua points](padua_points.md)) give a set of (n+1)(n+2)/2 points of the square with a Lebesgue constant that grows like log² n. This page asks the same question in three variables: which N = (n+1)(n+2)(n+3)/6 points of the cube [-1, 1]³ interpolate polynomials of total degree n with the smallest Lebesgue constant, and how does that constant grow with n?
 
+Drag the plot to rotate it and scroll to zoom. It shows the points for n = 10 (286 points), coloured by the height z. The buttons switch between the stack of Padua curves with Leja heights (with the curve of each layer), the same stack with Lobatto heights (Step 2), the parity lattice, QR-Fekete and the permutation-symmetric selection; the last section explains the first and the third construction. The plot loads Plotly from a CDN, so it needs a connection.
+
+<iframe src="../assets/padua_points_3d/cube_geometric.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the point sets for n = 10"></iframe>
+
 **What is on this page.**
 
 - Steps 1 to 5: what the Lebesgue constant is in the cube, the obvious construction (Padua points in each horizontal layer), a selection by QR factorisation with column pivoting (approximate Fekete points), the same selection forced to be symmetric, and the way every number was measured.
@@ -70,9 +74,7 @@ For n = 8 this gives 165 points and a Lebesgue constant of 43.7, which is 20.8 t
 
 ![The point sets for n = 8: stacked Padua layers, QR-Fekete points and the QR-Fekete points forced to be symmetric under permutations of the coordinates; each set has 165 points](assets/padua_points_3d/points_n8.png)
 
-The same sets for n = 10 (286 points) in an interactive plot: drag to rotate, scroll to zoom, and use the buttons to switch between the stack of Padua curves with Leja heights (with the curve of each layer), the same stack with Lobatto heights (Step 2), the parity lattice, QR-Fekete and the permutation-symmetric selection. The colour is the height z. The plot loads Plotly from a CDN, so it needs a connection; the last section explains the first and the third construction.
-
-<iframe src="../assets/padua_points_3d/cube_geometric.html" width="100%" height="560" style="border: 1px solid #ccc;" title="Interactive 3D plot of the point sets for n = 10"></iframe>
+The interactive plot at the top of the page shows the same sets for n = 10 (286 points).
 
 ## Step 4: symmetric selections
 
