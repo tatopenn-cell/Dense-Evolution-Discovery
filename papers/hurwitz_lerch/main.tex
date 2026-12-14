@@ -119,8 +119,14 @@ The estimates are $\varepsilon$ $\kappa$ (4 + |s| ln(a + K) + K) for \texttt{dir
 
 \begin{figure}[H]
 \centering
+\includegraphics[width=0.85\linewidth]{figures/polylog_map_cpp_vepstas.png}
+\caption{Figure 1a. The result, the final result: the branch chosen by the C++ version of \texttt{lerch\_phi} for Li\_s(z), s = 2.5 + i, on a grid of 61 $\times$ 61 points of [-2.5, 2.5]$^{2}$ (left), and the relative error against arb at 800 bits (right). The branch \texttt{vepstas} (cyan) fills the two wedges beside the disc around z = 1 that are NaN in the map of the Python version below: 3,588 of the 3,721 points are answered (96.4 \%, against 92.1 \% without it), the largest error is 5.4e-13, and the points that remain NaN are around z = 1 and on the cut [1, $\infty$). Only a = 1 and this one value of s are on the map. Figure 1b is the map of the Python version, before this branch; the branch is described with Table 6.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
 \includegraphics[width=0.85\linewidth]{figures/region_map.png}
-\caption{The regimes of the selector and the error on one slice of the arguments (s = 2.5 + i, a = 1.5 for $\Phi$, a = 1 for Li\_s). The map is made with the Python version, which has the same selector as the C++ header; the grey area is NaN. Hasse's series (orange) answers on a lens to the left of the unit circle, the direct series (blue) on abs(z) $\leq$ 0.72, the Erdélyi expansion (green) around z = 1, the inversion (red) outside the unit circle for the polylogarithm only, and the cut [1, $\infty$) is NaN. In the lower row the relative error is mostly between 1e-17 and 1e-15. The grey wedges beside the disc around z = 1 in the lower row are the ones that the sixth branch, \texttt{vepstas}, answers in C++: the map of the C++ version with that branch is below, in the Results, in the paragraph "The sixth branch of the polylogarithm".}
+\caption{Figure 1b. The regimes of the selector and the error on one slice of the arguments (s = 2.5 + i, a = 1.5 for $\Phi$, a = 1 for Li\_s). The map is made with the Python version, which has the same selector as the C++ header; the grey area is NaN. Hasse's series (orange) answers on a lens to the left of the unit circle, the direct series (blue) on abs(z) $\leq$ 0.72, the Erdélyi expansion (green) around z = 1, the inversion (red) outside the unit circle for the polylogarithm only, and the cut [1, $\infty$) is NaN. In the lower row the relative error is mostly between 1e-17 and 1e-15. The grey wedges beside the disc around z = 1 in the lower row are the ones that the sixth branch, \texttt{vepstas}, answers in C++ (Figure 1a, above).}
 \end{figure}
 
 \section{Results}
@@ -227,13 +233,7 @@ Seeds & Answered before & Answered with \texttt{vepstas} & NaN & Wrong & Above t
 \end{tabular}}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.85\linewidth]{figures/polylog_map_cpp_vepstas.png}
-\caption{The branch chosen by the C++ lerch\_phi for Li\_s(z), s = 2.5 + i, with the branch vepstas, and the relative error against arb}
-\end{figure}
-
-On the grid of 61 $\times$ 61 points of the figure (z in [-2.5, 2.5]$^{2}$, s = 2.5 + i) the branch \texttt{vepstas} (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 \%, against 92.1 \% without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, $\infty$). Only a = 1 and one value of s are on the map.
+The map of Figure 1a is the grid of 61 $\times$ 61 points described in its caption. On the grid of 61 $\times$ 61 points of the figure (z in [-2.5, 2.5]$^{2}$, s = 2.5 + i) the branch \texttt{vepstas} (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 \%, against 92.1 \% without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, $\infty$). Only a = 1 and one value of s are on the map.
 
 \textbf{The error in ulps.} The page of the Hurwitz function draws three heatmaps of its error in ulps (the tool of Boost.Math, \texttt{ulps\_heatmap.hpp}, with a reference in 50 digits that was checked against arb at 25 points to 3.3e-43): zeta(s, a) for real s in [-10, 30] and a in [0.01, 100], and the modulus of zeta(s, 1) and of zeta(s, 0.3125 + 0.8125 i) for s in [-10, 30] x [-30, 30], 120,000 pixels each. On the real function 1,233 pixels (1.0 \%) are above half an ulp, one pixel is NaN, and the worst error, 351.7 ulps, is at s = -9.93 and a = 0.484, next to a zero of zeta(-10, a) = -B\_11(a)/11, where the error in ulps is unbounded. On the two maps of the modulus a quarter of the pixels are above half an ulp, which is partly the rounding of the modulus in double and not of the function, and the worst errors are 7.3 and 8.2 ulps, next to the trivial zero s = -10. The maps do not cover Re s below -10 or above 30.
 

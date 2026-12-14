@@ -2,9 +2,15 @@
 
 The Lerch transcendent Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0, contains the Hurwitz zeta function (z = 1), the Riemann zeta function (z = 1, a = 1) and the polylogarithm Li_s(z) = z Φ(z, s, 1). The wish list of Boost.Math ([boostorg/math#303](https://github.com/boostorg/math/issues/303)) has the item "make further progress on zeta, phi and friends (Lerch phi transcendent, polylog, and more)", and the checkout of Boost.Math read for this page has `zeta` for real arguments only, with no Hurwitz zeta, no Lerch transcendent and no polylogarithm. This page shows a method (`lerch_phi`) that chooses between four ways of computing Φ by the regime of (z, s, a) and by a cancellation index, gives an estimate of its own error, and returns NaN where no way is good enough. It never calls a high-precision evaluation of Φ itself.
 
+![The branch chosen by the C++ lerch_phi for Li_s(z), s = 2.5 + i, with the branch vepstas, and the relative error against arb at 800 bits](assets/lerch_transcendent/polylog_map_cpp_vepstas.png)
+
+*The result: the final result: the branch chosen by the C++ version of `lerch_phi` for Li_s(z), s = 2.5 + i, on a grid of 61 × 61 points of [-2.5, 2.5]² (left), and the relative error against arb at 800 bits (right). The branch `vepstas` (cyan) fills the two wedges beside the disc around z = 1 that are NaN in the map of the Python version below: 3,588 of the 3,721 points are answered (96.4 %, against 92.1 % without it), the largest error is 5.4e-13, and the points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and this one value of s are on the map. How it was reached is below: the map of the Python version (the next figure), then the branch `vepstas` (section "The branch `vepstas` of the polylogarithm (C++)").*
+
+The map of the Python version, for Φ(z, 2.5 + i, 1.5) and for Li_s(z), before the branch `vepstas`:
+
 ![The branch chosen by lerch_phi in the z plane for Φ(z, 2.5 + i, 1.5) and for Li_s(z), s = 2.5 + i, and the relative error against arb at 800 bits; the grey area is NaN](assets/lerch_transcendent/region_map.png)
 
-*The map is made with the Python version. The grey wedges beside the disc around z = 1 in the polylogarithm row are the ones that the branch `vepstas` answers in C++: the map of the C++ version with that branch is further down, in the section [The branch `vepstas` of the polylogarithm (C++)](#the-branch-vepstas-of-the-polylogarithm-c).*
+*The map is made with the Python version. The grey wedges beside the disc around z = 1 in the polylogarithm row are the ones that the branch `vepstas` answers in C++ (the map at the top of the page); the branch is described in the section [The branch `vepstas` of the polylogarithm (C++)](#the-branch-vepstas-of-the-polylogarithm-c).*
 
 On uniform samples against arb at 800 bits (4,523 points with a reference) the method gave **no wrong answer** and no answer with an error above its own estimate. For Φ it answers 43 % to 94 % of the points, and about half of the disc abs(z) ≤ 3 is NaN. For the polylogarithm the inversion formula (Step 5) raises the share of answered points from 49 % to 84 % on the same 1,200 points (Results and Limits).
 
@@ -231,9 +237,7 @@ Polylogarithm domain, 450 points per set, against arb at 800 bits, `g++ -O2`:
 | 9401-9403 (where the constant was set) | 375 (83.3 %) | 424 (94.2 %) | 26 | **0** | **0** | 49 | 4.6e-13 | 0.19 ms |
 | 9501-9503 (blind) | 369 (82.0 %) | 414 (92.0 %) | 36 | **0** | **0** | 45 | 1.1e-13 | 0.23 ms |
 
-![The branch chosen by the C++ lerch_phi for Li_s(z), s = 2.5 + i, with the branch vepstas, and the relative error against arb](assets/lerch_transcendent/polylog_map_cpp_vepstas.png)
-
-On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map.
+The map of this section is the one at the top of the page. On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map.
 
 The "Answered before" column is the number answered minus the points of `vepstas`, because the branch is tried only when the others have failed; the Polylog line of the table of seeds 9301 to 9303 above (363 of 450) is without this branch. The code, the points and the grid are in `scripts/lerch_transcendent/` (`lerch_phi.hpp`, `cpp_lerch_blind_points_with_vepstas.csv` (9301 to 9303), `polylog_points_9401.csv`, `polylog_points_9501.csv`, `cpp_lerch_map.cpp`, `map_plot.py`).
 
