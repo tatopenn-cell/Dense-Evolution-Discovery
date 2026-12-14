@@ -164,6 +164,23 @@ The header alone (`compile_test`) compiles with C++17, and with C++14 it stops a
 
 The sums of the formula need only the 2sum and the 2product. The powers (a + k)^(-s) = exp(-s log(a + k)) are another matter: in plain double their relative error is about abs(s log(a + k)) times 1e-16, and the cancellation of the terms amplifies it. `plain_double_prototype.py` runs the same algorithm in Python with plain double terms (the standard `exp` and `log`) and Neumaier-compensated sums, against arb at 800 bits, on 300 points of the Moderate domain (seed 5701): the median error is 6.1e-15, the 90th percentile 1.1e-11, the maximum 8.1e-4, and 117 points are above 1e-14; the double-double version of `hurwitz_zeta_dd.py` gives the double nearest to the value on the same points (median 0, maximum 0). It is a Python prototype, not a measurement of the C++ header.
 
+### An integral representation for the refused region
+
+The sum of the formula is not the only way to the function: for Re a > 0 and s ≠ 1 there is a formula of Hermite type in DLMF §25.11, ζ(s, a) = a^(-s)/2 + a^(1-s)/(s-1) + 2 ∫₀^∞ sin(s arctan(t/a)) / ((a² + t²)^(s/2) (e^(2πt) - 1)) dt, with no sum of terms of alternating sign. `hermite_coverage.py` evaluates it with the quadrature of mpmath at 40 digits (a stand-in for the exp-sinh quadrature that a C++ version would use) on the 299 points of the Large s domain that the Euler–Maclaurin sum refuses in the Python blind test (seeds 5701 to 5703), and on 100 points that it answers, with the cancellation index κ_H = (|a^(-s)/2| + |a^(1-s)/(s-1)| + ∫|integrand|)/|ζ| and the value against arb at 400 bits:
+
+| Over the 299 refused points | Value |
+| :--- | ---: |
+| κ_H, 10th percentile | 2.7 |
+| κ_H, 25th percentile | 15 |
+| κ_H, median | 452 |
+| κ_H, 75th percentile | 9.2e+08 |
+| κ_H, 90th percentile | 6.2e+17 |
+| points with 2e-29 κ_H + 1.2e-16 ≤ 1e-10 (the rule of the sum) | 264 (88 %) |
+| of these, points where the mpmath quadrature agrees with arb to 1e-10 | 254 (85 % of the refused points) |
+| points where the quadrature failed | 7 |
+
+On these points a double-double evaluation of the integral could answer up to 254 of the 299 refused points, which would take the share of answered points of the Large s domain from 601 of 900 (66.8 %) to 855 of 900 (95 %). This is a bound on what could be gained, not a result: the quadrature error is not part of the rule above (it is reported apart, at 40 digits and with a general quadrature, and the integrand oscillates for large abs(Im s)), the nodes and the number of evaluations of an exp-sinh quadrature in double-double were not written, and the cost, in time, of an integral against a sum is not measured; the points are those of the Python blind test only. The per-point table is `hermite_coverage_points.csv`.
+
 ### Limits
 
 - **Large abs(s) is NaN for about a third of the points.** In the Large s domain (abs of Re s and Im s up to 100) 190 of 600 points are NaN in C++ and 299 of 900 in Python. In the calibration run every point with Re s from -100 to -81 and abs(ζ) of 1e90 to 1e149 was a failure of the series (52 points), and the other NaN points had an estimated error that was right to reject (179 of the 247 points of that kind that the reference could evaluate had an error above 1). The function is built for the values that the double-double can hold: if the result is about 1e90, it is NaN.
@@ -184,6 +201,7 @@ All the files are in [scripts/hurwitz_zeta](https://github.com/tatopenn-cell/Den
 - `hurwitz_zeta.hpp`: the C++17 header of Step 4 (it needs `boost/math/tools/compensated_arithmetic.hpp`, which is in the branch `develop` of Boost.Math); `double_word_functions.hpp`, `test_double_word_functions.cpp`, `double_word_functions_data.ipp` and `gen_double_word_functions_data.py` (the table, from mpmath at 60 digits), `test_double_word_functions_incl.cpp`: the double-word functions of Step 4 and their test; `hurwitz_zeta_ulps_heatmap.cpp` and `check_reference.py`: the heatmaps of Step 5 and the check of their reference against arb; `test_hurwitz_zeta.cpp` and `hurwitz_zeta_data.ipp`: the test and its table of arb values.
 - `benchmark_hurwitz.py` and `python_blind_points_5701-5703.csv`: the Python blind test and its 4,500 points (one row per point: domain, error, estimate, `kappa`, terms, s, a, eps).
 - `gen_cpp_blind.py`, `cpp_blind.cpp` and `cpp_blind_points_5801-5803.csv`: the 3,000 points of the C++ blind test (s, offset, a, relative error; `nan` where the function answers NaN).
+- `hermite_coverage.py` and `hermite_coverage_points.csv`: the integral representation on the refused points;
 - `plain_double_prototype.py`: the comparison above; `hurwitz_zeta.qbk` and `boost_pr_draft.md`: the Boost-style page of the function and the draft of the pull request (not opened).
 - `gen_cpp_tables.py`: writes the hexadecimal coefficients B_2j/(2j)! and the reference table of the test from exact fractions and arb.
 

@@ -13,6 +13,8 @@ Why exp and log in double-word: the sums use only `double_word_arithmetic` (2sum
 
 Measured, against arb at 800 bits, on 3,000 points that no constant was fitted to: no answered value with an error above 1e-10 and none above its own estimate; Moderate 598 of 600 answered (largest error 1.1e-15), Large s (abs of Re s and Im s up to 100) 410 of 600 (3.9e-12; the others are NaN, nearly all with Re s < -20), the three other domains all answered, with error 0. The ulps heatmaps: on the real function 99 % of 120,000 pixels are within half an ulp; the worst error is next to a zero. The test passes with gcc and clang (`-O0` to `-O3`, with and without the contraction of a * b + c, sanitizers, C++17 and C++20).
 
+The region that the function refuses (nearly all of Re s < -20, where the cancellation index of the sum reaches 1e30) is where the integral representation of DLMF §25.11 (the Hermite-type formula) has a small cancellation index: on the 299 refused points of the Large s sample, its index has a median of 452 and is low enough for the same rule (2e-29 kappa + 1.2e-16 <= 1e-10) at 264 of them (mpmath quadrature at 40 digits; `hermite_coverage.py`). An integral branch with exp-sinh quadrature is the planned follow-up; it is not in this pull request, and its cost in time against the sum is not measured.
+
 Not in this pull request: the Lerch transcendent and the polylogarithm (written, with a coverage of 40 % to 93 %, see the issue).
 
 The numbers, the ulps heatmaps, the paper and the code: https://tatopenn-cell.github.io/Dense-Evolution-Discovery/hurwitz_zeta/ and https://tatopenn-cell.github.io/Dense-Evolution-Discovery/papers/hurwitz_lerch/
