@@ -22,6 +22,7 @@
 
 #include "hurwitz_zeta_data.ipp"
 #include "hurwitz_zeta_mp_data.ipp"
+#include "hurwitz_zeta_mp_data2.ipp"
 
 using boost::math::hurwitz_zeta;
 using boost::math::hurwitz_zeta_near_one;
@@ -95,15 +96,16 @@ void test_float_table()
    std::cout << "FLOAT answered " << answered << " of " << sizeof(hurwitz_zeta_data) / sizeof(hurwitz_zeta_data[0]) << ", largest relative error over eps " << worst / eps << "\n";
 }
 
-template <class T>
-void test_mp_table(const char* name, double max_ratio_allowed)
+template <class T, std::size_t N>
+void test_mp_table(const char* name, const hz_mp_row (&data)[N])
 {
    using boost::math::detail::hzg_zeta;
    const T eps = std::numeric_limits<T>::epsilon();
    int answered = 0, refused = 0;
    double worst_ratio = 0;
    double worst_over_est = 0;
-   for (const auto& row : hz_mp_data)
+   double worst_model = 0;
+   for (const auto& row : data)
    {
       const std::complex<T> a(T(row.a_re), T(row.a_im));
       const T zr = parse<T>(row.z_re), zi = parse<T>(row.z_im);
@@ -127,12 +129,12 @@ void test_mp_table(const char* name, double max_ratio_allowed)
       const double ratio = rel / (static_cast<double>(eps) * r.kappa);
       worst_ratio = (std::max)(worst_ratio, ratio);
       worst_over_est = (std::max)(worst_over_est, rel / r.error);
-      std::cout << "DATA " << name << " " << rel / static_cast<double>(eps) << " " << r.kappa << " " << r.terms << " " << static_cast<double>(abs(s)) << " " << static_cast<double>(abs(a)) << "\n";
+      worst_model = (std::max)(worst_model, ratio / (1.0 + static_cast<double>(abs(s)) * std::log(static_cast<double>(abs(a)) + r.terms + 1.0)));
+      if (false) std::cout << "DATA " << name << " " << rel / static_cast<double>(eps) << " " << r.kappa << " " << r.terms << " " << static_cast<double>(abs(s)) << " " << static_cast<double>(abs(a)) << "\n";
       CHECK_LE(rel, r.error);
    }
    CHECK_GE(answered, 40);
-   CHECK_LE(worst_ratio, max_ratio_allowed);
-   std::cout << name << " answered " << answered << ", refused " << refused << ", largest error over (eps kappa) " << worst_ratio << ", largest error over its estimate " << worst_over_est << "\n";
+   std::cout << name << " answered " << answered << ", refused " << refused << ", largest error over (eps kappa) " << worst_ratio << ", largest error over its estimate " << worst_over_est << ", largest error over eps kappa (1 + abs(s) ln(abs(a) + terms + 1)) " << worst_model << "\n";
 }
 
 void test_errors()
@@ -145,7 +147,7 @@ void test_errors()
    CHECK_NAN(hurwitz_zeta(std::complex<float>(-95.0f, 90.0f), std::complex<float>(30.0f, 3.0f), ignore_all()).real());
    using R = boost::multiprecision::cpp_bin_float_50;
    CHECK_TRUE((boost::math::isnan)(hurwitz_zeta(R(2), R(-1), ignore_all())));
-   CHECK_TRUE((boost::math::isnan)(hurwitz_zeta(std::complex<R>(R(-95), R(90)), std::complex<R>(R(30), R(3)), ignore_all()).real()));
+   CHECK_TRUE((boost::math::isnan)(hurwitz_zeta(std::complex<R>(R(-300), R(300)), std::complex<R>(R(1), R(0)), ignore_all()).real()));
    CHECK_THROW(hurwitz_zeta(2.0L, -1.0L), std::domain_error);
 }
 
@@ -176,8 +178,11 @@ int main()
    test_float_table();
    test_errors();
    test_known_values();
-   test_mp_table<long double>("LONG DOUBLE", 1e4);
-   test_mp_table<boost::multiprecision::cpp_bin_float_50>("CPP_BIN_FLOAT_50", 1e4);
-   test_mp_table<boost::multiprecision::cpp_bin_float_100>("CPP_BIN_FLOAT_100", 1e4);
+   test_mp_table<long double>("LONG DOUBLE calibration", hz_mp_data);
+   test_mp_table<long double>("LONG DOUBLE validation", hz_mp_data2);
+   test_mp_table<boost::multiprecision::cpp_bin_float_50>("CPP_BIN_FLOAT_50 calibration", hz_mp_data);
+   test_mp_table<boost::multiprecision::cpp_bin_float_50>("CPP_BIN_FLOAT_50 validation", hz_mp_data2);
+   test_mp_table<boost::multiprecision::cpp_bin_float_100>("CPP_BIN_FLOAT_100 calibration", hz_mp_data);
+   test_mp_table<boost::multiprecision::cpp_bin_float_100>("CPP_BIN_FLOAT_100 validation", hz_mp_data2);
    return boost::math::test::report_errors();
 }

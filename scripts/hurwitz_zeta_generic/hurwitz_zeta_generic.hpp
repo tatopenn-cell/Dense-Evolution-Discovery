@@ -16,15 +16,15 @@
 //    any other type T      T itself (long double, the types of Boost.Multiprecision, ...), with the Bernoulli numbers of bernoulli_b2n<T>
 //
 // The cancellation index kappa (the sum of the absolute values of the terms over the absolute value of the result) gives the estimate
-// c_W kappa + 0.55 eps_T of the relative error, c_W the coefficient of the working arithmetic; the function raises an evaluation error
+// e_W + 0.55 eps_T of the relative error, e_W the estimate of the working arithmetic (2e-29 kappa for the double-word, and
+// 15 eps_W kappa (1 + abs(s) ln(abs(a) + terms + 1)) for the native types); the function raises an evaluation error
 // (NaN with a policy that does not throw) when the estimate is above the tolerance, when kappa is above 1 / eps_W (every digit of the
 // working arithmetic lost), when the series does not converge, and when a value leaves the range of the working type. A domain
 // error is raised for Re a <= 0 and abs(s) > 400, a pole error for s = 1. For abs(s - 1) < 0.5 the pole is split off and the
 // function computes zeta(s, a) - 1/(s - 1), where (w^(1-s) - 1)/(s - 1) is evaluated by its Taylor series; at s = 1 this regular part is
 // -psi(a).
 //
-// The coefficients c_W are measured, not derived: the one of the double-word is 2e-29, the ones of the native arithmetics are set in the
-// structure of each working arithmetic and are stated there. The double-word arithmetic needs the IEEE 754 rounding of every operation:
+// The constants of the estimates are measured, not derived; they are stated in each working arithmetic, with the points they come from. The double-word arithmetic needs the IEEE 754 rounding of every operation:
 // do not compile with -ffast-math (or /fp:fast).
 
 #ifndef BOOST_MATH_SPECIAL_FUNCTIONS_HURWITZ_ZETA_GENERIC_HPP
@@ -125,7 +125,8 @@ inline constexpr double hz_coef[61][2] = {
 // ------------------------------------------------------------------------------------------------------------------------------
 // The working arithmetics. Each one has: real, complex, from(std::complex<U>), zero, one, from_int, add, sub, neg, mul, div, scale,
 // exp, log, abs (a double), re_d and im_d (the parts as doubles), finite, coef(j) = B_2j / (2j)!, max_terms, stop (the threshold of a
-// series), est_coefficient (c_W), eps_w (the unit roundoff), to<T>(complex).
+// series), est (the estimate of the relative error of the working arithmetic from kappa, abs(s), abs(a) and the number of terms), eps_w
+// (the unit roundoff), to<T>(complex).
 // ------------------------------------------------------------------------------------------------------------------------------
 
 struct hzg_double_word
@@ -153,7 +154,8 @@ struct hzg_double_word
    static real coef(int j) { return real{hz_coef[j][0], hz_coef[j][1]}; }
    static int max_terms() { return 60; }
    static double stop() { return 1e-33; }
-   static double est_coefficient() { return 2e-29; }
+   // the estimate of the relative error of the working arithmetic: 2e-29 kappa, measured (6.1e-30 kappa was the largest ratio of the calibration)
+   static double est(double kappa, double, double, int) { return 2e-29 * kappa; }
    static double eps_w() { return 1.2325951644078309e-32; } // 2^-106
    template <class T>
    static std::complex<T> to(const complex& a) { return std::complex<T>(static_cast<T>(a.re.hi + a.re.lo), static_cast<T>(a.im.hi + a.im.lo)); }
@@ -243,8 +245,11 @@ struct hzg_native
       return e > 1e-300 ? e : 1e-300;
    }
    static double stop() { return 0.1 * eps_w(); }
-   // c_W, in units of eps_w: to be measured for each type (see the tests); 1000 is the first value, not a result
-   static double est_coefficient() { return 1000.0 * eps_w(); }
+   // eps_w kappa (c_1 + c_2 abs(s) ln(abs(a) + terms + 1)): the second term is the error of exp(-s log(a + k)), which is about
+   // abs(s log(a + k)) eps_w. On the 136 calibration points (seeds 6001 and 6002) of long double, cpp_bin_float_50 and cpp_bin_float_100
+   // the largest error over eps_w kappa (1 + abs(s) ln(abs(a) + terms + 1)) was 1.3, 4.3 and 4.4, and c = 15 is about 3.4 times the largest;
+   // the validation on other seeds is in the tests.
+   static double est(double kappa, double abs_s, double abs_a, int terms) { return 15.0 * eps_w() * kappa * (1.0 + abs_s * std::log(abs_a + terms + 1.0)); }
    template <class U>
    static std::complex<U> to(const complex& a) { return std::complex<U>(static_cast<U>(a.re), static_cast<U>(a.im)); }
 };
@@ -457,12 +462,18 @@ hzg_result<T> hzg_zeta(std::complex<T> s, std::complex<T> a, const std::complex<
       return {nan_value, inf, inf, 3, 0};
    }
    const double kappa = (core.abs_sum + Ops::abs(pole)) / zabs;
-   const double est = Ops::est_coefficient() * kappa + 0.55 * static_cast<double>(std::numeric_limits<T>::epsilon());
+   const double est = Ops::est(kappa, Ops::abs(s_w), Ops::abs(a_w), core.terms) + 0.55 * static_cast<double>(std::numeric_limits<T>::epsilon());
    if (kappa > 1.0 / Ops::eps_w() || est > tol)
    {
       return {nan_value, kappa, est, 3, core.terms};
    }
-   return {Ops::template to<T>(z), kappa, est, 0, core.terms};
+   // a result outside the range of T (overflow, or a modulus below the smallest normal number) is refused, not rounded
+   const std::complex<T> value = Ops::template to<T>(z);
+   if (!(boost::math::isfinite)(value.real()) || !(boost::math::isfinite)(value.imag()) || zabs < static_cast<double>((std::numeric_limits<T>::min)()))
+   {
+      return {nan_value, kappa, est, 3, core.terms};
+   }
+   return {value, kappa, est, 0, core.terms};
 }
 
 template <class RealType, class Policy>

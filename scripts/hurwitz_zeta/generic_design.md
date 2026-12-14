@@ -1,4 +1,4 @@
-# Design: a type-agnostic `hurwitz_zeta` (draft, nothing of this is written yet)
+# Design: a type-agnostic `hurwitz_zeta` (the first version is written and tested: see section 6)
 
 Status: design, 14 December 2026. Origin: John Maddock on boostorg/math#1716, "it would be good if we can maintain type-agnostic algorithms
 (ie not tied to double or double-double)". The pull request of 15 December is the `float`/`double` code as it is, opened as a draft; this note is the
@@ -106,3 +106,31 @@ no NaN (`has_quiet_NaN` false) must raise the evaluation error and return what t
 Vepštas (arXiv:math/0702243) compares the Euler–Maclaurin series with a Borwein-type acceleration for the Hurwitz zeta function and finds the first "a clear performance winner",
 and his Borwein-type algorithm for the polylogarithm (region abs(z^2/(z-1)) < 4) is a candidate for the polylogarithm follow-up. Coffey (J. Comput. Appl. Math. 225, 2009, doi 10.1016/j.cam.2008.07.040) was
 not read (no access).
+
+## 6. What was done (14 December 2026, evening)
+
+The layer of section 2 is written: `scripts/hurwitz_zeta_generic/hurwitz_zeta_generic.hpp` (the algorithm once, on `hzg_double_word` and `hzg_native<T>`, with the
+choice of section 2), `test_hurwitz_zeta_generic.cpp`, and two sets of reference values (`hurwitz_zeta_mp_data.ipp`, seeds 6001 and 6002, 136 points, used to
+set the constant; `hurwitz_zeta_mp_data2.ipp`, seeds 6101 and 6102, 136 points, to validate it), 120 digits from arb at 800 bits, from `gen_mp_data.py`.
+
+Measured on Kaggle, `g++ -O2` and `clang++ -O2`, C++17, both with the same figures and "No errors detected":
+
+| Type | Working arithmetic | Set | Answered | Largest error over its estimate | Largest error over eps kappa (1 + abs(s) ln(abs(a) + terms + 1)) |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| `double` | double-word | the 220 + 24 points of the `double` test | all that the old test answered | within 4 eps, as before | |
+| `float` | `double` | the 220 points, as float | 182 of 220 (the others are refused: results out of the range of a float, or too much cancellation) | the largest error is 0.48 eps_float | |
+| `long double` | `long double` | calibration | 132 of 136 | 0.089 | 1.34 |
+| `long double` | `long double` | validation | 128 of 136 | 0.110 | 1.65 |
+| `cpp_bin_float_50` | itself | calibration | 132 of 136 | 0.287 | 4.31 |
+| `cpp_bin_float_50` | itself | validation | 132 of 136 | 0.339 | 5.09 |
+| `cpp_bin_float_100` | itself | calibration | 123 of 136 | 0.291 | 4.37 |
+| `cpp_bin_float_100` | itself | validation | 115 of 136 | 0.236 | 3.54 |
+
+The estimate of the native arithmetics, `15 eps_W kappa (1 + abs(s) ln(abs(a) + terms + 1)) + 0.55 eps_T`, held on all the answered points of both sets of every type (no error above
+its estimate). The constant 15 is about 3 times the largest ratio of the calibration (4.4), and the validation, on other points, reached 5.1 at most, so the margin there is 3 and not more.
+The first version of the estimate, a constant 1000 eps kappa, failed at 100 digits (error 1.26 of the estimate): the error of `exp(-s log(a + k))` grows with abs(s) ln(abs(a)), and the factor
+in the estimate is what accounts for it. A result outside the range of the type (overflow, or a modulus below the smallest normal number) is refused; before that, `float` returned infinities and zeros.
+
+What this does not show: the 3,000 points of the blind test of the double-word path were not rerun on the generic header (the table of 244 points was); there is no ulps heatmap of the generic
+header; the speed of `native<T>` and the cost of the template for the double-word path are not measured; the domains are those of `gen_mp_data.py` (Moderate, Large a, Near the pole, Real a,
+and Large s with Re s from -12), 136 points per set, so the refusal at large negative Re s for the multiprecision types is not covered; the Lerch and polylogarithm headers are not on the layer.
