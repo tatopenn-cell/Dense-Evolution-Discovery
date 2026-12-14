@@ -170,7 +170,8 @@ Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is ans
 - **Compiler.** Not `-ffast-math`. The tests ran on gcc and clang on one cloud machine; Microsoft Visual C++ was not tried, and `/fp:fast` would break the arithmetic.
 - **The samples.** The domains are uniform samples that the author chose, not a survey of the uses of the functions; the reference arb gave less than 60 bits for 277 of the 1,200 points of the Large a domain of the Lerch tests and these were dropped.
 - **Not in Boost.Math.** The headers are in this repository; nothing has been proposed to Boost.Math, whose issue 303 is only the motivation.
-- **Reading.** Johansson's paper [3] was read for Theorem 1 and its proof; the papers of the other formulas ([6], [7], [8]) are cited as their source and were not read for this paper.
+- **Prior work on the Lerch transcendent.** The uniform expansion of the branch `uniform_ml` is, in structure, Proposition 2.3 of Navas-Palencia [9], found after the code was written (it was checked against arb, not term by term against the paper); the same paper applies the Euler–Maclaurin formula to the Lerch transcendent with a rigorous remainder bound, for abs(log z) < 2 pi, which is a candidate for the region around abs(z) = 1 where Section 7 shows NaN, and was not tried here. For the Hurwitz function, Coffey [10] gives Borwein-type algorithms (a weighted sum of the terms (j + a)^(-s), with a polynomial of degree n) whose propositions are stated for Re s > 1 (Proposition 2) and Re s > 0 (Proposition 3), and Vepštas [11] finds the Euler–Maclaurin series "a clear performance winner" for the Hurwitz function; neither covers the region Re s < 0 where the sum refuses.
+- **Reading.** Johansson's paper [3] was read for Theorem 1 and its proof; the papers of the other formulas ([6], [7], [8]) are cited as their source and were not read for this paper; [9] was read in its Section 2.2, [10] in its Propositions 1 to 3 and [11] in its abstract and introduction.
 
 ## 9. Reproduction
 
@@ -186,3 +187,6 @@ All the files are in `scripts/hurwitz_zeta/` and `scripts/lerch_transcendent/` o
 6. A. Erdélyi, W. Magnus, F. Oberhettinger and F. G. Tricomi, Higher Transcendental Functions, Volume I, McGraw-Hill, 1953, Section 1.11 (the Lerch transcendent).
 7. H. Hasse, Ein Summierungsverfahren für die Riemannsche ζ-Reihe, Mathematische Zeitschrift 32 (1930) 458–464.
 8. NIST Digital Library of Mathematical Functions, Section 25.12 (the functional equation of the polylogarithm, used for the inversion formula).
+9. G. Navas-Palencia, Numerical methods and arbitrary-precision computation of the Lerch transcendent, arXiv:2302.05928, 2023.
+10. M. W. Coffey, An efficient algorithm for the Hurwitz zeta and related functions, Journal of Computational and Applied Mathematics 225 (2009) 338–346, doi 10.1016/j.cam.2008.07.040.
+11. L. Vepštas, An efficient algorithm for accelerating the convergence of oscillatory series, useful for computing the polylogarithm and Hurwitz zeta functions, arXiv:math/0702243, 2007; Numerical Algorithms 47 (2008).

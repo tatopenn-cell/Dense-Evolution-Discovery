@@ -25,12 +25,16 @@ BIB = [
     ("erdelyi1953", "book", {"author": r"Erd{\'e}lyi, A. and Magnus, W. and Oberhettinger, F. and Tricomi, F. G.", "title": "Higher Transcendental Functions, Volume {I}", "publisher": "McGraw-Hill", "year": "1953"}),
     ("hasse1930", "article", {"author": "Hasse, H.", "title": r"Ein {Summierungsverfahren} f{\"u}r die {Riemannsche} $\zeta$-{Reihe}", "journal": "Mathematische Zeitschrift", "volume": "32", "pages": "458--464", "year": "1930"}),
     ("dlmf2", "misc", {"title": "{NIST} Digital Library of Mathematical Functions, Section 25.12: the functional equation of the polylogarithm", "howpublished": r"\url{https://dlmf.nist.gov/25.12}", "year": "2026"}),
+    ("navas2023", "misc", {"author": "Navas-Palencia, G.", "title": "Numerical methods and arbitrary-precision computation of the Lerch transcendent", "howpublished": "arXiv:2302.05928", "year": "2023"}),
+    ("coffey2009", "article", {"author": "Coffey, M. W.", "title": "An efficient algorithm for the {Hurwitz} zeta and related functions", "journal": "Journal of Computational and Applied Mathematics", "volume": "225", "pages": "338--346", "year": "2009", "note": "doi 10.1016/j.cam.2008.07.040"}),
+    ("vepstas2008", "article", {"author": r"Vep{\v s}tas, L.", "title": "An efficient algorithm for accelerating the convergence of oscillatory series, useful for computing the polylogarithm and {Hurwitz} zeta functions", "journal": "Numerical Algorithms", "volume": "47", "year": "2008", "note": "arXiv:math/0702243"}),
 ]
 KEYS = [b[0] for b in BIB]
 
 SUP = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-"))
 SUB = dict(zip("₀₁₂₃₄₅₆₇₈₉ᵢ", "0123456789i"))
 SYM = {
+    "š": r"\v{s}",
     "Γ": r"$\Gamma$",
     "Φ": r"$\Phi$",
     "α": r"$\alpha$",
