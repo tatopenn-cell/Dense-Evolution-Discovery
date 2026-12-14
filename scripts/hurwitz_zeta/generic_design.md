@@ -1,0 +1,108 @@
+# Design: a type-agnostic `hurwitz_zeta` (draft, nothing of this is written yet)
+
+Status: design, 14 December 2026. Origin: John Maddock on boostorg/math#1716, "it would be good if we can maintain type-agnostic algorithms
+(ie not tied to double or double-double)". The pull request of 15 December is the `float`/`double` code as it is, opened as a draft; this note is the
+plan for the next step. No number in it is a result: the figures that follow from measurements are marked, and the constants that a new working
+arithmetic needs are to be measured again, not carried over.
+
+## 1. What depends on the type today
+
+`hurwitz_zeta.hpp` (378 lines) uses the double-word arithmetic through about a dozen operations, all on complex numbers: `dw_cadd`, `dw_csub`,
+`dw_cneg`, `dw_cmul`, `dw_cdiv`, `dw_creal` (a complex number times a real one), `dw_cabs`, `dw_cfrom` (from `std::complex<double>`),
+`dw_cfinite`, `dw_clog`, `dw_cexp`, and `dw_two_sum` once. Besides those, six things are tied to the double-word precision:
+
+| What | Where | Value now |
+| :--- | :--- | :--- |
+| the coefficients B_2j/(2j)! | table `hz_coef[61][2]` in hexadecimal double-word | j = 1 to 60 |
+| the number of terms of the series | `jmax` | 60 |
+| the stopping threshold of the series | `m <= 1e-33 |total|`, `1e-34` in `hz_phi` | about 10 u^2 |
+| the estimate of the error | `2e-29 kappa + 1.2e-16` | 1,600 u_dd kappa + 0.55 eps_double |
+| the refusal of a lost result | `kappa > 2^106` | every bit of the double-word lost |
+| the domain | `abs(s) <= 400`, N at most 6,000, tolerance 1e-10 | chosen for double |
+
+Everything else (the formula, the choice of N from abs(s), the split of the pole for abs(s - 1) < 0.5, the error policies) does not depend on the
+type.
+
+## 2. The layer: one algorithm, a working arithmetic
+
+The algorithm is written once as a template on a class `Ops` that says what a working number is and how it is added, multiplied, divided,
+exponentiated and logarithmed:
+
+```cpp
+// the contract of Ops (a sketch; every function is static)
+struct Ops {
+   using real = ...;                       // the working real number: double, double_word<double>, T
+   using complex = ...;                    // a pair {real re, im}; not std::complex, so that any type with exp, log, sin, cos, atan2 works
+   static constexpr int digits;            // the number of bits of the working precision (53, 106, digits of T)
+   static complex from(std::complex<double> z);          // an input, exactly
+   static complex add(complex, complex);   static complex sub(complex, complex);   static complex neg(complex);
+   static complex mul(complex, complex);   static complex div(complex, complex);   static complex scale(complex, real);
+   static complex exp(complex);            static complex log(complex);
+   static double abs(complex);             // a double, the modulus (for the tests and the index kappa)
+   static bool finite(complex);
+   static real bernoulli_coefficient(int j);              // B_2j / (2j)!
+};
+```
+
+The three working arithmetics, chosen from the result type `T` by a trait (`hurwitz_work<T>`):
+
+| Result type | Working arithmetic | Why |
+| :--- | :--- | :--- |
+| `float` | `native<double>` | a double has 29 bits more than a float, and those bits pay for the cancellation |
+| `double` | `double_word_ops` (the present code) | the only way to 32 digits with the hardware type |
+| `long double`, `cpp_bin_float_N`, and the other types with `digits > 53` | `native<T>` | the type is already as wide as it can be; no double-word of it exists |
+
+For the double-word arithmetic nothing changes: `double_word_ops` is the present code, with the functions of `double_word_functions.hpp`, and the existing tests
+must pass on it unchanged. `native<T>` writes the same operations with `T`: the complex numbers are a pair of `T` with the formulas `exp(re)(cos im + i sin im)` and
+`log(abs) + i atan2`, which need only `exp`, `log`, `sin`, `cos`, `atan2` and `hypot` of `T` (found by argument-dependent lookup, as the library does), and not
+`std::complex<T>`, which does not work for every multiprecision type.
+
+### Constants that follow the working precision
+
+With u the unit roundoff of the working arithmetic (2^-53 for `native<double>`, about 2^-106 for the double-word, 2^-digits for `native<T>`):
+
+- **The Bernoulli coefficients**: `native<T>` computes `bernoulli_b2n<T>(j) / factorial` (the library has them for any type, and a table that grows with the type);
+  the double-word table stays, because `bernoulli_b2n<double>` is not accurate to 32 digits. A test compares the table with the library values at higher precision.
+- **The number of terms** M: the first omitted term must be below `u |sum|`; the code already stops on that test, so `jmax` becomes a function of the digits
+  (the terms of the series decrease like `(s + 2j)^2 / (2 pi w)^2`, which fixes the N needed for a type with many digits). The cap on N (6,000 now) grows with the digits.
+- **The stopping threshold**: `10 u`, instead of the two literals.
+- **The estimate**: `c u kappa + 0.55 eps_T`, with the constant c *measured again on every working arithmetic*: it is 1,600 for the double-word (the largest ratio of
+  error to kappa measured on the calibration seeds was 6.1e-30, about 500 u, and the constant is about 3 times that), and nothing is known for `native<double>` or `native<T>` until they are run
+  against reference values. Until then the estimate for them is a guess and must be marked as such.
+- **The refusal**: `kappa > 1/u`.
+- **The default tolerance**: 1e-10 for `float` and `double` (as now); for the other types `eps_T^0.6` is proposed (4e-10 for double, so it matches), to be discussed.
+- **The domain**: `abs(s) <= 400` is a limit of the double range (terms up to `1e308`); for the other types the range of `T` decides, and the code tests the
+  finite-ness of the terms as it does now.
+
+### The errors and the policies
+
+Unchanged: domain error (`Re a <= 0`, `abs(s)` beyond the domain), pole error (`s = 1`), evaluation error for the refusals, through the policies of the library. `native<T>` of a type with
+no NaN (`has_quiet_NaN` false) must raise the evaluation error and return what the policy says; this has to be tested with a type of that kind.
+
+## 3. What has to be tested, in this order
+
+1. **The double-word path does not change**: the existing tests and the blind test (3,000 points) give the same counts and the same largest errors.
+2. **`native<double>`** against the double-word results on the blind points: the error is of the order of `kappa 1e-16`, and the estimate with a calibrated c holds; the region where it
+   answers is much smaller (at the tolerance 1e-10 and a constant c between 1 and 1,600, the largest kappa that is answered is between 10^3 and 10^6, to be measured), and that is the expected price.
+3. **`float`** (through `native<double>`): ulps heatmap and blind points against arb.
+4. **`long double`**, **`cpp_bin_float_50`** and **`cpp_bin_float_100`** against arb at 800 bits, on fewer points (the multiprecision evaluation is slow): the coefficient c calibrated on one set of seeds
+   and tested on another, as for the double-word.
+5. **The ulps heatmaps** for `float` and `double`, and one for `cpp_bin_float_50` at its own ulp.
+6. **A type with no NaN** and a type without `fma` or `hypot` of its own, to see that the layer asks for nothing more than what the contract says.
+
+## 4. What is not decided, or not known
+
+- **Speed**: `native<T>` for a multiprecision type is slower than the double-word by the cost of the type; not measured. The cost of the generic layer for the double-word path (a template
+  with no virtual call should cost nothing) has to be shown, not assumed.
+- **Accuracy of `exp` and `log` of a multiprecision type** at the points where they matter here (exp of a large argument, log near 1): the library's functions are
+  accurate to a few ulps of the type, which is the `u kappa` of the estimate, but the index kappa of the terms is computed with them; it is a measurement to make, not a given.
+- **Whether `native<double>` is worth having** next to the double-word (it answers fewer points, and the result is not better than the double-word's): it exists for `float`, and might be refused
+  for `double` by a policy.
+- **The place of the layer**: `hurwitz_zeta.hpp` (as detail) or a header of its own; the double-word functions are already one header in `tools/`.
+- **The Lerch transcendent and the polylogarithm** are not part of this: their selector uses double constants and a double-word Hasse series, and would need the same treatment after this one.
+
+## 5. Prior art noted from the issue
+
+Vepštas (arXiv:math/0702243) compares the Euler–Maclaurin series with a Borwein-type acceleration for the Hurwitz zeta function and finds the first "a clear performance winner",
+and his Borwein-type algorithm for the polylogarithm (region abs(z^2/(z-1)) < 4) is a candidate for the polylogarithm follow-up. Coffey (J. Comput. Appl. Math. 225, 2009, doi 10.1016/j.cam.2008.07.040) was
+not read (no access).
