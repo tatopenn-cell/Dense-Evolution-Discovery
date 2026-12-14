@@ -238,7 +238,9 @@ struct hzg_native
    static int max_terms()
    {
       const int digits = std::numeric_limits<T>::digits;
-      return (std::min)(static_cast<int>(max_bernoulli_b2n<T>::value), 40 + digits / 2);
+      // max_bernoulli_b2n<T>::value is the size of the table that Boost has precomputed, not a limit of bernoulli_b2n<T>(k), which goes on beyond it
+      // (from the tangent numbers); using it here kept cpp_bin_float_200 at 17 terms, with which the sum does not converge
+      return 40 + digits / 2;
    }
    static double eps_w()
    {

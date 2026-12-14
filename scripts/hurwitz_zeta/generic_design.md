@@ -201,3 +201,17 @@ and the function answers NaN, all with a between 0.01 and 2.85 and s between -9.
 
 Test of the five types, after the correction: "No errors detected" with `g++` and `clang++` (`-O2`); `float`: 12 points of the table overflow, 26 underflow (a policy that ignores the error gives 0), and 182 of 220 are answered with an error of at most 0.48 eps.
 
+## 10. 200 digits, and a defect of the cap on the Bernoulli terms (15 December 2026)
+
+Christopher Kormanyos asked on the issue that the new functions work with multiprecision types, tested up to about 30 to 200 digits. The first run at 200 digits (`cpp_bin_float<200>`, 136 new points of the seeds 6201 and 6202, arb at 1365 bits and 230 digits, `test_hurwitz_zeta_200.cpp`) answered 8 points and refused 128, every refusal a status 3 (evaluation failed) with 0 terms. The cause was in the header: the number of Euler-Maclaurin terms was `min(max_bernoulli_b2n<T>::value, 40 + digits / 2)`, and `max_bernoulli_b2n<T>::value` is the size of the table of Bernoulli numbers that Boost has precomputed (17 for this type), not a limit of `bernoulli_b2n<T>(k)`, which goes on beyond the table. The cap is now `40 + digits / 2`.
+
+| Type | Points | Answered before | Answered now | Above the estimate | Largest error over the estimate |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `cpp_bin_float_50`, calibration (seeds 6001, 6002) | 136 | 132 | 135 | 0 | 0.29 |
+| `cpp_bin_float_50`, validation (6101, 6102) | 136 | 132 | 135 | 0 | 0.35 |
+| `cpp_bin_float_100`, calibration | 136 | 123 | 136 | 0 | 0.29 |
+| `cpp_bin_float_100`, validation | 136 | 115 | 136 | 0 | 0.34 |
+| `cpp_bin_float_200`, new seeds (6201, 6202) | 136 | 8 | 136 | 0 | 0.32 |
+
+`long double` (132 and 128 answered) and `float` are unchanged, and the whole test passes with `g++` and `clang++` (`-O2`). At 200 digits one point takes 107 ms (the time of the whole call, with the Bernoulli numbers computed on the first call). Not tested: `mpfr_float` and `gmp_float`; more than 200 digits; the points with Re s below -20 (the Large s domain was added only above -12, as for the other types).
+
