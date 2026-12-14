@@ -312,15 +312,46 @@ inline lp_result lp_hasse(std::complex<double> z, std::complex<double> s, double
    return {value, 1e-27 * kappa + 2.0 * lp_eps, kappa, n + 1, 3, true};
 }
 
+// The Mittag-Leffler form of the scaled Eulerian polynomial: sum over j of (c / (L + 2 pi i j))^(k+1), c = w - 1, L = log w. The terms with
+// abs(j) <= jmax are added; the tail over abs(j) > jmax, which goes as j^(-k-1) and is 1e-13 of the result for k = 2 with jmax = 80, is closed
+// by the Euler-Maclaurin formula, for each of the two signs sigma of j:
+//
+//    sum_{j > J} g(j) = int_J^inf g - g(J)/2 - sum_{m=1}^{3} B_2m/(2m)! g^(2m-1)(J),  g(t) = c^n (L + sigma 2 pi i t)^(-n),  n = k + 1,
+//    int_J^inf g = c^n u^(1-n) / (sigma 2 pi i (n - 1)),  g^(m)(J) = c^n (-1)^m n (n+1) ... (n+m-1) (sigma 2 pi i)^m u^(-n-m),  u = L + sigma 2 pi i J.
+//
+// With jmax = 20 the result agrees with the sum to j = 8000 to 1e-20 (uniform_ml_tail_em.py).
 inline std::complex<double> lp_eulerian_scaled_ml(int k, std::complex<double> w, int jmax)
 {
    const std::complex<double> log_w = std::log(w), wm1 = w - 1.0;
    const double pi = 3.14159265358979323846;
-   std::complex<double> total = std::pow(wm1 / log_w, k + 1);
+   const int n = k + 1;
+   std::complex<double> total = std::pow(wm1 / log_w, n);
    for (int j = 1; j <= jmax; ++j)
    {
-      total += std::pow(wm1 / (log_w + std::complex<double>(0, 2 * pi * j)), k + 1);
-      total += std::pow(wm1 / (log_w - std::complex<double>(0, 2 * pi * j)), k + 1);
+      total += std::pow(wm1 / (log_w + std::complex<double>(0, 2 * pi * j)), n);
+      total += std::pow(wm1 / (log_w - std::complex<double>(0, 2 * pi * j)), n);
+   }
+   const std::complex<double> cn = std::pow(wm1, n);
+   const double b2m[3] = {1.0 / 6.0 / 2.0, -1.0 / 30.0 / 24.0, 1.0 / 42.0 / 720.0};
+   for (int sg = 1; sg >= -1; sg -= 2)
+   {
+      const std::complex<double> ti(0, sg * 2 * pi);
+      const std::complex<double> u = log_w + ti * static_cast<double>(jmax);
+      const std::complex<double> upn = std::pow(u, -n);
+      std::complex<double> t = cn * std::pow(u, 1 - n) / (ti * static_cast<double>(n - 1)) - 0.5 * cn * upn;
+      double rising = n; // n (n+1) ... (n + m - 1) for m = 1, 3, 5
+      std::complex<double> tm = ti, um = upn / u;
+      for (int m = 1; m <= 3; ++m)
+      {
+         t += b2m[m - 1] * cn * rising * tm * um;
+         for (int q = 0; q < 2; ++q)
+         {
+            rising *= (n + 2 * m - 1 + q);
+            tm *= ti;
+            um /= u;
+         }
+      }
+      total += t;
    }
    return total / w;
 }
@@ -346,7 +377,7 @@ inline lp_result lp_uniform_ml(std::complex<double> z, std::complex<double> s, d
    {
       rk *= r;
       const double sign = (k % 2 == 1) ? -1.0 : 1.0;
-      const std::complex<double> term = sign * p[k] * (rk / std::pow(a, k)) * lp_eulerian_scaled_ml(k, w, 80);
+      const std::complex<double> term = sign * p[k] * (rk / std::pow(a, k)) * lp_eulerian_scaled_ml(k, w, 20);
       total += term;
       if (std::abs(term) <= 1e-17 * std::abs(total))
       {

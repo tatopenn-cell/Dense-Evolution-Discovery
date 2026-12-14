@@ -196,7 +196,7 @@ Blind test against arb at 800 bits on points that no constant was fitted to (see
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Moderate | 450 | 189 (42.0 %) | 261 | **0** | **0** | 0.1 ms |
 | Large s | 450 | 182 (40.4 %) | 268 | **0** | **0** | 0.1 ms |
-| Large a | 349 | 325 (93.1 %) | 24 | **0** | **0** | 0.04 ms |
+| Large a | 349 | 325 (93.1 %) | 24 | **0** | **0** | 0.02 ms |
 | Polylog, with inversion | 450 | 363 (80.7 %) | 87 | **0** | **0** | 0.2 ms |
 
 | Domain | Branch | Points | Largest error | Median error |
@@ -209,7 +209,7 @@ Blind test against arb at 800 bits on points that no constant was fitted to (see
 | Large s | `hasse_dd` | 85 | 1.4e-16 | 0 |
 | Large a | `direct` | 103 | 9.0e-14 | 1.1e-14 |
 | Large a | `hasse_dd` | 53 | 0 | 0 |
-| Large a | `uniform_ml` | 169 | 1.9e-11 | 9.3e-13 |
+| Large a | `uniform_ml` | 169 | 9.0e-14 | 5.8e-15 |
 | Polylog | `direct` | 106 | 2.8e-13 | 2.5e-16 |
 | Polylog | `erdelyi` | 7 | 4.3e-16 | 2.7e-16 |
 | Polylog | `hasse_dd` | 77 | 2.2e-16 | 7.3e-17 |
@@ -234,6 +234,18 @@ Polylogarithm domain, 450 points per set, against arb at 800 bits, `g++ -O2`:
 On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map.
 
 The "Answered before" column is the number answered minus the points of `vepstas`, because the branch is tried only when the others have failed; the Polylog line of the table of seeds 9301 to 9303 above (363 of 450) is without this branch. The code, the points and the grid are in `scripts/lerch_transcendent/` (`lerch_phi.hpp`, `cpp_lerch_blind_points_with_vepstas.csv` (9301 to 9303), `polylog_points_9401.csv`, `polylog_points_9501.csv`, `cpp_lerch_map.cpp`, `map_plot.py`).
+
+### The branch `uniform_ml` in C++: the tail of its sum
+
+The branch `uniform_ml` in C++ was not accurate to machine precision (largest error 1.9e-11, median 9.3e-13 on the seeds 9301 to 9303). The source was found by computing the same algorithm in mpmath (`uniform_ml_truncation_check.py`): the error is the tail of the Mittag-Leffler sum over j, cut at j = 80, which goes as j^(-k-1) and is the largest for k = 2; it falls by 1,000 for every factor 10 in the cut (4.4e-14, 4.5e-17, 3.9e-20 for j = 80, 800 and 8000 on one point) while stopping the sum over k at 1e-17 or running it to k = 40 changes nothing. The tail is now closed with the Euler–Maclaurin formula (three correction terms, formulas in the comment of `lp_eulerian_scaled_ml`; `uniform_ml_tail_em.py`: 1e-20 against `lerchphi` at 40 digits with the sum cut at j = 20), so the sum has four times fewer terms. In C++ against arb, Large a, three sets of seeds (150 points per seed; the first is the one of the table above):
+
+| Seeds | Points of `uniform_ml` | Largest error | Median error | Wrong | Above the estimate | Time per point (domain) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9301-9303 | 169 | 9.0e-14 | 5.8e-15 | **0** | **0** | 0.02 ms |
+| 9401-9403 | 152 | 5.3e-14 | 6.8e-15 | **0** | **0** | 0.01 ms |
+| 9501-9503 | 155 | 6.1e-14 | 5.6e-15 | **0** | **0** | 0.01 ms |
+
+The error is now that of the double-precision products of the terms, the same size as that of the `direct` branch (median 1e-14). The estimate of the branch is still the constant 3e-11, which is 300 times the largest error seen; it has not been lowered, because the selector compares estimates and lowering it moves points between branches. Not in the tables above: the rows for `uniform_ml` of the table of Python and of the table of branches (1.9e-11) are those measured before this change. The points are in `scripts/lerch_transcendent/large_a_points_9301.csv`, `_9401.csv` and `_9501.csv`.
 
 ### The Python program
 
