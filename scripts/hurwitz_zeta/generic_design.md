@@ -163,5 +163,21 @@ second column of each cell). `float` and `long double` and `double` are repeated
 
 What these numbers say and do not say: the double-word costs 5 to 15 times the native `long double` on the same points (it gives 32 digits and the `long double` 19), and more than 20 times the `float` path; the multiprecision types are
 thousands of times slower (50 digits: 5 to 23 milliseconds a point; 100 digits: about half a second), which is the cost of the type and not of the algorithm. The refusals change the time: a type that refuses a point may have run the series
-to the cap before refusing. The comparison of the generic header with the old one on the same points for `double` is in the next section (it is a separate run).
+to the cap before refusing. The comparison of the generic header with the old one on the same points for `double` is in section 8 (it is a separate run, on 300 points per domain).
+
+## 8. The generic header against the old one, for `double`, on the same points (14 December 2026, night)
+
+`time_double.cpp`, compiled twice (`-DOLD_HEADER` for the header of the pull request, and without it for the generic one), `g++ -std=c++17 -O2`, the first 300 points of every domain (the draws of seeds 5801 to 5803, 100 per seed, without the
+reference values), one thread, every point evaluated 10 times, the two programs run alternately 5 times on the same cloud machine; the median of the 5 runs, in microseconds per point:
+
+| Domain | Old header | Generic header | Generic over old | Points refused (the same in both) |
+| :--- | ---: | ---: | ---: | ---: |
+| Moderate | 62.7 | 61.3 | 0.98 | 2 |
+| Large s | 466 | 460 | 0.99 | 90 |
+| Large a | 54.5 | 53.1 | 0.97 | 0 |
+| Near the pole | 61.8 | 61.4 | 0.99 | 0 |
+| Real a | 43.7 | 44.0 | 1.01 | 0 |
+
+The generic header takes the same time as the old one for `double` (within 3 %, which is the spread of the runs: the maximum of the runs of the old header is up to 26 % above its median in one domain), and refuses the same points. The template layer costs nothing that this measurement can see.
+This is one machine and one compiler (`g++ -O2`); clang and the optimisation levels `-O0` and `-O3` were not timed.
 
