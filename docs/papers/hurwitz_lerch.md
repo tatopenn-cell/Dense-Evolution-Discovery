@@ -88,7 +88,7 @@ The estimates are ε κ (4 + |s| ln(a + K) + K) for `direct` (ε = 2.2e-16, K th
 
 ![The branch chosen by the Python version of lerch_phi in the z plane for Φ(z, 2.5 + i, 1.5) and for Li_s(z), s = 2.5 + i, and the relative error against arb at 800 bits; the grey (white in the lower row) area is NaN](assets/hurwitz_lerch/region_map.png)
 
-*Figure 1. The regimes of the selector and the error on one slice of the arguments (s = 2.5 + i, a = 1.5 for Φ, a = 1 for Li_s). The map is made with the Python version, which has the same selector as the C++ header; the grey area is NaN. Hasse's series (orange) answers on a lens to the left of the unit circle, the direct series (blue) on abs(z) ≤ 0.72, the Erdélyi expansion (green) around z = 1, the inversion (red) outside the unit circle for the polylogarithm only, and the cut [1, ∞) is NaN. In the lower row the relative error is mostly between 1e-17 and 1e-15.*
+*Figure 1. The regimes of the selector and the error on one slice of the arguments (s = 2.5 + i, a = 1.5 for Φ, a = 1 for Li_s). The map is made with the Python version, which has the same selector as the C++ header; the grey area is NaN. Hasse's series (orange) answers on a lens to the left of the unit circle, the direct series (blue) on abs(z) ≤ 0.72, the Erdélyi expansion (green) around z = 1, the inversion (red) outside the unit circle for the polylogarithm only, and the cut [1, ∞) is NaN. In the lower row the relative error is mostly between 1e-17 and 1e-15. The grey wedges beside the disc around z = 1 in the lower row are the ones that the sixth branch, `vepstas`, answers in C++: the map of the C++ version with that branch is below, in the Results, in the paragraph "The sixth branch of the polylogarithm".*
 
 ## 6. Results
 

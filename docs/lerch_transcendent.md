@@ -4,6 +4,8 @@ The Lerch transcendent Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0, 
 
 ![The branch chosen by lerch_phi in the z plane for Φ(z, 2.5 + i, 1.5) and for Li_s(z), s = 2.5 + i, and the relative error against arb at 800 bits; the grey area is NaN](assets/lerch_transcendent/region_map.png)
 
+*The map is made with the Python version. The grey wedges beside the disc around z = 1 in the polylogarithm row are the ones that the branch `vepstas` answers in C++: the map of the C++ version with that branch is further down, in the section [The branch `vepstas` of the polylogarithm (C++)](#the-branch-vepstas-of-the-polylogarithm-c).*
+
 On uniform samples against arb at 800 bits (4,523 points with a reference) the method gave **no wrong answer** and no answer with an error above its own estimate. For Φ it answers 43 % to 94 % of the points, and about half of the disc abs(z) ≤ 3 is NaN. For the polylogarithm the inversion formula (Step 5) raises the share of answered points from 49 % to 84 % on the same 1,200 points (Results and Limits).
 
 ## Step 1: the series and where it fails
