@@ -134,3 +134,34 @@ in the estimate is what accounts for it. A result outside the range of the type 
 What this does not show: the 3,000 points of the blind test of the double-word path were not rerun on the generic header (the table of 244 points was); there is no ulps heatmap of the generic
 header; the speed of `native<T>` and the cost of the template for the double-word path are not measured; the domains are those of `gen_mp_data.py` (Moderate, Large a, Near the pole, Real a,
 and Large s with Re s from -12), 136 points per set, so the refusal at large negative Re s for the multiprecision types is not covered; the Lerch and polylogarithm headers are not on the layer.
+
+## 7. The blind test of the double-word path on the generic header, and the time per point (14 December 2026, night)
+
+**The 3,000 points** of the blind test of the Hurwitz function (seeds 5801 to 5803, 200 points per domain and seed, arb at 800 bits), with the old header (the one of the pull request) and the generic one, compiled with
+`g++ -std=c++17 -O2` and run three times each on the same machine: the same counts and the same largest errors, in every run, as the old header gave before.
+
+| Domain | Points | Answered | NaN | Wrong | Largest error | Above 1e-15 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 600 | 598 | 2 | **0** | 1.1e-15 | 1 |
+| Large s | 600 | 410 | 190 | **0** | 3.9e-12 | 15 |
+| Large a | 600 | 600 | 0 | **0** | 0 | 0 |
+| Near the pole | 600 | 600 | 0 | **0** | 0 | 0 |
+| Real a | 600 | 600 | 0 | **0** | 0 | 0 |
+
+The point of each of the 3,000 evaluations is in `cpp_blind_generic_points_5801-5803.csv`. The double-word path of the generic header is the old code, and the blind test says that it behaves in the same way.
+
+**The time per point** of the generic header, in microseconds, on the first 100 points of every domain of that test (one thread, the cloud machine; `time_generic.cpp`; the points that a type refuses are timed too, and the number of refusals is in the
+second column of each cell). `float` and `long double` and `double` are repeated 20 times and averaged; the multiprecision types are run once:
+
+| Type (working arithmetic) | Moderate | Large s | Large a | Near the pole | Real a |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `float` (`double`) | 2.6 (4 refused) | 5.7 (76) | 1.9 (39) | 2.3 (0) | 1.8 (2) |
+| `double` (double-word) | 66 (1) | 657 (33) | 55 (0) | 69 (0) | 48 (0) |
+| `long double` (itself) | 9.0 (7) | 23 (42) | 9.4 (0) | 4.4 (0) | 7.0 (1) |
+| `cpp_bin_float_50` | 23,000 (3) | 211,000 (41) | 4,700 (0) | 8,700 (0) | 6,800 (0) |
+| `cpp_bin_float_100` | 655,000 (27) | 747,000 (45) | 565,000 (4) | 605,000 (0) | 486,000 (11) |
+
+What these numbers say and do not say: the double-word costs 5 to 15 times the native `long double` on the same points (it gives 32 digits and the `long double` 19), and more than 20 times the `float` path; the multiprecision types are
+thousands of times slower (50 digits: 5 to 23 milliseconds a point; 100 digits: about half a second), which is the cost of the type and not of the algorithm. The refusals change the time: a type that refuses a point may have run the series
+to the cap before refusing. The comparison of the generic header with the old one on the same points for `double` is in the next section (it is a separate run).
+
