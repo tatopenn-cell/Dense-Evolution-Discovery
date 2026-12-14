@@ -459,7 +459,9 @@ inline lp_result lp_inversion(std::complex<double> s, std::complex<double> z, do
 // where eps is negligible for abs(z^2/(z - 1)) < 4. The binomial coefficients cost about n bits of the working precision, which is why it is
 // computed in double-word arithmetic (106 bits): with n up to 80 it keeps about 26 bits at the worst, and the cancellation index kappa of the
 // terms (with the absolute values of the binomial terms) tells how many are left. n runs over a list; a value is accepted when it agrees with
-// the one for n + 5 to 1e-12 (a check of the truncation, not a bound) and 2e-29 kappa + 1.2e-16 + (that difference) is at most tol. Returns Li_s(z), not
+// the one for n + 5 to 1e-12 (a check of the truncation, not a bound) and 1e-27 kappa + 1.2e-16 + (that difference) is at most tol. The
+// constant 1e-27 is 3.8 times the largest error over kappa seen on the points with a large kappa (2.6e-28, at kappa 1.8e15: the first blind
+// set gave an error 6.8 times its estimate with 2e-29), and was validated on another set of seeds. Returns Li_s(z), not
 // Phi: the caller does not multiply by z.
 inline lp_result lp_vepstas(std::complex<double> s, std::complex<double> z, double tol)
 {
@@ -552,7 +554,7 @@ inline lp_result lp_vepstas(std::complex<double> s, std::complex<double> z, doub
       const std::complex<double> a = hz_to_double(v1), b = hz_to_double(v2);
       // the estimate has the difference between n and n + 5 in it, which is the truncation error of the value for n and an upper estimate of the one for n + 5
       const double diff = std::abs(a - b) / std::abs(b);
-      const double est = 2e-29 * k1 + 1.2e-16 + diff;
+      const double est = 1e-27 * k1 + 1.2e-16 + diff;
       if (diff <= 1e-12 && est <= tol)
       {
          return {b, est, k1, n + 5, 6, true};

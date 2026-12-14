@@ -217,6 +217,24 @@ Blind test against arb at 800 bits on points that no constant was fitted to (see
 
 The share of answered points is the same as in the Python tables (42 %, 40 %, 93 % and 81 % against 49 %, 43 %, 94 % and 84 %; the seeds are different, and the polylog domain has 450 points here against 1,200). The branch `erdelyi` answers only 14 points of 1,699 because its region is small, so the gamma and Hurwitz coefficients of that branch are tested by 14 points; the inversion, which uses the same gamma and a Hurwitz zeta of complex argument, by 173. The largest errors are those of the Python version (inversion 4.3e-12 against 9.0e-12). After the Hurwitz header was moved to the arithmetic of `compensated_arithmetic.hpp` of Boost.Math (the sloppy double-word operations, in place of its own copy), the same 1,699 points were run again with the same three compilers: the counts and the largest errors of every branch are the same as above. The points and the error of each point (of the first run) are in `cpp_lerch_blind_points_9301-9303.csv`. The remainder of the Euler–Maclaurin formula of the Hurwitz zeta function, evaluated at the number of terms that the code used, is below 3e-23 of the value with the bound of Johansson (arXiv:1309.2877, Theorem 1) for the moderate, large-s, near-pole and real-a points, and for the points with large abs(a) the bound of the paper is crude (above 1.2e-16 for 3 of 117 points); a tighter bound that follows from its proof for complex a is below 3e-21 of the value on all five domains, except 7 of 593 points where the theorems do not apply and the remainder was measured (the paper [Hurwitz and Lerch](papers/hurwitz_lerch.md), Section 4).
 
+### The branch `vepstas` of the polylogarithm (C++)
+
+The polylogarithm has a sixth branch in C++, `vepstas`: the Borwein-type formula of Vepštas (arXiv:math/0702243, formula 5.1), Li_s(z) = Σ_{k=1}^{n} z^k k^(-s) + (1 - z)^(-n) Σ_{k=n+1}^{2n} z^k k^(-s) Σ_{j=0}^{2n-k} C(n, j) (-z)^j, valid for abs(z²/(z - 1)) < 4. The binomial coefficients cost about n bits, so it is computed in double-word arithmetic (106 bits), with n from 10 to 85. It is tried only when the other branches have failed, so no answer that existed before changes. A value is accepted when the values for n and n + 5 agree to 1e-12, and the estimate is 1e-27 κ + 1.2e-16 plus that difference. The constant 1e-27 comes from the points of the seeds 9401 to 9403 (the largest error over κ was 2.6e-28, at κ = 1.8e15; with the first constant, 2e-29, one point of those had an error 6.8 times its estimate) and was then tested on the seeds 9501 to 9503, which no constant was fitted to.
+
+Polylogarithm domain, 450 points per set, against arb at 800 bits, `g++ -O2`:
+
+| Seeds | Answered before | Answered with `vepstas` | NaN | Wrong | Above the estimate | Points of `vepstas` | Largest error of `vepstas` | Time per point |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9301-9303 (where it was written) | 363 (80.7 %) | 411 (91.3 %) | 39 | **0** | **0** | 48 | 6.0e-14 | 0.21 ms |
+| 9401-9403 (where the constant was set) | 375 (83.3 %) | 424 (94.2 %) | 26 | **0** | **0** | 49 | 4.6e-13 | 0.19 ms |
+| 9501-9503 (blind) | 369 (82.0 %) | 414 (92.0 %) | 36 | **0** | **0** | 45 | 1.1e-13 | 0.23 ms |
+
+![The branch chosen by the C++ lerch_phi for Li_s(z), s = 2.5 + i, with the branch vepstas, and the relative error against arb](assets/lerch_transcendent/polylog_map_cpp_vepstas.png)
+
+On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map.
+
+The "Answered before" column is the number answered minus the points of `vepstas`, because the branch is tried only when the others have failed; the Polylog line of the table of seeds 9301 to 9303 above (363 of 450) is without this branch. The code, the points and the grid are in `scripts/lerch_transcendent/` (`lerch_phi.hpp`, `cpp_lerch_blind_points_with_vepstas.csv` (9301 to 9303), `polylog_points_9401.csv`, `polylog_points_9501.csv`, `cpp_lerch_map.cpp`, `map_plot.py`).
+
 ### The Python program
 
 Save as `lerch_phi.py` (needs `python-flint` for the coefficients of `erdelyi`, nothing else).
