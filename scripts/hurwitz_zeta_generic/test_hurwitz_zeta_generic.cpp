@@ -29,7 +29,9 @@ using boost::math::hurwitz_zeta_near_one;
 
 using ignore_all = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>,
                                                  boost::math::policies::pole_error<boost::math::policies::ignore_error>,
-                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>>;
+                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>,
+                                                 boost::math::policies::overflow_error<boost::math::policies::ignore_error>,
+                                                 boost::math::policies::underflow_error<boost::math::policies::ignore_error>>;
 
 namespace {
 
@@ -71,7 +73,7 @@ void test_double_table()
 void test_float_table()
 {
    const float eps = std::numeric_limits<float>::epsilon();
-   int answered = 0;
+   int answered = 0, out_of_range = 0, underflow = 0;
    double worst = 0;
    for (const auto& row : hurwitz_zeta_data)
    {
@@ -83,8 +85,15 @@ void test_float_table()
          continue;
       }
       const std::complex<float> v = hurwitz_zeta(s, a, ignore_all());
-      if (std::isnan(v.real()))
+      if (!std::isfinite(v.real()) || !std::isfinite(v.imag()))
       {
+         ++out_of_range;
+         continue;
+      }
+      if (v.real() == 0.0 && v.imag() == 0.0)
+      {
+         // the modulus is below the smallest normal float: the underflow error, which a policy that ignores it answers with 0
+         ++underflow;
          continue;
       }
       ++answered;
@@ -93,7 +102,7 @@ void test_float_table()
       CHECK_LE(rel, 2.0 * eps);
    }
    CHECK_GE(answered, 100);
-   std::cout << "FLOAT answered " << answered << " of " << sizeof(hurwitz_zeta_data) / sizeof(hurwitz_zeta_data[0]) << ", largest relative error over eps " << worst / eps << "\n";
+   std::cout << "FLOAT overflow error " << out_of_range << ", underflow error (0) " << underflow << ", answered " << answered << " of " << sizeof(hurwitz_zeta_data) / sizeof(hurwitz_zeta_data[0]) << ", largest relative error over eps " << worst / eps << "\n";
 }
 
 template <class T, std::size_t N>

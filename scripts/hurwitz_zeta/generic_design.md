@@ -181,3 +181,23 @@ reference values), one thread, every point evaluated 10 times, the two programs 
 The generic header takes the same time as the old one for `double` (within 3 %, which is the spread of the runs: the maximum of the runs of the old header is up to 26 % above its median in one domain), and refuses the same points. The template layer costs nothing that this measurement can see.
 This is one machine and one compiler (`g++ -O2`); clang and the optimisation levels `-O0` and `-O3` were not timed.
 
+## 9. Overflow and underflow of the result, and the ulps heatmaps of the generic header (14 December 2026, night)
+
+**A defect found by the heatmap of `float`.** The first heatmap of `float` (`hurwitz_real_float`) had 6,682 pixels of "mishandled out-of-range result": for a small and s between 19 and 30 the true value (about a^(-s), up to 1e60)
+is beyond the range of a `float`, and the function returned NaN with an evaluation error. The convention of Boost.Math is the overflow error (an infinity with a policy that ignores it, an exception by default), and the underflow error
+for a modulus below the smallest normal number (0 with a policy that ignores it). The header now does that (`status` 4 and 5 of `hzg_result`). With it, the same map has 3,298 pixels of overflow handled, 3,376 of underflow handled and none mishandled.
+
+The heatmaps of the generic header, 120,000 pixels each, same regions and same reference as before:
+
+| Map | Pixels above 1/2 ulp | Above the conditioning envelope | NaN where the value is finite | Mishandled | Worst error |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `double`, zeta(s, a) real | 1,233 | 64 | 1 | 0 | 351.7 ulps at a = 0.484, s = -9.93 |
+| `double`, \|zeta(s, 1)\| | 31,111 | 21,947 | 0 | 0 | 7.3 ulps |
+| `double`, \|zeta(s, 0.3125 + 0.8125 i)\| | 31,327 | 752 | 0 | 0 | 8.2 ulps |
+| `float`, zeta(s, a) real | 1,852 | 370 | 7,309 (6.1 %) | 0 | 12.5 ulps at a = 2.43, s = -9 |
+
+The three maps of `double` have the same numbers as those of the header of the pull request: the double-word path is unchanged. The map of `float` shows what `float` refuses: 7,309 pixels where the value is a finite `float`
+and the function answers NaN, all with a between 0.01 and 2.85 and s between -9.9 and -3.7 (a strip of small a and negative s, where the cancellation index is large for the arithmetic of the `float` path). The files are in `maps/`.
+
+Test of the five types, after the correction: "No errors detected" with `g++` and `clang++` (`-O2`); `float`: 12 points of the table overflow, 26 underflow (a policy that ignores the error gives 0), and 182 of 220 are answered with an error of at most 0.48 eps.
+

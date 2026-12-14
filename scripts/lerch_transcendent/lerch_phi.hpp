@@ -17,6 +17,7 @@
 //   hasse_dd    Hasse's series in w = -z / (1 - z), abs(w) <= 0.72, a real                              (double-double)
 //   uniform_ml  a uniform expansion for large a, a >= 250 and abs(s) <= 0.25 a                         (double)
 //   inversion   the polylogarithm (a = 1) for abs(z) > 1 from Li_s(1/z) and a Hurwitz zeta of complex second argument
+//   vepstas     the polylogarithm (a = 1) by the Borwein-type formula of Vepstas for abs(z^2/(z - 1)) < 4, in double-word arithmetic, tried when the others have failed
 //
 // When no branch has an estimate at most 1e-10 the function raises an evaluation error (NaN with a policy that does not
 // throw); there is no fallback to a slower evaluation, and no multiprecision library is used: the coefficients of the branches
@@ -53,7 +54,7 @@ struct lp_result
    double est;
    double kappa;
    int terms;
-   int branch; // 0 none, 1 direct, 2 erdelyi, 3 hasse_dd, 4 uniform_ml, 5 inversion
+   int branch; // 0 none, 1 direct, 2 erdelyi, 3 hasse_dd, 4 uniform_ml, 5 inversion, 6 vepstas
    bool ok;
 };
 
@@ -451,6 +452,115 @@ inline lp_result lp_inversion(std::complex<double> s, std::complex<double> z, do
    return {total, est, kappa, sub.terms, 5, true};
 }
 
+// The Borwein-type formula of Vepstas (arXiv:math/0702243, formula 5.1) for the polylogarithm,
+//
+//    Li_s(z) = sum_{k=1}^{n} z^k k^(-s) + (1 - z)^(-n) sum_{k=n+1}^{2n} z^k k^(-s) sum_{j=0}^{2n-k} C(n, j) (-z)^j + eps(s, z),
+//
+// where eps is negligible for abs(z^2/(z - 1)) < 4. The binomial coefficients cost about n bits of the working precision, which is why it is
+// computed in double-word arithmetic (106 bits): with n up to 80 it keeps about 26 bits at the worst, and the cancellation index kappa of the
+// terms (with the absolute values of the binomial terms) tells how many are left. n runs over a list; a value is accepted when it agrees with
+// the one for n + 5 to 1e-12 (a check of the truncation, not a bound) and 2e-29 kappa + 1.2e-16 + (that difference) is at most tol. Returns Li_s(z), not
+// Phi: the caller does not multiply by z.
+inline lp_result lp_vepstas(std::complex<double> s, std::complex<double> z, double tol)
+{
+   if (!(std::abs(z * z / (z - 1.0)) < 4.0) || std::abs(z) < 1e-3 || !std::isfinite(z.real()) || !std::isfinite(z.imag()) || !std::isfinite(s.real()) || !std::isfinite(s.imag()))
+   {
+      return lp_fail();
+   }
+   const dw_complex zd = dw_cfrom(z);
+   const dw_complex sd = dw_cfrom(s);
+   const dw_complex one = dw_cfrom(std::complex<double>(1.0, 0.0));
+   std::vector<dw_complex> kpow(1, one);
+   const auto kmin_s = [&](int k) -> const dw_complex& {
+      while (static_cast<int>(kpow.size()) <= k)
+      {
+         const int m = static_cast<int>(kpow.size());
+         kpow.push_back(dw_cexp(dw_cmul(dw_cneg(sd), dw_clog(dw_cfrom(std::complex<double>(m, 0.0))))));
+      }
+      return kpow[static_cast<std::size_t>(k)];
+   };
+   const auto evaluate = [&](int n, double& kappa, bool& finite) -> dw_complex {
+      std::vector<dw_complex> zp(static_cast<std::size_t>(2 * n) + 1);
+      zp[0] = one;
+      for (int k = 1; k <= 2 * n; ++k)
+      {
+         zp[static_cast<std::size_t>(k)] = dw_cmul(zp[static_cast<std::size_t>(k) - 1], zd);
+      }
+      dw_complex head = dw_cfrom(std::complex<double>(0.0, 0.0));
+      double abs_sum = 0.0;
+      for (int k = 1; k <= n; ++k)
+      {
+         const dw_complex t = dw_cmul(zp[static_cast<std::size_t>(k)], kmin_s(k));
+         head = dw_cadd(head, t);
+         abs_sum += dw_cabs(t);
+      }
+      // the binomial coefficients C(n, j), and the powers of -z
+      std::vector<dw64> binom(static_cast<std::size_t>(n) + 1);
+      binom[0] = dw64{1.0, 0.0};
+      for (int j = 0; j < n; ++j)
+      {
+         binom[static_cast<std::size_t>(j) + 1] = dw_div(dw_mul_d(binom[static_cast<std::size_t>(j)], static_cast<double>(n - j)), dw64{static_cast<double>(j + 1), 0.0});
+      }
+      const dw_complex mz = dw_cneg(zd);
+      std::vector<dw_complex> mzp(static_cast<std::size_t>(n) + 1);
+      mzp[0] = one;
+      for (int j = 1; j <= n; ++j)
+      {
+         mzp[static_cast<std::size_t>(j)] = dw_cmul(mzp[static_cast<std::size_t>(j) - 1], mz);
+      }
+      dw_complex omz_n = one;
+      const dw_complex omz = dw_csub(one, zd);
+      for (int j = 0; j < n; ++j)
+      {
+         omz_n = dw_cmul(omz_n, omz);
+      }
+      dw_complex tail = dw_cfrom(std::complex<double>(0.0, 0.0));
+      double abs_tail = 0.0;
+      dw_complex inner = one;
+      double inner_abs = 1.0;
+      for (int k = 2 * n; k >= n + 1; --k)
+      {
+         const int j = 2 * n - k;
+         if (j >= 1)
+         {
+            const dw_complex c = dw_creal(mzp[static_cast<std::size_t>(j)], binom[static_cast<std::size_t>(j)]);
+            inner = dw_cadd(inner, c);
+            inner_abs += dw_cabs(c);
+         }
+         const dw_complex base = dw_cmul(zp[static_cast<std::size_t>(k)], kmin_s(k));
+         tail = dw_cadd(tail, dw_cmul(base, inner));
+         abs_tail += dw_cabs(base) * inner_abs;
+      }
+      const double abs_omz = dw_cabs(omz_n);
+      const dw_complex total = dw_cadd(head, dw_cdiv(tail, omz_n));
+      const double tabs = dw_cabs(total);
+      finite = dw_cfinite(total) && tabs > 0.0 && abs_omz > 0.0;
+      kappa = finite ? (abs_sum + abs_tail / abs_omz) / tabs : std::numeric_limits<double>::infinity();
+      return total;
+   };
+   static const int ns[] = {10, 14, 18, 22, 26, 30, 36, 44, 54, 66, 80};
+   for (const int n : ns)
+   {
+      double k1 = 0, k2 = 0;
+      bool f1 = false, f2 = false;
+      const dw_complex v1 = evaluate(n, k1, f1);
+      const dw_complex v2 = evaluate(n + 5, k2, f2);
+      if (!f1 || !f2)
+      {
+         continue;
+      }
+      const std::complex<double> a = hz_to_double(v1), b = hz_to_double(v2);
+      // the estimate has the difference between n and n + 5 in it, which is the truncation error of the value for n and an upper estimate of the one for n + 5
+      const double diff = std::abs(a - b) / std::abs(b);
+      const double est = 2e-29 * k1 + 1.2e-16 + diff;
+      if (diff <= 1e-12 && est <= tol)
+      {
+         return {b, est, k1, n + 5, 6, true};
+      }
+   }
+   return lp_fail();
+}
+
 inline lp_result lp_polylog(std::complex<double> s, std::complex<double> z, double tol)
 {
    lp_result r = lp_phi(z, s, 1.0, tol);
@@ -463,6 +573,11 @@ inline lp_result lp_polylog(std::complex<double> s, std::complex<double> z, doub
    if (inv.ok && inv.est <= tol)
    {
       return inv;
+   }
+   const lp_result vep = lp_vepstas(s, z, tol);
+   if (vep.ok && vep.est <= tol)
+   {
+      return vep;
    }
    return r;
 }
@@ -493,7 +608,7 @@ struct lerch_phi_result
 namespace detail {
 inline const char* lp_branch_name(int b)
 {
-   static const char* names[] = {"none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion"};
+   static const char* names[] = {"none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "vepstas"};
    return names[b];
 }
 } // namespace detail

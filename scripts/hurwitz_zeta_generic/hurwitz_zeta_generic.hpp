@@ -19,7 +19,8 @@
 // e_W + 0.55 eps_T of the relative error, e_W the estimate of the working arithmetic (2e-29 kappa for the double-word, and
 // 15 eps_W kappa (1 + abs(s) ln(abs(a) + terms + 1)) for the native types); the function raises an evaluation error
 // (NaN with a policy that does not throw) when the estimate is above the tolerance, when kappa is above 1 / eps_W (every digit of the
-// working arithmetic lost), when the series does not converge, and when a value leaves the range of the working type. A domain
+// working arithmetic lost), when the series does not converge, and when a value leaves the range of the working type; a result beyond the
+// range of T is an overflow error (an infinity with a policy that ignores it) and one below the smallest normal number an underflow error. A domain
 // error is raised for Re a <= 0 and abs(s) > 400, a pole error for s = 1. For abs(s - 1) < 0.5 the pole is split off and the
 // function computes zeta(s, a) - 1/(s - 1), where (w^(1-s) - 1)/(s - 1) is evaluated by its Taylor series; at s = 1 this regular part is
 // -psi(a).
@@ -406,7 +407,7 @@ struct hzg_result
    std::complex<T> value;
    double kappa;
    double error;
-   int status; // 0 ok, 1 domain (Re a <= 0 or abs(s) > 400), 2 pole, 3 evaluation (series, range, cancellation)
+   int status; // 0 ok, 1 domain (Re a <= 0 or abs(s) > 400), 2 pole, 3 evaluation (series, cancellation), 4 overflow, 5 underflow
    int terms;  // the number of terms of the sum and of the Bernoulli series
 };
 
@@ -467,11 +468,15 @@ hzg_result<T> hzg_zeta(std::complex<T> s, std::complex<T> a, const std::complex<
    {
       return {nan_value, kappa, est, 3, core.terms};
    }
-   // a result outside the range of T (overflow, or a modulus below the smallest normal number) is refused, not rounded
+   // a result outside the range of T is not rounded: overflow (an infinite part), or underflow (a modulus below the smallest normal number)
    const std::complex<T> value = Ops::template to<T>(z);
-   if (!(boost::math::isfinite)(value.real()) || !(boost::math::isfinite)(value.imag()) || zabs < static_cast<double>((std::numeric_limits<T>::min)()))
+   if (!(boost::math::isfinite)(value.real()) || !(boost::math::isfinite)(value.imag()))
    {
-      return {nan_value, kappa, est, 3, core.terms};
+      return {nan_value, kappa, est, 4, core.terms};
+   }
+   if (zabs < static_cast<double>((std::numeric_limits<T>::min)()))
+   {
+      return {nan_value, kappa, est, 5, core.terms};
    }
    return {value, kappa, est, 0, core.terms};
 }
@@ -481,7 +486,9 @@ std::complex<RealType> hzg_finish(const hzg_result<RealType>& r, const char* fun
 {
    using policies::raise_domain_error;
    using policies::raise_evaluation_error;
+   using policies::raise_overflow_error;
    using policies::raise_pole_error;
+   using policies::raise_underflow_error;
    if (r.status == 0)
    {
       return r.value;
@@ -494,6 +501,15 @@ std::complex<RealType> hzg_finish(const hzg_result<RealType>& r, const char* fun
    else if (r.status == 2)
    {
       bad = raise_pole_error<RealType>(function, "The function has a pole at s = 1, s = %1%.", s.real(), pol);
+   }
+   else if (r.status == 4)
+   {
+      // the value is beyond the range of the type: the overflow error of the policy (an infinity, or an exception)
+      bad = raise_overflow_error<RealType>(function, nullptr, pol);
+   }
+   else if (r.status == 5)
+   {
+      bad = raise_underflow_error<RealType>(function, nullptr, pol);
    }
    else
    {
