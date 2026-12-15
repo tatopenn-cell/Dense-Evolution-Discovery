@@ -1,0 +1,88 @@
+# python run_branch_check.py plain_test 1800 9001   (Kaggle, g++ 13.3 -O2 -mfma, AMD EPYC 7B12; 15 December 2026)
+
+== each branch on its own: coverage (a status 0), the error, and the estimate against the error
+  Euler-Maclaurin                points  4200  answered 100.0%  median error 2.2e-13  90th 2.5e-03  max 4.6e+39   error/estimate: median 0.03  99th 1008384712362828890112.00  max 598359934665769474170873690913964556288.00   time median 3.0 us
+  Fourier (a real, Re s < -2)    points  1607  answered  86.3%  median error 4.4e-15  90th 2.6e-14  max 1.2e-13   error/estimate: median 0.05  99th 0.34  max 0.53   time median 7.2 us
+  Hermite                        points  4200  answered 100.0%  median error 3.8e-15  90th 4.9e-14  max 1.0e+13   error/estimate: median 0.04  99th 0.15  max 6566526275656.18   time median 130.6 us
+  double-word (the pull request) points  4200  answered  93.3%  max error 7.5e-12   time median 39.3 us
+
+== the routing, simulated: threshold theta (the first branch with an estimate <= theta; else the smallest estimate; refused if above 1e-10)
+   theta    answered   max error   share <=1e-13   within 4x envelope   mean time (us)   branches used EM/Fourier/Hermite
+   1e-15     99.0%     2.0e-12       99.3%           98.5%              154.3         298/1160/2698
+   3e-15     99.0%     2.0e-12       99.3%           98.5%              154.3         298/1160/2698
+   1e-14     99.0%     2.0e-12       99.3%           98.5%              154.3         298/1160/2698
+   3e-14     99.0%     2.0e-12       99.3%           98.5%              149.0         298/1160/2698
+   1e-13     99.0%     2.0e-12       99.3%           98.5%              108.9         798/1171/2187
+   1e-12     99.0%     2.0e-12       99.3%           97.9%               56.4         1582/1248/1326
+   1e-11     99.0%     2.0e-12       94.1%           87.3%               38.6         2153/1190/813
+   1e-10     99.0%     1.2e-11       84.3%           77.4%               27.8         2573/1061/522
+   double-word: mean time 46.7 us
+
+== the routing by set, for theta = 1e-12 and 1e-11 (the tolerance is 1e-10)
+   a real     theta 1e-12: answered 100.0% (double-word 100.0%)  max error 1.2e-12 (double-word 1.7e-14)  <=1e-13  99.5%  within envelope  98.3%  mean time   33.6 us (double-word 35.8 us)
+   a real     theta 1e-11: answered 100.0% (double-word 100.0%)  max error 1.2e-12 (double-word 1.7e-14)  <=1e-13  93.1%  within envelope  85.3%  mean time   16.9 us (double-word 35.8 us)
+   a complex  theta 1e-12: answered  97.6% (double-word  99.0%)  max error 2.0e-12 (double-word 1.1e-12)  <=1e-13  98.9%  within envelope  96.8%  mean time   93.0 us (double-word 47.9 us)
+   a complex  theta 1e-11: answered  97.6% (double-word  99.0%)  max error 2.0e-12 (double-word 1.1e-12)  <=1e-13  93.6%  within envelope  85.7%  mean time   69.3 us (double-word 47.9 us)
+   large s    theta 1e-12: answered  99.8% (double-word  55.8%)  max error 1.2e-13 (double-word 7.5e-12)  <=1e-13  99.7%  within envelope 100.0%  mean time   15.1 us (double-word 75.6 us)
+   large s    theta 1e-11: answered  99.8% (double-word  55.8%)  max error 6.8e-13 (double-word 7.5e-12)  <=1e-13  98.3%  within envelope  98.0%  mean time   11.8 us (double-word 75.6 us)
+
+== the model of the estimate: error over (eps * kappa) for the three branches, by the decade of kappa (to set the constants)
+  Euler-Maclaurin
+    kappa in [0e+00, 1e+01): 1236 points, error / (eps kappa): median 3.41  max 47.24
+    kappa in [1e+01, 1e+03): 1135 points, error / (eps kappa): median 3.44  max 17.94
+    kappa in [1e+03, 1e+06):  893 points, error / (eps kappa): median 5.73  max 55.67
+    kappa in [1e+06, 1e+09):  351 points, error / (eps kappa): median 7.29  max 60.85
+    kappa in [1e+09, 1e+12):  161 points, error / (eps kappa): median 8.26  max 94.03
+    kappa in [1e+12, 1e+30):  424 points, error / (eps kappa): median 360005231.33  max 89754002253275115233803480912094598004736.00
+  Fourier
+    kappa in [0e+00, 1e+01): 1387 points, error / (eps kappa): median 12.82  max 547.15
+  Hermite
+    kappa in [0e+00, 1e+01): 3619 points, error / (eps kappa): median 6.57  max 9217684402571722555933065216.00
+    kappa in [1e+01, 1e+03):  404 points, error / (eps kappa): median 6.94  max 217366272377509078106112.00
+    kappa in [1e+03, 1e+06):   90 points, error / (eps kappa): median 5.03  max 2137179200771464.75
+    kappa in [1e+06, 1e+09):   41 points, error / (eps kappa): median 13.07  max 2087825008825.21
+    kappa in [1e+09, 1e+12):   23 points, error / (eps kappa): median 5.93  max 46.57
+    kappa in [1e+12, 1e+30):   23 points, error / (eps kappa): median 201629092.17  max 126994106155903.92
+
+== the worst points of each branch (an error above 1e-9 with an estimate of 1e-8 or less), to find the failures
+  Euler-Maclaurin: 5 points
+    s=-10.25+64.65i a=24.91+0i  error 1.6e-09  estimate 5.0e-09  kappa 1.5e+05  cond 2.4e+02
+    s=-7.497-74.55i a=13.47+0i  error 1.3e-09  estimate 7.3e-09  kappa 2.2e+05  cond 2.1e+02
+    s=-8.744+69.66i a=2.891+0i  error 1.2e-09  estimate 5.5e-09  kappa 1.7e+05  cond 1.9e+02
+    s=-9.434+89.44i a=2.639+0i  error 1.2e-09  estimate 7.7e-09  kappa 2.3e+05  cond 2.6e+02
+    s=-10.91+58.05i a=23.22+0i  error 1.1e-09  estimate 7.5e-09  kappa 2.2e+05  cond 2.1e+02
+  Fourier: 0 points
+  Hermite: 0 points
+
+== the points where the Fourier branch does not answer (status 3: not converged or a cancellation; 4: overflow), by Re s
+  220 of 1607
+  Re s in [-60, -14): 0 of 490 refused; statuses []
+  Re s in [-14, -10): 0 of 374 refused; statuses []
+  Re s in [-10, -6): 0 of 395 refused; statuses []
+  Re s in [-6, -4): 48 of 176 refused; statuses [3]
+  Re s in [-4, -2): 172 of 172 refused; statuses [3]
+    s=-4.533+3.687i a=14.25  status 3  kappa inf  estimate inf  |zeta| about 3.0e+05
+    s=-4.53+24.53i a=7.814  status 3  kappa inf  estimate inf  |zeta| about 4.0e+03
+    s=-4.521+19.31i a=17.72  status 3  kappa inf  estimate inf  |zeta| about 3.5e+05
+    s=-4.492-23.07i a=7.073  status 3  kappa inf  estimate inf  |zeta| about 2.3e+03
+    s=-4.477-29.09i a=19.51  status 3  kappa inf  estimate inf  |zeta| about 3.8e+05
+    s=-4.447-0.8446i a=12.07  status 3  kappa inf  estimate inf  |zeta| about 1.1e+05
+    s=-4.437+29.43i a=17.84  status 3  kappa inf  estimate inf  |zeta| about 2.1e+05
+    s=-4.427-6.387i a=5.553  status 3  kappa inf  estimate inf  |zeta| about 8.1e+02
+    s=-4.416+24.68i a=1.125  status 3  kappa inf  estimate inf  |zeta| about 8.5e+02
+    s=-4.399-24.03i a=13.75  status 3  kappa inf  estimate inf  |zeta| about 5.3e+04
+
+== a hybrid: the plain-double branches where they are reliable, and the double-word hurwitz_zeta only where they are not
+   order: Euler-Maclaurin (estimate <= theta), Fourier (a real, Re s <= -6, estimate <= theta), then the double-word (if it answers), else Hermite (estimate <= theta), else refused
+   all       theta 1e-13: answered  94.0% (double-word  93.3%)  max error 7.5e-12 (double-word 7.5e-12)  <=1e-13  99.5%  within 4x envelope  99.5%  mean time  53.2 us (double-word 46.7 us)  used EM/Fourier/double-word/Hermite 765/662/2522/0
+   all       theta 1e-12: answered  99.6% (double-word  93.3%)  max error 1.1e-12 (double-word 7.5e-12)  <=1e-13  99.9%  within 4x envelope  99.3%  mean time  23.5 us (double-word 46.7 us)  used EM/Fourier/double-word/Hermite 1568/1247/1366/1
+   all       theta 1e-11: answered  99.6% (double-word  93.3%)  max error 1.1e-12 (double-word 7.5e-12)  <=1e-13  94.7%  within 4x envelope  88.6%  mean time  18.0 us (double-word 46.7 us)  used EM/Fourier/double-word/Hermite 2146/1190/846/3
+   a real    theta 1e-13: answered 100.0% (double-word 100.0%)  max error 2.7e-14 (double-word 1.7e-14)  <=1e-13 100.0%  within 4x envelope  99.9%  mean time  27.8 us (double-word 35.8 us)  used EM/Fourier/double-word/Hermite 315/532/953/0
+   a real    theta 1e-12: answered 100.0% (double-word 100.0%)  max error 4.4e-14 (double-word 1.7e-14)  <=1e-13 100.0%  within 4x envelope  99.5%  mean time  17.3 us (double-word 35.8 us)  used EM/Fourier/double-word/Hermite 730/666/404/0
+   a real    theta 1e-11: answered 100.0% (double-word 100.0%)  max error 7.2e-13 (double-word 1.7e-14)  <=1e-13  93.4%  within 4x envelope  86.2%  mean time  11.5 us (double-word 35.8 us)  used EM/Fourier/double-word/Hermite 1036/609/155/0
+   a complex theta 1e-13: answered  99.0% (double-word  99.0%)  max error 1.1e-12 (double-word 1.1e-12)  <=1e-13  99.9%  within 4x envelope  99.9%  mean time  42.3 us (double-word 47.9 us)  used EM/Fourier/double-word/Hermite 450/0/1332/0
+   a complex theta 1e-12: answered  99.1% (double-word  99.0%)  max error 1.1e-12 (double-word 1.1e-12)  <=1e-13  99.9%  within 4x envelope  98.9%  mean time  33.1 us (double-word 47.9 us)  used EM/Fourier/double-word/Hermite 838/0/944/1
+   a complex theta 1e-11: answered  99.2% (double-word  99.0%)  max error 1.1e-12 (double-word 1.1e-12)  <=1e-13  94.7%  within 4x envelope  87.8%  mean time  26.9 us (double-word 47.9 us)  used EM/Fourier/double-word/Hermite 1098/0/684/3
+   large s   theta 1e-13: answered  61.2% (double-word  55.8%)  max error 7.5e-12 (double-word 7.5e-12)  <=1e-13  94.8%  within 4x envelope  95.9%  mean time 161.8 us (double-word 75.6 us)  used EM/Fourier/double-word/Hermite 0/130/237/0
+   large s   theta 1e-12: answered  99.8% (double-word  55.8%)  max error 1.2e-13 (double-word 7.5e-12)  <=1e-13  99.7%  within 4x envelope 100.0%  mean time  13.3 us (double-word 75.6 us)  used EM/Fourier/double-word/Hermite 0/581/18/0
+   large s   theta 1e-11: answered 100.0% (double-word  55.8%)  max error 6.8e-13 (double-word 7.5e-12)  <=1e-13  98.3%  within 4x envelope  98.0%  mean time  10.8 us (double-word 75.6 us)  used EM/Fourier/double-word/Hermite 12/581/7/0
