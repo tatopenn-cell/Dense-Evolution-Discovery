@@ -217,7 +217,7 @@ Christopher Kormanyos asked on the issue that the new functions work with multip
 
 ## 11. The review of the pull request, and the corrections (15 December 2026)
 
-A review of the pull request (the one of Nick Thompson, who also asked for ulps maps of every branch, for the timings of google/benchmark and for methods that are well conditioned without double-word arithmetic) listed five defects. Each was reproduced on the code of the pull request, with `review_check.cpp`, before it was changed:
+A review of the code of the pull request at commit 31f664e, written by a ChatGPT session and given to us, listed five defects. (The thread of the pull request links to a ChatGPT review, with the same request for ulps maps of every branch, for the timings of google/benchmark and for methods that are well conditioned without double-word arithmetic; the page of that link is not readable without a browser, so we do not know whether it is the same review, and whether it has more points than these five.) Each was reproduced on the code of the pull request, with `review_check.cpp`, before it was changed:
 
 | Defect | Before | After |
 | :--- | :--- | :--- |
