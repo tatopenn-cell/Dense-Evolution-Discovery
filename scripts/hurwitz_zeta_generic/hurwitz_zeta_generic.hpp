@@ -222,7 +222,7 @@ struct hzg_native
    }
    static double re_d(const complex& a) { return static_cast<double>(a.re); }
    static double im_d(const complex& a) { return static_cast<double>(a.im); }
-   static bool finite(const complex& a) { return (boost::math::isfinite)(a.re) && (boost::math::isfinite)(a.im); }
+   static bool finite(const complex& a) { return (BOOST_MATH_NAMESPACE::isfinite)(a.re) && (BOOST_MATH_NAMESPACE::isfinite)(a.im); }
    static real coef(int j)
    {
       static const std::vector<T> table = [] {
@@ -433,8 +433,8 @@ hzg_result<T> hzg_zeta(std::complex<T> s, std::complex<T> a, const std::complex<
    const double nan = std::numeric_limits<double>::quiet_NaN();
    const std::complex<T> nan_value(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN());
    const hzg_result<T> domain = {nan_value, nan, nan, 1, 0};
-   if (!(boost::math::isfinite)(a.real()) || !(boost::math::isfinite)(a.imag()) || !(boost::math::isfinite)(s.real()) || !(boost::math::isfinite)(s.imag()) ||
-       (eps != nullptr && (!(boost::math::isfinite)(eps->real()) || !(boost::math::isfinite)(eps->imag()))))
+   if (!(BOOST_MATH_NAMESPACE::isfinite)(a.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(a.imag()) || !(BOOST_MATH_NAMESPACE::isfinite)(s.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(s.imag()) ||
+       (eps != nullptr && (!(BOOST_MATH_NAMESPACE::isfinite)(eps->real()) || !(BOOST_MATH_NAMESPACE::isfinite)(eps->imag()))))
    {
       return domain;
    }
@@ -472,7 +472,7 @@ hzg_result<T> hzg_zeta(std::complex<T> s, std::complex<T> a, const std::complex<
    }
    // a result outside the range of T is not rounded: overflow (an infinite part), or underflow (a modulus below the smallest normal number)
    const std::complex<T> value = Ops::template to<T>(z);
-   if (!(boost::math::isfinite)(value.real()) || !(boost::math::isfinite)(value.imag()))
+   if (!(BOOST_MATH_NAMESPACE::isfinite)(value.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(value.imag()))
    {
       return {nan_value, kappa, est, 4, core.terms};
    }
