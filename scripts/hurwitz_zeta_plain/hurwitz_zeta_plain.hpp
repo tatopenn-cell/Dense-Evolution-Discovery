@@ -194,6 +194,11 @@ inline result fourier(cd s, double a)
       {
          return make_bad(2, 4);
       }
+      // a priori guard: the phase of each term is computed with an error of eps times its size, so a phase above 1e3 radians (an error above 2e-13) is not accepted
+      if (std::abs(e1.imag()) > 1.0e3 || std::abs(e2.imag()) > 1.0e3)
+      {
+         return make_bad(2, 3);
+      }
       const cd t = std::exp(e1) + std::exp(e2);
       const double envelope = std::exp(e1.real()) + std::exp(e2.real()); // the cosine can be small for a particular n: the envelope bounds the term
       sum.add(t);
@@ -361,7 +366,16 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
    {
       return make_bad(0, 2);
    }
-   result best = euler_maclaurin(s, a);
+   // a priori guard (the kappa that is computed from the result is too small when the result is only noise): for Re s < 0 and abs(Im s) > 50 the terms of
+   // Euler-Maclaurin and the two parts of the integral of Hermite are of the order exp(pi abs(Im s) / 2) for a result of the order 1, so only the Fourier
+   // series (a real, Re s <= -6) is tried; the rest is refused, to be answered by the double-word arithmetic
+   const bool fourier_only = s.real() < 0.0 && std::abs(s.imag()) > 50.0;
+   const bool fourier_ok = a.imag() == 0.0 && s.real() <= -6.0 && a.real() <= 32.0;
+   if (fourier_only && !fourier_ok)
+   {
+      return make_bad(0, 3);
+   }
+   result best = fourier_only ? make_bad(1, 3) : euler_maclaurin(s, a);
    int evals = best.evals;
    if (best.status == 0 && best.est <= theta)
    {
@@ -375,7 +389,7 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
       }
    };
    // the series of Fourier converges as n^(Re s - 1): below Re s = -6 it needs some tens of terms, and for Re s in [-6, -2) more than 4,000 for 1e-17
-   if (a.imag() == 0.0 && s.real() <= -6.0 && a.real() <= 32.0)
+   if (fourier_ok)
    {
       consider(fourier(s, a.real()));
       if (best.status == 0 && best.est <= theta)
@@ -384,7 +398,10 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
          return best;
       }
    }
-   consider(hermite(s, a));
+   if (!fourier_only)
+   {
+      consider(hermite(s, a));
+   }
    best.evals = evals;
    if (best.status != 0 || !(best.est <= tol))
    {

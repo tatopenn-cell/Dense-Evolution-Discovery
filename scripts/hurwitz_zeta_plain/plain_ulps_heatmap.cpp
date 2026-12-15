@@ -1,6 +1,7 @@
 // GENERATED from reporting/accuracy/hurwitz_zeta_ulps_heatmap.cpp of the pull request boostorg/math#1722 (15 December 2026): the same maps and the same references, with
 // hurwitz_zeta of hurwitz_zeta_plain.hpp (plain double, no double-word) in place of boost::math::hurwitz_zeta. Compile with the include path of the Boost
-// libraries and of this directory, link lodepng. Usage: plain_ulps_heatmap [map names].
+// libraries and of this directory, link lodepng. Usage: plain_ulps_heatmap [map names]. With -DHYBRID a point that the plain function refuses is
+// answered by the double-word hurwitz_zeta (hurwitz_zeta_generic.hpp): the hybrid.
 //  Copyright Salvatore Pennacchio 2026.
 //  Use, modification and distribution are subject to the
 //  Boost Software License, Version 1.0. (See accompanying file
@@ -31,18 +32,32 @@
 #include <iostream>
 #include <boost/math/special_functions/bernoulli.hpp>
 #include "hurwitz_zeta_plain.hpp"
+#include <boost/math/special_functions/hurwitz_zeta_generic.hpp>
 
 // hurwitz_zeta of the plain-double prototype (hurwitz_zeta_plain.hpp), with the signatures of boost::math::hurwitz_zeta; a refused point is a NaN
 namespace plain_adapter {
 template <class T, class P>
-T hurwitz_zeta(T s, T a, const P&)
+T hurwitz_zeta(T s, T a, const P& pol)
 {
    const hzp::result r = hzp::zeta(hzp::cd(static_cast<double>(s), 0.0), hzp::cd(static_cast<double>(a), 0.0));
+#ifdef HYBRID
+   if (r.status != 0)
+   {
+      return boost::math::hurwitz_zeta(s, a, pol);
+   }
+#endif
    return r.status == 0 ? static_cast<T>(r.value.real()) : std::numeric_limits<T>::quiet_NaN();
 }
 template <class T, class P>
-std::complex<T> hurwitz_zeta(std::complex<T> s, std::complex<T> a, const P&)
+std::complex<T> hurwitz_zeta(std::complex<T> s, std::complex<T> a, const P& pol)
 {
+#ifdef HYBRID
+   const hzp::result r0 = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
+   if (r0.status != 0)
+   {
+      return boost::math::hurwitz_zeta(s, a, pol);
+   }
+#endif
    const hzp::result r = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
    const T nan = std::numeric_limits<T>::quiet_NaN();
    return r.status == 0 ? std::complex<T>(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag())) : std::complex<T>(nan, nan);
