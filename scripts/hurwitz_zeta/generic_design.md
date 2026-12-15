@@ -215,3 +215,23 @@ Christopher Kormanyos asked on the issue that the new functions work with multip
 
 `long double` (132 and 128 answered) and `float` are unchanged, and the whole test passes with `g++` and `clang++` (`-O2`). At 200 digits one point takes 107 ms (the time of the whole call, with the Bernoulli numbers computed on the first call). Not tested: `mpfr_float` and `gmp_float`; more than 200 digits; the points with Re s below -20 (the Large s domain was added only above -12, as for the other types).
 
+## 11. The review of the pull request, and the corrections (15 December 2026)
+
+A review of the pull request (the one of Nick Thompson, who also asked for ulps maps of every branch, for the timings of google/benchmark and for methods that are well conditioned without double-word arithmetic) listed five defects. Each was reproduced on the code of the pull request, with `review_check.cpp`, before it was changed:
+
+| Defect | Before | After |
+| :--- | :--- | :--- |
+| `hurwitz_zeta_near_one(eps, 1)`, eps below 1e-155 | 1.2 % off at 1e-161 with an estimate of 1.2e-16; NaN below 1e-162 | correct to eps = 1e-300 |
+| `hurwitz_zeta(3, a)`, a above 1e104 | error 1.5e-9 at 1e105, 1.3e-6 at 1e106, 2e-3 at 1e107, estimate 1.2e-16; refused above 1e108 | error 0 up to a = 1e150 |
+| `long double` below 1e-300, and a sum beyond the range of a double | domain error at 1e-400; NaN estimate that passed the tolerance | `zeta(2, 1e-400)` = 1e800, finite estimates; a NaN is refused |
+| zeta(0, a), zeta(-2k, 1) | evaluation error | exact: 1/2 - a, and 0 (also for a = 1/2) |
+| tests | at least 40 of 136 points answered | at least 126, 133 and 134; errors counted by class |
+
+The causes, in the code: the complex division computed x^2 + y^2 of the divisor, which is subnormal for a divisor below 1e-162 (it now scales the divisor by a power of two); the integral term was `w * w^(-s)`, and w^(-s) is subnormal for a = 1e107 (it is `exp(-eps log w)/eps` now); the moduli of the native arithmetic were doubles (they are of the type T now, and the cancellation index is formed in that type); `est > tol` is false for a NaN (it is `!(est <= tol)` now).
+
+Two defects that the review did not list were found while checking it. The estimate had ln(abs(a) + terms + 1) and not the logarithm of a small a: the error of exp(-s log a) is abs(s log a) eps, which for a = 1e-1000 is 5e-16 and the estimate did not cover it (the test of `long double` failed on it). And three of the 12 points of overflow that the `float` table showed had a value in the range of a float (4.7e31, 4e9, 6e-35): the function returned an infinity for them because of the NaN estimate; the right counts are 9 overflow, 26 underflow and 3 evaluation errors. The text of the pull request and its documentation said 12 and were corrected.
+
+Timing after the corrections (google/benchmark, `-O3 -mfma`, the same machine type; the machine is shared and one run is up to 1.6 times faster than another, so the figures are compared through `float`): `double` is 0.89 of what it was, that is, not slower; `-mfma` gains 15 % on `double`.
+
+Not done: the question of the review about methods that are well conditioned without double-word arithmetic. Two candidates are written in the pull request thread: the Fourier series of Hurwitz (checked with mpmath: at Re s = 12 it gives 3.5e-31 with 400 terms, and its terms are bounded by n^(-s), so it does not cancel, but it converges slowly near Re s = 0) and the integral of Hermite with a quadrature, whose integrand is not positive for complex s and has the same phase error abs(s) eps; neither was measured in double.
+
