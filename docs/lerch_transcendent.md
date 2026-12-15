@@ -193,6 +193,7 @@ The coverage depends on abs(z). Φ is the Moderate and Large s domains together 
 - **No proof.** The four samples show that the method works on these points. The formulas of the branches (Hasse's series, the expansion of Erdélyi in ln z, the uniform expansion) were checked against arb only; the papers they come from were not read for this page.
 - **The Python version is slow.** About 0.02 to 0.05 s per point for the double-double branch; the C++17 version takes 0.04 to 0.24 ms per point on the same kind of points. The C++ version has `double` and `float` results only.
 - **Reference.** 277 points of the Large a domain were dropped because the reference was not accurate enough; the polylog domain has no dropped point.
+- **The inversion for a ≠ 1.** The functional equation of Φ for abs(z) > 1 and any a > 0, which for a = 1 is the branch `inversion`, was checked against Arb on 40 points (`scripts/lerch_transcendent/lerch_inversion_check.py`, seed 7001): 39 answered, the largest relative error is 2.0e-11 at a cancellation index of 6.4e4. It is a check of the formula and not a branch: the two Lerch transcendents that it needs are on abs(z) = 1 and have a complex second argument, Arb computes them there, and our selector answers none of them (0 of 80 on the same points; it takes a real `a`), so for a ≠ 1 the points with abs(z) > 1 stay NaN.
 
 ### The C++17 version
 
