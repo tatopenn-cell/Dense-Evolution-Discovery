@@ -181,6 +181,21 @@ The sum of the formula is not the only way to the function: for Re a > 0 and s �
 
 On these points a double-double evaluation of the integral could answer up to 254 of the 299 refused points, which would take the share of answered points of the Large s domain from 601 of 900 (66.8 %) to 855 of 900 (95 %). This is a bound on what could be gained, not a result: the quadrature error is not part of the rule above (it is reported apart, at 40 digits and with a general quadrature, and the integrand oscillates for large abs(Im s)), the nodes and the number of evaluations of an exp-sinh quadrature in double-double were not written, and the cost, in time, of an integral against a sum is not measured; the points are those of the Python blind test only. The per-point table is `hermite_coverage_points.csv`.
 
+### The integral built, in plain double, and tilted for complex a
+
+The exp-sinh quadrature above was written, in plain `double` (not double-double, and not this pull request): `hzp::hermite` in `scripts/hurwitz_zeta_plain/hurwitz_zeta_plain.hpp`. Along the real axis the integrand cancels like exp(π abs(Im s) / 2) once a is complex, exactly the case this section's bound left open; `hzp::hermite_best` tilts the contour to t = r exp(iφ), φ opposite in sign to Im(s) and capped at 0.9 of the angle to the branch points t = ∓ia, which keeps the same integral (Cauchy's theorem) but cuts the cancellation by 2 to 4 orders of magnitude. The router (`hzp::zeta`) tries it where Re s < 0 and abs(Im s) > 20:
+
+```cpp
+#include "hurwitz_zeta_plain.hpp"
+using cd = std::complex<double>;
+
+hzp::result r = hzp::zeta(cd(-5.0, 90.0), cd(1.5, 0.3));
+// r.value; r.branch is 1 euler_maclaurin, 2 fourier, 3 hermite, 4 hermite_rotated, or 0 (NaN);
+// r.kappa, r.status (0 ok)
+```
+
+On N. Thompson's own domain for complex a (boostorg/math#1722, comment of 16 December 14:58 UTC: Re s in [-13, 3], abs(Im s) ≤ 40, Re a in (0.05, 8), abs(Im a) ≤ 8, 150 points), against arb: 142 answered, 0 wrong, worst error 1.4e-12. Past abs(Im s) = 40, which he had not tried, up to 150: still 79 of 150 answered, 0 wrong, degrading gradually rather than failing outright. The formula, the branch-cut cap on φ, the full tables and the branch/error map are in the note [The Hurwitz zeta function for Re s < 0](hurwitz_negative_re_s.md), section 10.
+
 ### Limits
 
 - **Large abs(s) is NaN for about a third of the points.** In the Large s domain (abs of Re s and Im s up to 100) 190 of 600 points are NaN in C++ and 299 of 900 in Python. In the calibration run every point with Re s from -100 to -81 and abs(ζ) of 1e90 to 1e149 was a failure of the series (52 points), and the other NaN points had an estimated error that was right to reject (179 of the 247 points of that kind that the reference could evaluate had an error above 1). The function is built for the values that the double-double can hold: if the result is about 1e90, it is NaN.
