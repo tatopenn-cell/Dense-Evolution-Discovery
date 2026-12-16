@@ -42,7 +42,7 @@ Numerical frameworks in theoretical physics have a characteristic failure mode: 
 2. **Negative results are recorded**, not deleted.
 3. **Falsifiability is not claimed where it is absent.**
 
-This discipline is applied throughout. Section 15 is the epistemic table for every principal claim.
+This discipline is applied throughout. Section 15 is the epistemic table for every principal claim. A philosophical premise for this discipline, on the boundary between the known and the unknown and on what an honest act of inquiry requires, is the essay [To be or not to be](to_be_or_not_to_be.md).
 
 ---
 
