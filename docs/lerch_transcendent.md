@@ -242,6 +242,33 @@ The map of this section is the one at the top of the page. On the grid of 61 × 
 
 The "Answered before" column is the number answered minus the points of `vepstas`, because the branch is tried only when the others have failed; the Polylog line of the table of seeds 9301 to 9303 above (363 of 450) is without this branch. The code, the points and the grid are in `scripts/lerch_transcendent/` (`lerch_phi.hpp`, `cpp_lerch_blind_points_with_vepstas.csv` (9301 to 9303), `polylog_points_9401.csv`, `polylog_points_9501.csv`, `cpp_lerch_map.cpp`, `map_plot.py`).
 
+### The branch `euler_maclaurin` in C++: the region around abs(z) = 1
+
+A seventh branch, tried last and for every a, closes the region around abs(z) = 1 that the six branches above leave NaN once abs(a ln z) or abs(z - 1) grow past their own regions: the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1),
+
+Φ(z, s, a) = S + I + T, valid for abs(log z) < 2π, with
+
+- S = Σ_{k=0}^{N-1} z^k (a + k)^(-s), the direct sum of the first N terms;
+- I = (-log z)^(s-1) z^(-a) Γ(1-s, W), W = -(a + N) log z, the integral term, with the complex upper incomplete gamma function;
+- T = z^N (a + N)^(-s) ( 1/2 + Σ_{k=1}^{M} B_{2k}/(2k)! U(-2k+1, 2-2k-s, W) (a + N)^(-(2k-1)) ), the correction sum, with U(a, b, x) the confluent hypergeometric function of the second kind.
+
+Two pieces of it are not ordinary library calls. U(-n, b, x), with a negative integer first parameter, is a terminating polynomial of degree n (DLMF 13.2.9), built the same way as the binomial coefficients of the branch `vepstas` above, with no factorial of n formed. B_{2k}/(2k)! is taken as (-1)^(k+1) 2 ζ(2k) / (2π)^(2k) from the Riemann zeta function of [the Hurwitz page](hurwitz_zeta.md) (`hz_regular`), rather than forming B_{2k} and (2k)! on their own, which overflow a double well before the k this branch reaches. The complex upper incomplete gamma Γ(a, x) is the series for the lower incomplete gamma (subtracted from Γ(a)) when abs(x) is not well past abs(a), and Legendre's continued fraction (the modified Lentz algorithm) otherwise - compared by modulus, not by the real parts alone, which misjudges a few points where x has a large imaginary part. Everything is in double-word arithmetic.
+
+N and M are grown together, not chosen once: for N in (10, 20, 30, 40), M grows term by term, tracking the cancellation index κ over every term formed so far (S, I and the T terms); a term is accepted once it and the one before it both bring the estimate ε_dw κ + (last term)/(running sum) under the tolerance. If ε_dw κ alone is already past the tolerance, no M can help - Navas-Palencia's own Section 4 notes this failure mode of the formula ("performance deterioration... due to catastrophic cancellation") - and the next N is tried instead. A point where every N fails is refused (NaN), not answered with a false estimate; this is what caught a point where the naive rule (looking only at the size of the last term, without κ) accepted a wrong answer off by 5.4e-6 during the design of this branch.
+
+On a grid of abs(z) in [0.80, 1.20] (21 steps), every 10° of angle (37 steps), a in {0.3, 1, 5, 50} and 6 values of s (18,648 points, `scripts/lerch_transcendent/lerch_near_one_map.cpp`), against arb:
+
+| Branch | Points |
+| :--- | ---: |
+| `hasse_dd` | 9,647 |
+| `euler_maclaurin` | 6,105 |
+| `inversion` | 913 |
+| `erdelyi` | 870 |
+| `vepstas` | 849 |
+| NaN | 264 |
+
+Before this branch (but with `inversion` and `vepstas` already reaching the general selector for a = 1, not only the polylogarithm) the NaN count on this grid was 6,615; before that, 8,131. The 264 points still NaN are, every one of them, on the cut [1, ∞) (z real, abs(z) ≥ 1), where Φ is not defined - coverage is complete everywhere on this grid that the function exists. The 6,105 points this branch newly answers are within 1.73e-11 of arb, none above 1e-10 (`scripts/lerch_transcendent/check_euler_maclaurin.py`, `map_near_one_full.txt`).
+
 ### The branch `uniform_ml` in C++: the tail of its sum
 
 The branch `uniform_ml` in C++ was not accurate to machine precision (largest error 1.9e-11, median 9.3e-13 on the seeds 9301 to 9303). The source was found by computing the same algorithm in mpmath (`uniform_ml_truncation_check.py`): the error is the tail of the Mittag-Leffler sum over j, cut at j = 80, which goes as j^(-k-1) and is the largest for k = 2; it falls by 1,000 for every factor 10 in the cut (4.4e-14, 4.5e-17, 3.9e-20 for j = 80, 800 and 8000 on one point) while stopping the sum over k at 1e-17 or running it to k = 40 changes nothing. The tail is now closed with the Euler–Maclaurin formula (three correction terms, formulas in the comment of `lp_eulerian_scaled_ml`; `uniform_ml_tail_em.py`: 1e-20 against `lerchphi` at 40 digits with the sum cut at j = 20), so the sum has four times fewer terms. In C++ against arb, Large a, three sets of seeds (150 points per seed; the first is the one of the table above):
