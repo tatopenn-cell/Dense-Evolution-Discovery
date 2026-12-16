@@ -366,10 +366,10 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
    {
       return make_bad(0, 2);
    }
-   // a priori guard (the kappa that is computed from the result is too small when the result is only noise): for Re s < 0 and abs(Im s) > 50 the terms of
+   // a priori guard (the kappa that is computed from the result is too small when the result is only noise): for Re s < 0 and abs(Im s) > 20 the terms of
    // Euler-Maclaurin and the two parts of the integral of Hermite are of the order exp(pi abs(Im s) / 2) for a result of the order 1, so only the Fourier
    // series (a real, Re s <= -6) is tried; the rest is refused, to be answered by the double-word arithmetic
-   const bool fourier_only = s.real() < 0.0 && std::abs(s.imag()) > 50.0;
+   const bool fourier_only = s.real() < 0.0 && std::abs(s.imag()) > 20.0;
    const bool fourier_ok = a.imag() == 0.0 && s.real() <= -6.0 && a.real() <= 32.0;
    if (fourier_only && !fourier_ok)
    {
