@@ -13,10 +13,12 @@ gave a confidently wrong answer (kappa near 1, error up to 1e11): the integral i
 rotation, but the way this function's own exp-sinh quadrature evaluates it at a few hundred nodes is not, once a
 node's phase crosses a cut.
 
-Still a prototype: not ported to C++, and Euler-Maclaurin with a minimal forward sum (N. Thompson's second idea,
-"the smallest forward sum the rule of Nemes accepts, at a + N") was tried and abandoned for complex a - the rule
-is proved for real a, and for complex a it can accept while the true remainder stays large; see the note in
-hermite_rotated_complex_a_check.py.
+This angle search and the branch-cut cap were later ported to C++ (hzp::hermite_best / hzp::hermite_core in
+hurwitz_zeta_plain.hpp; see docs/hurwitz_zeta.md and section 10 of docs/hurwitz_negative_re_s.md). This file
+remains the Python reference the port was checked against. Euler-Maclaurin with a minimal forward sum (N.
+Thompson's second idea, "the smallest forward sum the rule of Nemes accepts, at a + N") was tried and abandoned
+for complex a instead - the rule is proved for real a, and for complex a it can accept while the true remainder
+stays large; see the note in hermite_rotated_complex_a_check.py.
 """
 
 import cmath
