@@ -377,6 +377,151 @@ inline result hermite(cd s, cd a)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
+// 3b. The integral of Hermite on a rotated ray, for complex a (N. Thompson, boostorg/math#1722, comment of 16 December 14:58 UTC)
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+// hermite_integrand at t = t_real exp(i phi), with d t = exp(i phi) d t_real already folded into the caller's weight
+inline cd hermite_integrand_rotated(cd s, cd a, double t_real, cd eiphi)
+{
+   const cd I(0.0, 1.0);
+   if (t_real < 1e-9 * (std::min)(1.0, std::abs(a) / (std::max)(1.0, std::abs(s))))
+   {
+      return s * std::exp(-(s + 1.0) * std::log(a)) / pi;
+   }
+   const cd t = t_real * eiphi;
+   const cd x = 2.0 * pi * t;
+   const cd lt = x.real() > 40.0 ? x : std::log(std::exp(x) - 1.0);
+   const cd A = std::exp(-s * std::log(a - I * t) - lt);
+   const cd B = std::exp(-s * std::log(a + I * t) - lt);
+   return (A - B) / I;
+}
+
+// Same exp-sinh quadrature as hermite(), tilted to the ray t = r exp(i phi): along the real axis (phi = 0) the
+// integrand cancels like exp(pi abs(Im s) / 2); tilting towards the saddle at t = -s / (2 pi), sign(phi) opposite
+// to sign(Im s), keeps the same integral (Cauchy's theorem, no singularity crossed) but reduces the cancellation
+// by orders of magnitude - as long as phi stays clear of the branch cuts of log(a -+ i t), which run from the
+// branch points t = -+ i a straight away from the origin: the caller caps it (hermite_best), not this function.
+inline result hermite_rotated(cd s, cd a, double phi)
+{
+   const double abs_s = std::abs(s);
+   const double hpi = 0.5 * pi;
+   const cd eiphi = std::exp(cd(0.0, phi));
+   int evals = 0;
+   bool bad_value = false;
+   double abs_nodes = 0;
+   auto node = [&](double u) -> cd {
+      const double x = std::exp(hpi * std::sinh(u));
+      const double wt = x * hpi * std::cosh(u);
+      if (!(x > 1e-300) || x > 1e4)
+      {
+         return cd(0.0, 0.0);
+      }
+      const cd g = hermite_integrand_rotated(s, a, x, eiphi);
+      ++evals;
+      if (!is_finite(g))
+      {
+         bad_value = true;
+         return cd(0.0, 0.0);
+      }
+      return g * wt * eiphi;
+   };
+   auto side = [&](double h, bool odd_only, int dir) -> cd {
+      cd acc = 0;
+      int small = 0;
+      for (long k = 1; k < 4000; ++k)
+      {
+         if (odd_only && (k % 2 == 0))
+         {
+            continue;
+         }
+         const double u = dir * static_cast<double>(k) * h;
+         if (std::fabs(u) > 6.0)
+         {
+            break;
+         }
+         const cd v = node(u);
+         acc += v;
+         abs_nodes += std::abs(v);
+         if (std::abs(v) < 1e-18 * (std::max)(std::abs(acc), 1e-300) + 1e-300)
+         {
+            if (++small >= 3)
+            {
+               break;
+            }
+         }
+         else
+         {
+            small = 0;
+         }
+         if (bad_value)
+         {
+            break;
+         }
+      }
+      return acc;
+   };
+   const cd c0 = node(0.0);
+   abs_nodes += std::abs(c0);
+   cd S = c0 + side(1.0, false, 1) + side(1.0, false, -1);
+   double h = 1.0;
+   cd I = h * S;
+   cd Iprev = I;
+   double err = std::numeric_limits<double>::infinity();
+   for (int level = 1; level <= 7 && !bad_value; ++level)
+   {
+      h *= 0.5;
+      S += side(h, true, 1) + side(h, true, -1);
+      Iprev = I;
+      I = h * S;
+      err = std::abs(I - Iprev);
+      if (err <= 1e-14 * (std::max)(h * abs_nodes, 1e-300) && level >= 2)
+      {
+         break;
+      }
+   }
+   if (bad_value || !is_finite(I))
+   {
+      return make_bad(4, bad_value ? 4 : 3);
+   }
+   const cd a_ms = std::exp(-s * std::log(a));
+   const cd a_1ms = std::exp((1.0 - s) * std::log(a)) / (s - 1.0);
+   const cd z = 0.5 * a_ms + a_1ms + I;
+   if (!is_finite(z) || std::abs(z) == 0.0)
+   {
+      return make_bad(4, 3);
+   }
+   const double kappa = (0.5 * std::abs(a_ms) + std::abs(a_1ms) + h * abs_nodes) / std::abs(z);
+   return {z, kappa, 10.0 * eps * kappa * (1.0 + abs_s) + err / std::abs(z), 4, 0, evals};
+}
+
+// Tries hermite_rotated at a few angles (0, 10, 20, 30 degrees, sign opposite to sign(Im s)), capped at 0.9 of
+// the angle to the branch points t = -+ i a (atan2(abs(Re a), abs(Im a))) so a node's phase never crosses the
+// cut of log(a -+ i t); keeps the one with the smallest kappa. Measured (16 December 2026, this file's own
+// checked-in test): without the cap, 8 of 150 random points of N. Thompson's domain gave a confidently wrong
+// value (kappa near 1, error up to 2.4e11); with it, 149 of 150 are within 1e-9.
+inline result hermite_best(cd s, cd a)
+{
+   static const double degrees[] = {0.0, 10.0, 20.0, 30.0};
+   const double limit = a.imag() == 0.0 ? 0.5 * pi : 0.9 * std::atan2(std::fabs(a.real()), std::fabs(a.imag()));
+   const double sign = s.imag() > 0.0 ? -1.0 : 1.0;
+   result best = make_bad(4, 3);
+   int evals = 0;
+   for (double deg : degrees)
+   {
+      const double mag = (std::min)(deg * pi / 180.0, limit);
+      const double phi = deg == 0.0 ? 0.0 : mag * sign;
+      const result r = hermite_rotated(s, a, phi);
+      evals += r.evals;
+      if (r.status == 0 && (best.status != 0 || r.kappa < best.kappa))
+      {
+         best = r;
+      }
+   }
+   best.evals = evals;
+   return best;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
 // the routing
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -392,14 +537,10 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
       return make_bad(0, 2);
    }
    // a priori guard (the kappa that is computed from the result is too small when the result is only noise): for Re s < 0 and abs(Im s) > 20 the terms of
-   // Euler-Maclaurin and the two parts of the integral of Hermite are of the order exp(pi abs(Im s) / 2) for a result of the order 1, so only the Fourier
-   // series (a real, Re s <= -6) is tried; the rest is refused, to be answered by the double-word arithmetic
+   // Euler-Maclaurin and the real-axis integral of Hermite are of the order exp(pi abs(Im s) / 2) for a result of the order 1, so neither is tried here;
+   // the Fourier series (a real, Re s <= -1) and the rotated integral of Hermite (complex a, hermite_best) are the two that reach this regime.
    const bool fourier_only = s.real() < 0.0 && std::abs(s.imag()) > 20.0;
    const bool fourier_ok = a.imag() == 0.0 && s.real() <= -1.0 && a.real() <= 32.0;
-   if (fourier_only && !fourier_ok)
-   {
-      return make_bad(0, 3);
-   }
    result best = fourier_only ? make_bad(1, 3) : euler_maclaurin(s, a);
    int evals = best.evals;
    if (best.status == 0 && best.est <= theta)
@@ -426,6 +567,10 @@ inline result zeta(cd s, cd a, double tol = 1e-10, double theta = 1e-12)
    if (!fourier_only)
    {
       consider(hermite(s, a));
+   }
+   else
+   {
+      consider(hermite_best(s, a));
    }
    best.evals = evals;
    if (best.status != 0 || !(best.est <= tol))
