@@ -86,6 +86,8 @@ Seeing the fault is not a rule. And rejecting fictitious mechanisms can lead to 
 
 Read as an analogy and no more: money that serves only to make more money is a composite, a product of what already exists, and a will that is only a product of other wills (approval, habit, a wage) is derived in the same sense. A will of one's own is one that is not a product of other wills, as a prime is not a product of smaller numbers, and a person depends on having such wills, not only derived ones. The analogy has limits: the factorisation of a number is unique and complete, and no will is wholly irreducible to its causes (section II). It illustrates the rule; it does not prove it.
 
+**Structure forced inside a large set.** A different mathematical fact is sometimes set beside the primes. In a large enough system complete disorder is impossible: by Szemerédi's theorem every set of integers of positive density contains arbitrarily long arithmetic progressions (Ramsey theory studies this kind of inevitability). Green and Tao (preprint 2004, *Annals of Mathematics* 2008) proved the same for the primes, which have density zero, by showing that the primes behave like a random set of the right density; Tao has described this as a dichotomy between structure and randomness. Read as an analogy and no more: order does not always have to be added from outside, since in a large system some of it is forced to appear. It is a different mechanism from the one above, because here no new element enters and a pattern is forced in what is already there, and it should not be identified with the homogeneous plenum of the vacuum theory (a perfectly uniform state, not a random one) nor with zero.
+
 ## V. Open systems, life and giving
 
 Conservation laws say what stays fixed when a system changes: mass in chemical reactions (Lavoisier, *Traité élémentaire de chimie*, 1789), and energy when the laws do not depend on time (Noether, 1918). They say nothing about what an act ought to do, and no rule is derived from them here.
@@ -128,6 +130,8 @@ The English wordings are those of the translations named; they were not compared
 - Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour"; *Capital*, vol. I (1867), ch. 4, "The general formula for capital".
 - Euclid, *Elements*, Book IX, Proposition 20.
 - Leonhard Euler, "Variae observationes circa series infinitas" (read 1737, published 1744).
+- Ben Green and Terence Tao, "The primes contain arbitrarily long arithmetic progressions", *Annals of Mathematics* 167 (2008), 481–547.
+- Endre Szemerédi, "On sets of integers containing no k elements in arithmetic progression", *Acta Arithmetica* 27 (1975), 199–245.
 - Georg Simmel, *The Philosophy of Money* (1900).
 - Bernhard Riemann, "Ueber die Anzahl der Primzahlen unter einer gegebenen Grösse" (1859).
 - Werner Heisenberg, "Über den anschaulichen Inhalt der quantentheoretischen Kinematik und Mechanik", *Zeitschrift für Physik* 43 (1927).
