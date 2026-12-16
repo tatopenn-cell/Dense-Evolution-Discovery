@@ -80,7 +80,15 @@ Seeing the fault is not a rule. And rejecting fictitious mechanisms can lead to 
 
 **An analogy from physics.** The second part of the rule resembles a property of living systems, and no more than that. An isolated system, which exchanges neither matter nor energy, evolves towards maximum entropy. Schrödinger (*What is Life?*, 1944) described an organism as keeping its order by feeding on "negative entropy" taken from its surroundings, and Prigogine and Stengers (*Order Out of Chaos*, 1984) showed order arising in open systems held away from equilibrium by flows of energy and matter. The analogy has a limit: a tumour is also an open system, and it grows because it takes from its surroundings; what kills the host is unregulated feedback, not isolation. What the physics supports is that ordered, living things depend on flows through them. It does not show that every act closed on itself starves. The rule stands on the argument of this section, and the physics illustrates it.
 
-## V. Why this is the premise of the numerical work in this repository
+## V. Open systems, life and giving
+
+Conservation laws say what stays fixed when a system changes: mass in chemical reactions (Lavoisier, *Traité élémentaire de chimie*, 1789), and energy when the laws do not depend on time (Noether, 1918). They say nothing about what an act ought to do, and no rule is derived from them here.
+
+Three facts can be stated within their limits. A self-maintaining order persists only while energy and matter flow through it: a living cell, but also a flame or a convection cell (Schrödinger; Prigogine and Stengers). Living systems add an organisation that produces and repairs its own components, which Maturana and Varela called autopoiesis (1972; English edition 1980); autopoiesis is about self-maintenance, and in their account reproduction is not part of it. And selection can favour costly acts towards others: Hamilton (1964) gave the condition rB > C for a gene that causes help to relatives (r the relatedness, B the benefit to the recipient, C the cost to the actor, both in fitness). That is a statement about genes in populations, not about the intentions of organisms, and not about what anyone ought to do.
+
+The rule of section IV has the same shape and claims no more than that: an act that stays open, whose product goes to a shared work or to another person, resembles the way ordered things persist, through flows; an act closed on itself resembles a loop that only consumes. What the rule asks is giving, not self-erasure. By the formula of section III, one's own person is never merely a means, so spending one's effort on something larger cannot mean treating oneself as a mere instrument.
+
+## VI. Why this is the premise of the numerical work in this repository
 
 The position of the author, stated as a position, is that mathematics begins in the same wonder as philosophy, and that doing it honestly is one case of the rule above. The pages of this site are meant as that case:
 
@@ -112,5 +120,9 @@ The English wordings are those of the translations named; they were not compared
 - Hannah Arendt, *The Human Condition* (1958).
 - Emmanuel Levinas, *Totality and Infinity* (1961).
 - Erich Fromm, *To Have or to Be?* (1976).
+- Antoine Lavoisier, *Traité élémentaire de chimie* (1789).
+- Emmy Noether, "Invariante Variationsprobleme" (1918).
 - Erwin Schrödinger, *What is Life?* (1944).
 - Ilya Prigogine and Isabelle Stengers, *Order Out of Chaos* (1984).
+- Humberto Maturana and Francisco Varela, *De máquinas y seres vivos* (1972); English, *Autopoiesis and Cognition* (1980).
+- W. D. Hamilton, "The genetical evolution of social behaviour I and II", *Journal of Theoretical Biology* 7 (1964).
