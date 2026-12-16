@@ -1,0 +1,45 @@
+# python run_riemann_check.py riemann_test 3000 <seed>   (Kaggle, g++ 13.3 -O2 -mfma; 16 December 2026)
+
+seed 1217 points 3000
+== Re s in [-10, -1] (3000 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.02  99% 7.3  max 27.5   inside 4 eps kappa  95.6%   inside eps kappa  48.9%   max error 3.0e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 5.6e-16
+== Re s in [-10, -6) (1332 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 0.80  99% 2.4  max 27.5   inside 4 eps kappa  99.8%   inside eps kappa  66.7%   max error 2.6e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 5.6e-16
+== Re s in [-6, -3) (970 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.15  99% 4.3  max 11.9   inside 4 eps kappa  98.2%   inside eps kappa  39.5%   max error 2.7e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== Re s in [-3, -1] (698 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.61  99% 10.3  max 12.4   inside 4 eps kappa  84.0%   inside eps kappa  28.1%   max error 3.0e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== abs(Im s) <= 5 (490 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.14  99% 10.0  max 27.5   inside 4 eps kappa  89.4%   inside eps kappa  43.9%   max error 1.0e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.1  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 5.6e-16
+== abs(Im s) > 20 (1005 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 0.88  99% 2.4  max 3.4   inside 4 eps kappa 100.0%   inside eps kappa  57.7%   max error 3.0e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== times: functional equation 2462.0 ns   double-word 55802.8 ns
+
+$ cd /tmp/boost/libs/math/plain/ && python3 run_riemann_check.py /tmp/riemann_test 3000 1218 2>&1 | tail -40 -> 0 (4 s)
+CHECK
+seed 1218 points 3000
+== Re s in [-10, -1] (3000 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.02  99% 6.7  max 16.8   inside 4 eps kappa  96.3%   inside eps kappa  48.9%   max error 2.7e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 2.0e-15
+== Re s in [-10, -6) (1358 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 0.78  99% 2.5  max 16.6   inside 4 eps kappa  99.7%   inside eps kappa  65.5%   max error 2.6e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 2.0e-15
+== Re s in [-6, -3) (983 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.19  99% 4.7  max 16.8   inside 4 eps kappa  97.4%   inside eps kappa  38.6%   max error 2.7e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== Re s in [-3, -1] (659 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.62  99% 8.3  max 12.7   inside 4 eps kappa  87.9%   inside eps kappa  30.2%   max error 2.5e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== abs(Im s) <= 5 (511 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 1.18  99% 8.4  max 16.8   inside 4 eps kappa  89.6%   inside eps kappa  41.5%   max error 7.9e-15
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.1  max 0.4   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 2.0e-15
+== abs(Im s) > 20 (997 points)
+  functional equation (plain double) answered 100.0%  error/(eps kappa): median 0.87  99% 2.5  max 3.2   inside 4 eps kappa 100.0%   inside eps kappa  58.8%   max error 2.7e-14
+  double-word (the pull request)     answered 100.0%  error/(eps kappa): median 0.00  99% 0.0  max 0.0   inside 4 eps kappa 100.0%   inside eps kappa 100.0%   max error 0.0e+00
+== times: functional equation 2451.9 ns   double-word 55783.7 ns

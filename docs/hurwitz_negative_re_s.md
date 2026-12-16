@@ -63,7 +63,7 @@ N. Thompson's three pieces (comment of 03:54 UTC) for real s and a: the asymptot
 | s and a real, s < 0, a above 0.73 abs(s) + 1 | asymptotic expansion (his data, and the threshold reproduced here) | agrees |
 | s and a real, s < 0, a below it | Taylor series: 14 to 62 times the limit in his table, series cancellation 145 at s = -10 | his data only |
 | a real, Re s <= -6 (complex s too), a <= 32 | Fourier series: kappa 1, 7 us, 1.2e-13 here | measured here |
-| a = 1, Re s < 0, complex s (map 2) | the Riemann zeta by the functional equation: a port in Python gives 3.3 eps kappa at most on 500 points (`riemann_fe_port.py`); the C++ map was running when this was written | see section 8 |
+| a = 1, Re s <= -1, complex s (map 2) | the Riemann zeta by the functional equation in plain double: 96 % of 3,000 points inside 4 eps kappa, 2.5 us against 56 us for the double-word (section 9) | measured: much better than the other plain methods, not equal to the double-word |
 | a complex (map 3), Re s > 0 | plain Euler-Maclaurin fails (6e-3, Re s in [2, 8)); Hermite 126 to 131 us with a cancellation of exp(pi abs(Im s) / 2) | measured here |
 | a complex, Re s < 0 | none of the plain-double methods holds: Fourier diverges (Im a != 0, section 1), the Taylor series does not reach abs(Im a) >= 1 (section 2, by the condition abs(x) < 1; **not run**), Hermite cancels (section 4), Euler-Maclaurin fails, the asymptotic expansion is for a above 0.73 abs(s) + 1 | the double-word is the best measured |
 | map 1 (s and a real) | his three pieces joined (`hurwitz_zeta_real_pieces.hpp`, run 16 December 2026): 9.9 % of the pixels (11,904 of 120,000) outside the envelope, worst 3.4e4 ulp (275 times the envelope); plain Euler-Maclaurin alone 21 % and 2.5e4 ulp; the double-word 0.1 % (119 pixels) and 800 ulp | measured: not equal to the double-word (section 7) |
@@ -128,3 +128,23 @@ Plain double alone: ![map 3, plain double](assets/hurwitz_negative_re_s/map3_pla
 | ![map 7, double-word](assets/hurwitz_negative_re_s/map7_double_word.png) | ![map 7, hybrid](assets/hurwitz_negative_re_s/map7_hybrid.png) |
 
 Plain double alone (5e178 ulp at the worst pixel, before the guard): ![map 7, plain double](assets/hurwitz_negative_re_s/map7_plain.png)
+
+## 9. The Riemann zeta function by the functional equation (map 2, Re s <= -1)
+
+zeta(s) = 2^s pi^(s-1) sin(pi s/2) Gamma(1 - s) zeta(1 - s), with zeta(1 - s) by the Euler-Maclaurin sum of the prototype at Re(1 - s) >= 2 (no cancellation) and the prefactor in log form (`hurwitz_zeta_riemann_fe.hpp`, `riemann_fe_port.py` for the check of the logic, `riemann_test.cpp` and `run_riemann_check.py` for the measure). It is the Fourier series of section 1 for a = 1, which is why it needs no new method. Re s > -1 is left to the other branches.
+
+Random points s = x + iy, x in [-10, -1], y in [-30, 30], 3,000 per seed (seeds 1217 and 1218), against arb at 300 bits, kappa = (abs(x) + abs(y)) abs(zeta'/zeta); full output in `results_riemann_fe.txt`:
+
+| | functional equation (plain double) | double-word (the pull request) |
+|---|---|---|
+| inside 4 eps kappa | **95.6 % / 96.3 %** | 100 % |
+| inside eps kappa | 48.9 % / 48.9 % | 100 % |
+| error over (eps kappa): median, 99 %, max | 1.02, 7.3, 27.5 / 1.02, 6.7, 16.8 | 0.00, 0.0, 0.4 |
+| largest relative error | 3.0e-14 / 2.7e-14 | 5.6e-16 / 2.0e-15 |
+| time per call | **2.5 us** | 55.8 us |
+
+By region (inside 4 eps kappa, seed 1217 / 1218): Re s in [-10, -6): 99.8 % / 99.7 %; [-6, -3): 98.2 % / 97.4 %; [-3, -1]: 84.0 % / 87.9 %; abs(Im s) > 20: 100 % / 100 %; abs(Im s) <= 5: 89.4 % / 89.6 %. The weak part is small abs(Im s) and Re s near -1, where kappa is small and the error of the log of the Gamma function and of the exponent (a few eps times the size of the exponent, 10 to 40) is a few times the limit. It is 22 times faster than the double-word and about 20 times closer to the limit than plain Euler-Maclaurin there (92 times the limit at the worst in the real-s test of section 7), but it is not at the level of the double-word, which is correctly rounded on these points. The map of the pull request with this branch for Re s <= -1 (and the hybrid for the rest) has 43 % of the pixels above the strict envelope (kappa / 2 ulp), up to 32 times it in the left half; with the strict envelope the three methods are compared with a criterion 8 times tighter than 4 eps kappa.
+
+![map 2, functional equation for Re s <= -1](assets/hurwitz_negative_re_s/map2_functional_equation.png)
+
+The second half of the figure (Re s > -1) is the hybrid of section 8: the errors at Re s in [-1, 2] and abs(Im s) <= 20 are plain Euler-Maclaurin accepted by its own estimate (worst 299 times the envelope at s = -0.84 - 14.0i).
