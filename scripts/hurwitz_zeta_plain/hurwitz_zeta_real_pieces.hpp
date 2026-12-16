@@ -73,6 +73,14 @@ inline double asymptotic(double s, double a)
 inline double taylor(double s, double a)
 {
    const double m = std::floor(a - 0.5), x = a - m - 1;
+   // a shift of m steps costs m std::pow calls below; for very negative s (where asymptotic() structurally cannot
+   // answer, see the comment above it) and a large, m can run into the hundreds of millions, overflowing std::pow
+   // long before the loop would finish on its own (the Boost fork had the same bug, found by a review and fixed
+   // 16 December 2026: zeta(-100, 1e9) took a billion wasted iterations before the isfinite check below caught it).
+   if (m > 200)
+   {
+      return std::numeric_limits<double>::quiet_NaN();
+   }
    double sum = riemann(s), c = 1;
    for (int k = 1; k < 70; ++k)
    {
@@ -102,7 +110,12 @@ inline double taylor(double s, double a)
    {
       for (double j = 0; j < m; ++j)
       {
-         sum -= std::pow(1 + x + j, -s);
+         const double tail = std::pow(1 + x + j, -s);
+         if (!std::isfinite(tail))
+         {
+            return std::numeric_limits<double>::quiet_NaN();
+         }
+         sum -= tail;
       }
    }
    return std::isfinite(sum) ? sum : std::numeric_limits<double>::quiet_NaN();
