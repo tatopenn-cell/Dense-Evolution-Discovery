@@ -2,9 +2,30 @@
 
 Prepared in Discovery on 16 December 2026 after the comment of Nick Thompson on boostorg/math#1722 ("for Re(s) < 0 the function is quite inaccurate even with the double-double arithmetic: let's do a literature review"). Nothing here is in the pull request. Every number below was computed: `scripts/hurwitz_zeta_plain/literature_check.py` (mpmath, 30 digits) for the series and the integral, `scripts/hurwitz_zeta_plain/results_seed*.txt` and the heatmaps for the prototype in plain double. The formulas were checked against mpmath, and the references were looked up on the web: DLMF §25.11 and arXiv:1702.05316. Items that could not be checked are marked **not checked**.
 
+## Summary, by region
+
+| Region | What was measured | Status |
+|---|---|---|
+| s and a real, s > 0 | plain Euler-Maclaurin at the conditioning limit (his data); here: a real, Re s in [0, 2): 5.4e-14 at most (1,800 points) | agrees |
+| s and a real, s < 0, a above 0.73 abs(s) + 1 | asymptotic expansion (his data, and the threshold reproduced here) | agrees |
+| s and a real, s < 0, a below it | Taylor series: 14 to 62 times the limit in his table, series cancellation 145 at s = -10 | his data only |
+| a real, Re s <= -6 (complex s too), a <= 32 | Fourier series: kappa 1, 7 us, 1.2e-13 here | measured here |
+| a = 1, Re s <= -1, complex s (map 2) | the Riemann zeta by the functional equation in plain double: 96 % of 3,000 points inside 4 eps kappa, 2.5 us against 56 us for the double-word (section 9) | measured: much better than the other plain methods, not equal to the double-word |
+| a complex (map 3), Re s > 0 | plain Euler-Maclaurin fails (6e-3, Re s in [2, 8)); Hermite 126 to 131 us with a cancellation of exp(pi abs(Im s) / 2) | measured here |
+| a complex, Re s < 0 | Hermite's integral on a rotated ray (section 10): 142 of 150 answered on N. Thompson's own domain, 0 wrong; thins out past abs(Im s) = 40. Where it does not reach, the double-word is the best measured | measured here (section 10); double-word elsewhere |
+| map 1 (s and a real) | his three pieces joined (`hurwitz_zeta_real_pieces.hpp`, run 16 December 2026): 9.9 % of the pixels (11,904 of 120,000) outside the envelope, worst 3.4e4 ulp (275 times the envelope); plain Euler-Maclaurin alone 21 % and 2.5e4 ulp; the double-word 0.1 % (119 pixels) and 800 ulp | measured: not equal to the double-word (section 7) |
+
+The sections below are the investigation that produced this table, roughly in the order the comments on the pull request arrived; a changelog of what was corrected along the way is at the end.
+
 ## 1. The Fourier series of Hurwitz (the functional equation)
 
-For 0 < a <= 1 and Re w > 1: zeta(1 - w, a) = 2 Gamma(w) (2 pi)^(-w) sum_{n>=1} n^(-w) cos(pi w/2 - 2 pi n a) (DLMF §25.11(iv), the Hurwitz formula; the number of the equation, 25.11.9, was **not checked** on the page). With w = 1 - s it is a series for Re s < 0. The prototype (`hzp::fourier`) evaluates it in log form and a in (1, 32] by a recurrence shift.
+For 0 < a <= 1 and Re w > 1 (DLMF 25.11.9, the Hurwitz formula; checked against the page, erratum of 23 August 2021 by Nemes: the condition for 0 < a < 1 is the wider Re w > 0, Re w > 1 stays required only at a = 1):
+
+```latex
+\zeta(1 - w, a) = 2\,\Gamma(w)\,(2\pi)^{-w} \sum_{n \ge 1} n^{-w} \cos\!\left(\frac{\pi w}{2} - 2\pi n a\right)
+```
+
+With w = 1 - s it is a series for Re s < 0. The prototype (`hzp::fourier`) evaluates it in log form and a in (1, 32] by a recurrence shift, gated at Re s <= -1 for accuracy reasons measured in this note, well inside even the old, stricter condition above.
 
 - Cancellation index kappa = 1 for a real (all the terms are of the order of the first one); prototype: error at most 1.2e-13 on 1,600 points per seed, 7 us per call (median 7.0 to 7.2 us in the two runs; the 5.2 us that was suggested to me was not measured).
 - Terms needed for a relative tail bound of 1e-14 (a = 0.3, Im s = 0, bound n^(1 - Re w) / (Re w - 1) times the prefactor): Re s = -8: 47; -6: 180; -5: 674; -4: 2,510; -3: 58,536; -2: 8.6 million; -1 and -0.5: more than 10 million. So the series is useful for Re s <= -4 and the prototype uses it for Re s <= -6 (a guard on the phase, 1e3 rad, refuses part of the rest).
@@ -13,7 +34,11 @@ For 0 < a <= 1 and Re w > 1: zeta(1 - w, a) = 2 Gamma(w) (2 pi)^(-w) sum_{n>=1} 
 
 ## 2. The Taylor expansion around a = 1 and the recurrence shift (proposal of N. Thompson, [comment of 16 December 03:30 UTC](https://github.com/boostorg/math/pull/1722#issuecomment-7758163674))
 
-zeta(s, 1 + x) = sum_k (s)_k / k! (-x)^k zeta(s + k) for abs(x) <= 1/2, with a = m + 1 + x, then zeta(s, a) = zeta(s, 1 + x) - sum_{j<m} (1 + x + j)^(-s) (or + a^(-s) for m = -1); the factor (s + k - 1) of (s)_k is paired with zeta(s + k) near the pole. His measurement (arm64, `-O2`, real s and a in (0.05, 5), 3,150 points, against the double-word result): error over (eps kappa) with a maximum of 4.4 for s in [0, 1), 10 for [-1, 0), 62 for [-5, -1), 14 for [-10, -5); 0.78 us per call against 10.8 us for the double-word `hurwitz_zeta(double, double)`. These numbers are his and were **not reproduced** here (no plain-double implementation of the function was run in Discovery). Reservations that he states: it needs a complex Riemann zeta for complex s, abs(x) < 1 (so it does not cover abs(Im a) >= 1) and the shift costs one term per unit of a.
+```latex
+\zeta(s, 1 + x) = \sum_{k \ge 0} \frac{(s)_k}{k!}\,(-x)^k\,\zeta(s + k), \qquad |x| \le \tfrac{1}{2}
+```
+
+with a = m + 1 + x, then zeta(s, a) = zeta(s, 1 + x) - sum_{j<m} (1 + x + j)^(-s) (or + a^(-s) for m = -1); the factor (s + k - 1) of (s)_k is paired with zeta(s + k) near the pole. His measurement (arm64, `-O2`, real s and a in (0.05, 5), 3,150 points, against the double-word result): error over (eps kappa) with a maximum of 4.4 for s in [0, 1), 10 for [-1, 0), 62 for [-5, -1), 14 for [-10, -5); 0.78 us per call against 10.8 us for the double-word `hurwitz_zeta(double, double)`. These numbers are his and were **not reproduced** here (no plain-double implementation of the function was run in Discovery). Reservations that he states: it needs a complex Riemann zeta for complex s, abs(x) < 1 (so it does not cover abs(Im a) >= 1) and the shift costs one term per unit of a.
 
 Checked here (mpmath, `literature_check.py`, sections 2 and 6):
 
@@ -25,15 +50,25 @@ Checked here (mpmath, `literature_check.py`, sections 2 and 6):
 
 ## 3. The asymptotic expansion for large a, with the bound of Nemes (proposal of N. Thompson, [comment of 16 December 03:54 UTC](https://github.com/boostorg/math/pull/1722#issuecomment-7758600820))
 
-zeta(s, a) = a^(1-s) (1/(s-1) + 1/(2a) + sum_{n=1}^{N-1} B_2n / (2n)! (s)_(2n-1) a^(-2n) + R_N). The paper is G. Nemes, "Error bounds for the asymptotic expansion of the Hurwitz zeta function", [arXiv:1702.05316](https://arxiv.org/abs/1702.05316) (Proc. R. Soc. A, 2017); that it gives sharp, realistic error bounds for the remainder is in its abstract. What N. Thompson reports of Theorem 1.3 (for real s and a > 0, with N > (1 - s)/2, R_N has the sign of the first neglected term and is smaller than it; for complex s and a the same with the factor abs(s + 2N - 1) / (Re s + 2N - 1)) is **not checked**: the paper was not read here.
+```latex
+\zeta(s, a) = a^{1-s}\left(\frac{1}{s-1} + \frac{1}{2a} + \sum_{n=1}^{N-1} \frac{B_{2n}}{(2n)!}\,(s)_{2n-1}\,a^{-2n} + R_N\right)
+```
+
+The paper is G. Nemes, "Error bounds for the asymptotic expansion of the Hurwitz zeta function", [arXiv:1702.05316](https://arxiv.org/abs/1702.05316) (Proc. R. Soc. A, 2017); that it gives sharp, realistic error bounds for the remainder is in its abstract. What N. Thompson reports of Theorem 1.3 (for real s and a > 0, with N > (1 - s)/2, R_N has the sign of the first neglected term and is smaller than it; for complex s and a the same with the factor abs(s + 2N - 1) / (Re s + 2N - 1)) is **not checked**: the paper was not read here.
 
 His measurements (arm64, `-O2`, a log-uniform in (2, 1e4), 3,000 points per row, against the double-word): error over (eps kappa) with a maximum of 0.51 for s in [-12, -6), 0.82 for [-6, -1), 3.5 for [-1, 0.95), 0.32 for [1.05, 5), 0.19 for [5, 30); about 45 ns per call; not reproduced here. The bound covers the truncation, not the cancellation, so he adds the guard sum abs(terms) <= 4 abs(sum), which gives a > 0.73 abs(s) + 1 for s < 0 and a > 5 + 0.3 s for s > 0.
 
-**Correction of the first version of this note.** It said that the asymptotic expansion does not cancel and that its limit is the truncation. That was wrong for real s with a large abs(s): the cases that were tried had abs(Re s) <= 10 (and complex s). The loop of his function, run in mpmath, gives the smallest accepted a for s = -100.5, -40, -20.5, -12.5, -8.5, -4.5, -0.5, 2, 10, 40, 100: 73.8, 30.0, 15.8, 10.0, 7.0, 4.25, 5.25, 6.5, 10.25, 19.0, 33.5, which is the table of his comment (74, 30, 16, 9.9, 7.0, 4.1, 5.0, 6.5, 10, 19, 33) and the rule 0.73 abs(s) + 1 for s < 0. The cancellation index at s = -40 is 2e31 at a = 0.5, 6e4 at a = 5, 80 at a = 10, 8 at a = 20, 4.0 at a = 30, 2.8 at a = 40. At a complex s with a small abs(Re s) (s = -3 + 40i, s = 2 + 20i, s = -5 + 20i) the index is 1 to 4 and the limit is the truncation: smallest term relative to the sum 1e-4 (a = 5) and 1e-18 (a = 10) for s = -5 + 20i; 0.5 (a = 5), 2e-7 (a = 10), 1e-32 (a = 20) for s = -3 + 40i. So the cancellation limit grows with -Re s, and for complex s the effect of a large abs(Im s) at small abs(Re s) is the truncation. It leaves uncovered a < about 0.73 abs(s) + 1 for s < 0, which is what the Taylor series of section 2 has to cover (with a shift of at most that many terms).
+For real s with a large abs(s) (the cases first tried here had abs(Re s) <= 10), the asymptotic expansion does cancel. The loop of his function, run in mpmath, gives the smallest accepted a for s = -100.5, -40, -20.5, -12.5, -8.5, -4.5, -0.5, 2, 10, 40, 100: 73.8, 30.0, 15.8, 10.0, 7.0, 4.25, 5.25, 6.5, 10.25, 19.0, 33.5, which is the table of his comment (74, 30, 16, 9.9, 7.0, 4.1, 5.0, 6.5, 10, 19, 33) and the rule 0.73 abs(s) + 1 for s < 0. The cancellation index at s = -40 is 2e31 at a = 0.5, 6e4 at a = 5, 80 at a = 10, 8 at a = 20, 4.0 at a = 30, 2.8 at a = 40. At a complex s with a small abs(Re s) (s = -3 + 40i, s = 2 + 20i, s = -5 + 20i) the index is 1 to 4 and the limit is the truncation: smallest term relative to the sum 1e-4 (a = 5) and 1e-18 (a = 10) for s = -5 + 20i; 0.5 (a = 5), 2e-7 (a = 10), 1e-32 (a = 20) for s = -3 + 40i. So the cancellation limit grows with -Re s, and for complex s the effect of a large abs(Im s) at small abs(Re s) is the truncation. It leaves uncovered a < about 0.73 abs(s) + 1 for s < 0, which is what the Taylor series of section 2 has to cover (with a shift of at most that many terms).
 
 ## 4. The integral of Hermite (Abel-Plana), by exp-sinh
 
-DLMF 25.11.29 (found on the page): zeta(s, a) = a^(-s)/2 + a^(1-s)/(s-1) + 2 int_0^inf sin(s arctan(t/a)) / ((a^2 + t^2)^(s/2) (exp(2 pi t) - 1)) dt for Re a > 0. The formula is right (3e-30 against zeta at s = -5 + 28i, a = 1).
+DLMF 25.11.29 (found on the page), for Re a > 0:
+
+```latex
+\zeta(s, a) = \frac{a^{-s}}{2} + \frac{a^{1-s}}{s-1} + 2\int_0^\infty \frac{\sin\!\big(s\arctan(t/a)\big)}{(a^2+t^2)^{s/2}\,\big(e^{2\pi t}-1\big)}\,dt
+```
+
+The formula is right (3e-30 against zeta at s = -5 + 28i, a = 1).
 
 - Valid for complex a with Re a > 0. The integrand is not positive: for s = -5 + 28i the integral of the absolute value of the integrand is 8.9e9 for abs(zeta) = 3.9e3 (cancellation index of the order 2e6), and the growth is exp(pi abs(Im s) / 2) at the side of a - it, a + it. At s = 0.5 + 10i it is 5.5 for 1.5.
 - For Re a -> 0+ with Im a != 0 the integrand has a branch point near the path (a - it = 0 at t = Im a): the quadrature loses its convergence. Not measured.
@@ -51,22 +86,11 @@ DLMF 25.11.29 (found on the page): zeta(s, a) = a^(-s)/2 + a^(1-s)/(s-1) + 2 int
 - The hybrid of the maps uses the default tolerance of the function (1e-10), not the threshold of 1e-12 of the routing on the 4,200 points; the share outside the envelope is probably this tolerance (the cause was **not tested**; the run with 1e-12 has not been made).
 - On the 4,200 points with a threshold of 1e-12 the hybrid answers 99.6 to 99.8 % with a maximum error of 1.1e-12, against 93 to 94 % and 7.5e-12 of the double-word: the two comparisons measure two things (the tolerance of the answer and the envelope of the conditioning) and do not contradict each other.
 - The error of the plain double for a complex and Re s > 0 (6e-3 at most, Re s in [2, 8), 1,800 points, Im s up to 30) is the one of plain Euler-Maclaurin alone, a complex; for a real the same test has a maximum of 5.4e-14 there. So for Re s > 0 and a real, Nick's statement (well inside the conditioning limit without double-word) agrees with the data; for a complex it does not.
-- **Correction (16 December 2026, after looking at the maps).** An earlier version of this note said that the 18 % of map 2 outside the envelope for the double-word are at Re s < 0 and that this confirmed N. Thompson's remark that the function is inaccurate there even with the double-word. The map says otherwise (figure 2, left): the double-word pixels above the envelope are at Re s > 3 and at most 1.8 times it, that is, they are rounding noise a little above the floor of half an ulp of the envelope; for Re s < 3 the double-word map is dark (inside the envelope) except near the trivial zero s = -10. The errors of the plain double and of the hybrid are at Re s < 2 (figure 2, right: up to 127 times the envelope, for Re s in [-8, 1] and abs(Im s) <= 20). So the corrected maps do not show an inaccurate double-word for Re s < 0; his screenshot (the image of his first comment, not seen here) may be of an earlier version of the code.
+- The map does not show an inaccurate double-word for Re s < 0 (figure 2, left): the double-word pixels above the envelope are at Re s > 3 and at most 1.8 times it, that is, they are rounding noise a little above the floor of half an ulp of the envelope; for Re s < 3 the double-word map is dark (inside the envelope) except near the trivial zero s = -10. The errors of the plain double and of the hybrid are at Re s < 2 (figure 2, right: up to 127 times the envelope, for Re s in [-8, 1] and abs(Im s) <= 20). His screenshot (the image of his first comment, not seen here) may be of an earlier version of the code.
 
 ## 6. Where it leaves the question
 
-N. Thompson's three pieces (comment of 03:54 UTC) for real s and a: the asymptotic expansion above the threshold; for s < 0 below it the Taylor series about a = 1 and a shift of at most 0.73 abs(s) + 1 terms; for s > 0 below it the forward sum of the pull request in the working type. He has not joined them in one function and has not tested complex s or a; neither has this note. What is known, by region of the maps:
-
-| Region | What was measured | Status |
-|---|---|---|
-| s and a real, s > 0 | plain Euler-Maclaurin at the conditioning limit (his data); here: a real, Re s in [0, 2): 5.4e-14 at most (1,800 points) | agrees |
-| s and a real, s < 0, a above 0.73 abs(s) + 1 | asymptotic expansion (his data, and the threshold reproduced here) | agrees |
-| s and a real, s < 0, a below it | Taylor series: 14 to 62 times the limit in his table, series cancellation 145 at s = -10 | his data only |
-| a real, Re s <= -6 (complex s too), a <= 32 | Fourier series: kappa 1, 7 us, 1.2e-13 here | measured here |
-| a = 1, Re s <= -1, complex s (map 2) | the Riemann zeta by the functional equation in plain double: 96 % of 3,000 points inside 4 eps kappa, 2.5 us against 56 us for the double-word (section 9) | measured: much better than the other plain methods, not equal to the double-word |
-| a complex (map 3), Re s > 0 | plain Euler-Maclaurin fails (6e-3, Re s in [2, 8)); Hermite 126 to 131 us with a cancellation of exp(pi abs(Im s) / 2) | measured here |
-| a complex, Re s < 0 | none of the plain-double methods holds: Fourier diverges (Im a != 0, section 1), the Taylor series does not reach abs(Im a) >= 1 (section 2, by the condition abs(x) < 1; **not run**), Hermite cancels (section 4), Euler-Maclaurin fails, the asymptotic expansion is for a above 0.73 abs(s) + 1 | the double-word is the best measured |
-| map 1 (s and a real) | his three pieces joined (`hurwitz_zeta_real_pieces.hpp`, run 16 December 2026): 9.9 % of the pixels (11,904 of 120,000) outside the envelope, worst 3.4e4 ulp (275 times the envelope); plain Euler-Maclaurin alone 21 % and 2.5e4 ulp; the double-word 0.1 % (119 pixels) and 800 ulp | measured: not equal to the double-word (section 7) |
+N. Thompson's three pieces (comment of 03:54 UTC) for real s and a: the asymptotic expansion above the threshold; for s < 0 below it the Taylor series about a = 1 and a shift of at most 0.73 abs(s) + 1 terms; for s > 0 below it the forward sum of the pull request in the working type. He has not joined them in one function; this note does, in section 7. He has not tested complex s or a; by the time of section 10 this note had, and found a method that holds for most of it. The region-by-region status is in the summary table at the top of this page; at the time this section was written, section 10 did not exist yet, and for complex a with Re s < 0 none of the methods tried so far held (Fourier diverges for Im a != 0, section 1; the Taylor series does not reach abs(Im a) >= 1, section 2; Hermite cancels along the real axis, section 4). The rotated-ray idea that resolves most of that gap came later, from a further comment of N. Thompson, and is in section 10.
 
 ## 7. His three pieces on map 1 (s and a real, a in [0.01, 100], s in [-10, 30])
 
@@ -131,7 +155,11 @@ Plain double alone (5e178 ulp at the worst pixel, before the guard): ![map 7, pl
 
 ## 9. The Riemann zeta function by the functional equation (map 2, Re s <= -1)
 
-zeta(s) = 2^s pi^(s-1) sin(pi s/2) Gamma(1 - s) zeta(1 - s), with zeta(1 - s) by the Euler-Maclaurin sum of the prototype at Re(1 - s) >= 2 (no cancellation) and the prefactor in log form (`hurwitz_zeta_riemann_fe.hpp`, `riemann_fe_port.py` for the check of the logic, `riemann_test.cpp` and `run_riemann_check.py` for the measure). It is the Fourier series of section 1 for a = 1, which is why it needs no new method. Re s > -1 is left to the other branches.
+```latex
+\zeta(s) = 2^s\,\pi^{s-1}\,\sin\!\left(\frac{\pi s}{2}\right)\,\Gamma(1-s)\,\zeta(1-s)
+```
+
+with zeta(1 - s) by the Euler-Maclaurin sum of the prototype at Re(1 - s) >= 2 (no cancellation) and the prefactor in log form (`hurwitz_zeta_riemann_fe.hpp`, `riemann_fe_port.py` for the check of the logic, `riemann_test.cpp` and `run_riemann_check.py` for the measure). It is the Fourier series of section 1 for a = 1, which is why it needs no new method. Re s > -1 is left to the other branches.
 
 Random points s = x + iy, x in [-10, -1], y in [-30, 30], 3,000 per seed (seeds 1217 and 1218), against arb at 300 bits, kappa = (abs(x) + abs(y)) abs(zeta'/zeta); full output in `results_riemann_fe.txt`:
 
@@ -173,3 +201,9 @@ On N. Thompson's own domain (Re s in [-13, 3], abs(Im s) <= 40, Re a in (0.05, 8
 ![The branch hzp::zeta chooses for zeta(s, a), a = 1.5 + 0.3i fixed, on a grid of Re s in [-15, 5], Im s in [-150, 150] (121 x 121), and the relative error against arb](assets/hurwitz_negative_re_s/map10_hermite_rotated.png)
 
 *Figure, section 10. Left: the branch, for a = 1.5 + 0.3i fixed (euler_maclaurin covers Re s >= 0 entirely; for Re s < 0, the real-axis Hermite integral (orange) answers a diamond-shaped core around abs(Im s) <= 20 to 35, and the rotated integral (olive) extends a band on both sides of it, thinning out as abs(Im s) grows past 100, past which it is NaN (grey) again). Right: log10 of the relative error against arb where answered; no point above 2.53e-12 on this grid. Made by `hurwitz_map.cpp` (grid) and `hurwitz_map_plot.py` (the figure). Regenerated after unifying the Hermite quadrature and the O(n) Fourier acceleration (both in `hurwitz_zeta_plain.hpp`, same file): the branch counts are unchanged (6,467 of 14,641 answered, same split by branch).
+
+## Changelog
+
+- 16 December 2026, after writing section 3: the first version of this section said the asymptotic expansion does not cancel and that its only limit is the truncation. That held for the small abs(Re s) tried up to then; for real s with a large abs(s) it cancels too, as the rest of section 3 now states directly.
+- 16 December 2026, after drawing the maps of section 8: an earlier version of section 5 read the 18 % of map 2 outside the envelope for the double-word as being at Re s < 0, taking that as confirmation that the double-word is inaccurate there. The maps show otherwise (the pixels above the envelope are at Re s > 3, and are rounding noise just above the floor of half an ulp); section 5 now states this directly.
+- 16 December 2026: section 10 added, after a further comment of N. Thompson proposing the rotated-ray integral. It resolves most of the "a complex, Re s < 0" gap that section 6 and 7 had left to the double-word; the summary table at the top of this page reflects that, and section 6 keeps only the state of the question as of its own writing.
