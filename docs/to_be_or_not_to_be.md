@@ -57,22 +57,28 @@ Applied to the present, the definition suggests a diagnosis. It is a tendency, n
 - **Marx**, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour": the worker "does not affirm himself but denies himself, does not feel content but unhappy, does not develop freely his physical and mental energy but mortifies his body and ruins his mind" (Moscow, 1959). Marx speaks of wage labour under capitalism; the extension to any act done for an outside end is this essay's.
 - **Simmel**, *The Philosophy of Money* (1900): money, a pure means, tends to become the final end of life and to empty the intermediate acts of meaning.
 
+**Closed loops.** The fault is not money, nor any single object, but an act turned into a closed loop: one whose product feeds only back into its own input. Aristotle (*Politics* I.8–10, 1256b–1258a) separates household management (*oikonomia*), which uses goods as a bounded means to live well, from chrematistics, the acquiring of money for the sake of more money, which he calls unnatural and without limit. Marx takes the distinction up in *Capital* I, ch. 4, where simple circulation C–M–C, which ends in a use, is set against the circuit of capital M–C–M′, which has no end but its own repetition. Biology offers the same structure as growth without regulation: a cell that divides only to replicate, and so consumes the organism that hosts it, is the usual image. Eating to sustain life and action is an open loop; eating only in order to eat tends to have no stopping rule. These are illustrations of a structure, not proofs that it is fatal in every case.
+
 **A person as an instrument.** Kant, *Groundwork* II: "So act that you use humanity, whether in your own person or in the person of any other, always at the same time as an end, never merely as a means" (tr. Gregor). Whoever acts only for an outside gain makes themselves a means. Horkheimer and Adorno, *Dialectic of Enlightenment* (1947): reason reduced to an instrument calculates the best means and no longer asks about ends.
 
 **The impersonal.** Heidegger, *Being and Time* §27 (1927): in the everyday, one thinks what *one* thinks, wants what *one* wants (*das Man*), and the self is lost in anonymity. Fromm, *To Have or to Be?* (1976), opposes the mode of having, which defines the self by what it owns, to the mode of being, marked by inner activity, critical thought and gift.
 
 Whoever lives under these forces keeps a body and movement but has cut the link between will and act. The definition calls that functioning, not being.
 
-## IV. A rule: a will that is not an end in itself
+## IV. A rule: a will that is not closed on itself
 
 Seeing the fault is not a rule. And rejecting fictitious mechanisms can lead to the opposite error, a closed egoism in which the subject acts only for their own gain or image. So the rule has two parts, both required:
 
 1. follow your own explicit will, cutting its dependence on money or approval as the only motor;
-2. do not let that will be an end in itself.
+2. do not let that will be closed on itself: what it produces must not return only to its own input.
+
+*A note on wording.* The rule says *closed on itself*, not *end in itself*: for Kant a person is an end in themselves, and for Aristotle (*Nicomachean Ethics* I and X) happiness and contemplation are chosen for their own sake. What the rule excludes is a loop whose product returns only to its own input, whatever the value of the end.
 
 *A reading, not a citation.* The second part rests on a reading of Hegel and Levinas that is the author's. In the *Elements of the Philosophy of Right* (1820) §§4–7, Hegel describes the will in its first, abstract moment as pure indeterminacy, empty until it gives itself a content; but his own conclusion is that the free will is the will that wills the free will (§4), realised in institutions (§182 on civil society is one stage of that). The step proposed here, from a will closed on itself to a work in the world and a relation with others, is an interpretation and not what §§4–7 say literally. Levinas, *Totality and Infinity* (1961), gives a different route to the same place: the self leaves the closure of the Same only towards the Other.
 
-**Arendt**, *The Human Condition* (1958), distinguishes labour (the biological cycle), work (making durable things that enrich a shared world) and action (in which a person appears to others as free and unrepeatable). When someone follows a genuine question, born of wonder at the unknown, and puts body and mind into a work that is open (a thought, a proof, a method, code that anyone can use without toll), the two parts of the rule hold together: the act is entirely theirs and its fruit is not an end in itself.
+**Arendt**, *The Human Condition* (1958), distinguishes labour (the biological cycle), work (making durable things that enrich a shared world) and action (in which a person appears to others as free and unrepeatable). When someone follows a genuine question, born of wonder at the unknown, and puts body and mind into a work that is open (a thought, a proof, a method, code that anyone can use without toll), the two parts of the rule hold together: the act is entirely theirs and its fruit is not closed on itself.
+
+**An analogy from physics.** The second part of the rule resembles a property of living systems, and no more than that. An isolated system, which exchanges neither matter nor energy, evolves towards maximum entropy. Schrödinger (*What is Life?*, 1944) described an organism as keeping its order by feeding on "negative entropy" taken from its surroundings, and Prigogine and Stengers (*Order Out of Chaos*, 1984) showed order arising in open systems held away from equilibrium by flows of energy and matter. The analogy has a limit: a tumour is also an open system, and it grows because it takes from its surroundings; what kills the host is unregulated feedback, not isolation. What the physics supports is that ordered, living things depend on flows through them. It does not show that every act closed on itself starves. The rule stands on the argument of this section, and the physics illustrates it.
 
 ## V. Why this is the premise of the numerical work in this repository
 
@@ -80,29 +86,31 @@ The position of the author, stated as a position, is that mathematics begins in 
 
 - **A will of one's own.** The problems are chosen from open questions, not for payment: a function that a library does not compute well, a claim that has not been checked.
 - **An act that can be checked.** The body of the work is a program run on a machine, and its errors are measured against a reference at high precision (arb, mpmath) with a stated envelope of conditioning. A result that is not within its own estimate is refused (NaN), not rounded to look good.
-- **Not an end in itself.** Code and data are in the open, with the script that produced each number, so that anyone can repeat the measurement.
+- **Not closed on itself.** Code and data are in the open, with the script that produced each number, so that anyone can repeat the measurement.
 - **Correcting oneself is part of the act.** An earlier version of the page on the Hurwitz zeta function for Re s < 0 located the errors of one method in the wrong half-plane; the maps, once looked at, showed otherwise, and the page was corrected and says so ([the page](hurwitz_negative_re_s.md)). An act is not authentic because it is free of error but because the error can be found by others.
 
 ## Epilogue
 
-Not to be: to let one's body be moved by mechanisms that are not one's own (money, habit) without a will of one's own. To be: to carry out with one's body an act that realises a free, personal, explicit will, open beyond itself. Between wonder at the extent of the unknown, authority over one's own will, and the gift of a work that is not an end in itself, one stops being a part of a mechanism, and chooses.
+Not to be: to let one's body be moved by mechanisms that are not one's own (money, habit) without a will of one's own. To be: to carry out with one's body an act that realises a free, personal, explicit will, open beyond itself. Between wonder at the extent of the unknown, authority over one's own will, and the gift of a work that is not closed on itself, one stops being a part of a mechanism, and chooses.
 
 ## References
 
 The English wordings are those of the translations named; they were not compared with the printed editions when this page was written, and should be before they are quoted elsewhere. "Author's translation" marks the one rendering made here.
 
 - Plato, *Apology* 21d.
-- Aristotle, *Metaphysics* I.2 (982b) and IX (1048a–1050b), tr. W. D. Ross; *Nicomachean Ethics* I (1098a).
+- Aristotle, *Metaphysics* I.2 (982b) and IX (1048a–1050b), tr. W. D. Ross; *Nicomachean Ethics* I (1098a) and X; *Politics* I.8–10 (1256b–1258a), cited, not quoted.
 - Nicholas of Cusa, *De docta ignorantia* (1440), Book I, ch. 3; tr. Jasper Hopkins.
 - William Shakespeare, *Hamlet* (c. 1600), Act III, Scene 1.
 - Baruch Spinoza, *Ethics* (1677), Parts II–III; tr. Edwin Curley.
 - G. W. Leibniz, *Principles of Nature and Grace, Founded in Reason* (1714), §7; tr. Roger Ariew and Daniel Garber.
 - Immanuel Kant, *Critique of Pure Reason* (1781), A235/B294, tr. Paul Guyer and Allen Wood; *Groundwork of the Metaphysics of Morals* (1785), Section II, tr. Mary Gregor.
 - G. W. F. Hegel, *Elements of the Philosophy of Right* (1820), §§4–7 and §182.
-- Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour".
+- Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour"; *Capital*, vol. I (1867), ch. 4, "The general formula for capital".
 - Georg Simmel, *The Philosophy of Money* (1900).
 - Martin Heidegger, *Being and Time* (1927), §27.
 - Max Horkheimer and Theodor W. Adorno, *Dialectic of Enlightenment* (1947).
 - Hannah Arendt, *The Human Condition* (1958).
 - Emmanuel Levinas, *Totality and Infinity* (1961).
 - Erich Fromm, *To Have or to Be?* (1976).
+- Erwin Schrödinger, *What is Life?* (1944).
+- Ilya Prigogine and Isabelle Stengers, *Order Out of Chaos* (1984).
