@@ -1,7 +1,8 @@
 // GENERATED from reporting/accuracy/hurwitz_zeta_ulps_heatmap.cpp of the pull request boostorg/math#1722 (15 December 2026): the same maps and the same references, with
 // hurwitz_zeta of hurwitz_zeta_plain.hpp (plain double, no double-word) in place of boost::math::hurwitz_zeta. Compile with the include path of the Boost
 // libraries and of this directory, link lodepng. Usage: plain_ulps_heatmap [map names]. With -DHYBRID a point that the plain function refuses is
-// answered by the double-word hurwitz_zeta (hurwitz_zeta_generic.hpp): the hybrid.
+// answered by the double-word hurwitz_zeta (hurwitz_zeta_generic.hpp): the hybrid. With -DREAL_PIECES the REAL overload is the three pieces of
+// hurwitz_zeta_real_pieces.hpp (with -DHYBRID too, NaN is answered by the double-word); the complex overload is not changed.
 //  Copyright Salvatore Pennacchio 2026.
 //  Use, modification and distribution are subject to the
 //  Boost Software License, Version 1.0. (See accompanying file
@@ -32,6 +33,7 @@
 #include <iostream>
 #include <boost/math/special_functions/bernoulli.hpp>
 #include "hurwitz_zeta_plain.hpp"
+#include "hurwitz_zeta_real_pieces.hpp"
 #include <boost/math/special_functions/hurwitz_zeta_generic.hpp>
 
 // hurwitz_zeta of the plain-double prototype (hurwitz_zeta_plain.hpp), with the signatures of boost::math::hurwitz_zeta; a refused point is a NaN
@@ -39,6 +41,20 @@ namespace plain_adapter {
 template <class T, class P>
 T hurwitz_zeta(T s, T a, const P& pol)
 {
+#ifdef REAL_PIECES
+   {
+      const double v = hzr::zeta(static_cast<double>(s), static_cast<double>(a));
+      if (std::isfinite(v))
+      {
+         return static_cast<T>(v);
+      }
+#ifdef HYBRID
+      return boost::math::hurwitz_zeta(s, a, pol);
+#else
+      return std::numeric_limits<T>::quiet_NaN();
+#endif
+   }
+#endif
    const hzp::result r = hzp::zeta(hzp::cd(static_cast<double>(s), 0.0), hzp::cd(static_cast<double>(a), 0.0));
 #ifdef HYBRID
    if (r.status != 0)
