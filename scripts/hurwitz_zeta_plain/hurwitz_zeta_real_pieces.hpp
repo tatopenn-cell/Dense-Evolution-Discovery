@@ -13,8 +13,16 @@
 //
 //   zeta(s, a):      the expansion if it answers; else the Taylor series for s < 0; else the forward sum for s >= 0.
 // Needs the real zeta of Boost.Math (boost/math/special_functions/zeta.hpp) and bernoulli_hi.inc (B_2j / (2j)!, j = 0 .. 40).
+//
+// A structural limit of asymptotic(), found by a code review (16 December 2026) and checked here: the loop below is
+// capped at n <= 40, and Nemes' bound only applies once n > (1 - s) / 2; for s <= -79 that n exceeds 40, so
+// asymptotic() returns NaN for every a, not only small a - checked against a up to 2000 for s = -100. This is not a
+// bug: zeta() still answers correctly through taylor() there (0 error against arb at s = -100, a = 50, 10 ms). The
+// same review worried that taylor()'s std::pow calls could overflow for very large a; in C++ an overflowing pow
+// returns infinity, not undefined behaviour as Python's math.pow does, and taylor() now checks for it below.
 
-#pragma once
+#ifndef HURWITZ_ZETA_REAL_PIECES_HPP
+#define HURWITZ_ZETA_REAL_PIECES_HPP
 
 #include <boost/math/special_functions/zeta.hpp>
 #include <cmath>
@@ -88,13 +96,16 @@ inline double taylor(double s, double a)
    }
    if (m < 0)
    {
-      return sum + std::pow(a, -s);
+      sum += std::pow(a, -s);
    }
-   for (double j = 0; j < m; ++j)
+   else
    {
-      sum -= std::pow(1 + x + j, -s);
+      for (double j = 0; j < m; ++j)
+      {
+         sum -= std::pow(1 + x + j, -s);
+      }
    }
-   return sum;
+   return std::isfinite(sum) ? sum : std::numeric_limits<double>::quiet_NaN();
 }
 
 inline double forward(double s, double a)
@@ -135,3 +146,5 @@ inline double zeta(double s, double a)
 }
 
 } // namespace hzr
+
+#endif

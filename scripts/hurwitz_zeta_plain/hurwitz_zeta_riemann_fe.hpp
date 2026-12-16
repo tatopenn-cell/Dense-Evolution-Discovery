@@ -11,8 +11,14 @@
 // for Im z >= 0 and (-i/2) exp(i z) (1 - exp(-2 i z)) for Im z < 0 (z = pi s/2), the factor 1 - exp(2 i z) with expm1 and with sin(x)^2 for the real part, and the
 // real part of s taken modulo 4 before the multiplication by pi/2, so that the trivial zeros s = -2, -4, ... are as accurate as the argument allows.
 // The result has status 3 outside Re s <= -1 and when the exponent is above 700.
+//
+// A code review (16 December 2026) checked the growth of e.real() for very negative Re s and found it grows, not
+// shrinks: at s = -150 it is 328, at s = -300, 862 (already past the overflow guard above, which refuses it
+// correctly) - the review's worry that it underflows toward -infinity there was backwards, Gamma(1 - s) grows
+// faster than 2^s pi^(s-1) decays. Its other point held: the estimate below now adds the rounding of e itself.
 
-#pragma once
+#ifndef HURWITZ_ZETA_RIEMANN_FE_HPP
+#define HURWITZ_ZETA_RIEMANN_FE_HPP
 
 #include "hurwitz_zeta_plain.hpp"
 
@@ -58,7 +64,15 @@ inline hzp::result riemann(hzp::cd s)
    {
       return hzp::make_bad(0, 3);
    }
-   return {v, 0.0, r.est, 4, 0, r.evals};
+   // r.est alone is the estimate of zeta(1 - s) only (well conditioned, Re(1 - s) >= 2): it does not cover the
+   // rounding of e itself (lgamma_c(w), the two logarithms and the phase correction), which std::exp(e) turns
+   // into a relative error of about that same size (a code review, 16 December 2026, found this missing; it
+   // matches what section 9 of the note already measured: errors up to 27.5 eps kappa near Re(s) in [-3, -1],
+   // where kappa is small and abs(e) is 10 to 40).
+   const double est = r.est + 4.0 * hzp::eps * (1.0 + std::abs(e));
+   return {v, 0.0, est, 4, 0, r.evals};
 }
 
 } // namespace hzf
+
+#endif
