@@ -705,11 +705,11 @@ with `σ` a scalar field whose VEV is the vacuum gap scale. This is the generic 
 
 ## 11. Applications, checked against real data
 
-`cosh` is proposed as a universal regularization operator across four unrelated physical settings, plus the astrophysical corroboration of §11.5.
+`cosh` is proposed as a universal regularization operator across four unrelated physical settings, plus the astrophysical corroboration of §11.5. Figures 8 and 9 are produced by `scripts/dvpt/generate_applications_summary.py` and by the neutron-star computation of §11.3.
 
-![Cosmology correction, black-hole shadow vs. EHT, ringdown vs. LIGO, Big Bounce, SLy neutron stars vs. NICER, mass-radius sensitivity, and the regularized Coulomb potential](assets/dynamic_vacuum_pressure_theory/applications_summary.png)
+![The metric function, the M87* shadow, the Regge-Wheeler potential with the cosh regulator, the bounce and the regularized Coulomb potential](assets/dynamic_vacuum_pressure_theory/applications_summary.png)
 
-**Figure 8.** Summary of the four applications checked against real data. *(Top row, left to right)* Cosmology correction; black-hole shadow vs. EHT; ringdown vs. LIGO. *(Middle row)* Big Bounce; SLy neutron stars vs. NICER; mass–radius sensitivity. *(Bottom row)* Regularized Coulomb potential. Every panel is a direct computation, not a fit; the comparison data are the published EHT, LIGO, and NICER measurements cited in the text.
+**Figure 8.** The applications of §§11.1, 11.2, 11.4 and 11.6 that survive, computed from scratch by `scripts/dvpt/generate_applications_summary.py` (no fitted number). *(a)* `f(r)` of Schwarzschild and of the arithmetic metric for `M = 3 m_P`: the same outside the core, `f(0) = 1` instead of a singularity. *(b)* The shadow angle of M87* (`M = 6.5×10⁹ M☉`, `D = 16.8 Mpc`): `19.84 μas` for both metrics (the relative difference of the critical impact parameter is `10⁻⁹⁷`), against EHT `21.0 ± 1.5 μas`. *(c)* The Regge–Wheeler potential of the Hayward-type metric with the `cosh` regulator `ℓ(r) = ℓ₀/cosh((r/ℓ₀)²)`, `ℓ₀ = 0.1 r_s`, minus that of Schwarzschild, normalised by the value at the peak (`r ≈ 1.64 r_s`): `10⁻²³⁴` there, and a shift of the first-order WKB frequency of `10⁻²³⁰`, which is the retraction of §11.6. *(d)* The bounce of §11.2. *(e)* The regularized Coulomb potential of §11.4. The neutron stars of §11.3 are in Figure 9. An earlier version of this figure showed a ringdown panel with a shift of `+2.27 %` and Italian labels; the panel contradicted §11.6 and was removed.
 
 ### 11.1 Regular black holes
 
@@ -722,9 +722,9 @@ f(r) = 1 − 2GMr/(r² + ℓ_ζ²),    ℓ_ζ² = α G / π,  α = 1
 a two-horizon Reissner–Nordström-type geometry (with `q² → ℓ_ζ²` but no Coulombic hair), sourced by the positive-energy anisotropic fluid of §6.6, and softening the central singularity from `K ~ r⁻⁶` to `K ~ r⁻²`. For a macroscopic black hole, the relative correction at the horizon is `ℓ_ζ²/r_+² ~ (m_P/2M)²/π`, i.e. `~10⁻⁷⁷` for a solar-mass black hole. The predicted shadow angle for M87* coincides with Schwarzschild to the quoted precision:
 
 ```
-θ(M87*) = 19.82 μas     [arithmetic metric, ℓ_ζ = ℓ_P/√π]
+θ(M87*) = 19.84 μas     [arithmetic metric, ℓ_ζ = ℓ_P/√π; M = 6.5×10⁹ M☉, D = 16.8 Mpc]
 θ(EHT)   = 21.0 ± 1.5 μas
-tension  = 0.79σ
+tension  = 0.77σ
 ```
 
 This is not claimed as a discovery; it is a statement that the arithmetic correction is invisibly small at astrophysical scales, as the arithmetic origin requires. The content of the arithmetic metric is at the Planck-scale endpoint (the extremal remnant `M_* ≈ 0.56 m_P` of [6]), not in astrophysical shadows.
@@ -757,7 +757,7 @@ Within this framework, the anomalous refusal is used as **empirical corroboratio
 
 ### 11.6 The bolder branch of the regulator family: a retracted prediction
 
-An earlier version of this work reported a falsifiable prediction for Einstein Telescope and LISA, obtained from a more aggressive choice of the regulator (`α = 0.5, n = 2` in the Pythagorean-dual family): a ringdown frequency shift `Δf/f = +2.27%` for a 62 M☉ merger, consistent with EHT shadow measurements. **This prediction is retracted.** A direct numerical solution of the Regge–Wheeler equation with the standard `cosh` regulator gives zero frequency shift outside the core, for any `ℓ₀` small enough that the regulator decays before the Regge–Wheeler potential peak at `r ≈ 1.5 r_s`. The regulator is so concentrated around the origin that it does not reach the wave-zone region where quasi-normal modes are localized. A ringdown prediction at the level of the Regge–Wheeler shift requires a regulator whose functional form differs from `cosh` at intermediate `r`, which the framework does not currently specify. The conservative branch (`ℓ₀ = 0.1 r_s`) remains fully verified: it is exactly Schwarzschild outside the core, and the M87* shadow angle agrees with EHT at 0.79σ.
+An earlier version of this work reported a falsifiable prediction for Einstein Telescope and LISA, obtained from a more aggressive choice of the regulator (`α = 0.5, n = 2` in the Pythagorean-dual family): a ringdown frequency shift `Δf/f = +2.27%` for a 62 M☉ merger, consistent with EHT shadow measurements. **This prediction is retracted.** A direct numerical solution of the Regge–Wheeler equation with the standard `cosh` regulator gives zero frequency shift outside the core, for any `ℓ₀` small enough that the regulator decays before the Regge–Wheeler potential peak at `r ≈ 1.5 r_s`. The regulator is so concentrated around the origin that it does not reach the wave-zone region where quasi-normal modes are localized. A ringdown prediction at the level of the Regge–Wheeler shift requires a regulator whose functional form differs from `cosh` at intermediate `r`, which the framework does not currently specify. The conservative branch (`ℓ₀ = 0.1 r_s`) remains fully verified: it is exactly Schwarzschild outside the core, and the M87* shadow angle agrees with EHT at 0.77σ.
 
 ---
 
@@ -844,6 +844,7 @@ Everything above is the theory. This section states plainly, separately, what wa
 - **The Gentile family result (§2.4).** The formula `c_k = 1 − ln ζ(k+1)` was verified numerically against direct inversion of `E_k(β) = E` for `E ∈ [10⁴, 10²⁰]` and `k ∈ {1, 2, 3, 5, 10, 100, ∞}`. Residuals are one machine epsilon (`1.11e-16`) or exactly zero. The formula is exact, not an approximation.
 - **The IDG no-go theorem (§3).** The proof's logic was checked step by step against the stated premises on the form factors; it holds.
 - **The Z₂ result (§12).** The script was re-run from scratch via `dense_evolution`: `de.DenseSVSimulator(2)` builds the real Bell state via `h`+`cx`, `NoiseModel` applies the real depolarizing channel, and every number quoted in §12 (the eigenstate check, the 8/16 Pauli-pair enumeration, the 0.8756/0.8830 comparison, the three random-ensemble probabilities) is that run's real printed output.
+- **The applications of §11 (Figure 8).** `scripts/dvpt/generate_applications_summary.py` recomputes every panel of Figure 8 from scratch (mpmath at 300 digits for the shadow and for the Regge–Wheeler shift): the extremal mass `M_* = 0.5642 m_P`, the correction `ℓ_ζ²/r_+² = 9.5×10⁻⁷⁸` at the horizon of a solar-mass black hole, the shadow `19.84 μas` (`0.77σ` from EHT), and the shift of the quasi-normal frequency of `10⁻²³⁰` for the `cosh` regulator. Re-running it changed the value quoted for the shadow from `19.82 μas` (`0.79σ`) to `19.84 μas` (`0.77σ`), which is what the constants above give.
 - **The Level 5 attractor (§5).** `scripts/dvpt/vacuum_pressure_level5_attractor.py` was run on Kaggle in full, producing fresh figures directly. That re-run corrected the write-up: two of five initial conditions converge cleanly, one oscillates, one diverges, and the real grid-converged correlation is 0.995, not 0.9996. The design itself is sound; the description now reflects the actual output.
 - **The Pöschl–Teller recovery (§7.2).** Direct diagonalization on a symmetric lattice `r ∈ [−20, 20]`, `N = 2000`, using `scipy.linalg.eigh`: `E₀ = −1.000016`, correlation `1.00000000`.
 - **The Aubry–André recovery (§7.3).** Direct diagonalization on 400 sites with `α = 1/Φ`, `J = 1`, `r²` Jacobian weighting: IPR `0.004567 → 0.203739 → 0.932858`.
