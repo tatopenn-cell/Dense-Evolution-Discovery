@@ -5,9 +5,17 @@
 #include <cstdlib>
 #include "hurwitz_zeta_riemann_fe.hpp"
 
-int main(int, char** argv)
+int main(int argc, char** argv)
 {
+   if (argc < 2)
+   {
+      return 1;
+   }
    std::FILE* f = std::fopen(argv[1], "r");
+   if (!f)
+   {
+      return 1;
+   }
    char t[4][64];
    int over = 0, n = 0;
    double worst_ratio = 0.0;
@@ -34,6 +42,7 @@ int main(int, char** argv)
       }
       std::printf("%.6g %.6g %.3e %.3e %.3e\n", sr, si, err, r.est, ratio);
    }
+   std::fclose(f);
    std::printf("SUMMARY points %d above_est %d worst_ratio %.3f\n", n, over, worst_ratio);
    return 0;
 }

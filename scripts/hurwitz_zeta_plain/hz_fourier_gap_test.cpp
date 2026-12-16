@@ -7,9 +7,17 @@
 #include <vector>
 #include "hurwitz_zeta_plain.hpp"
 
-int main(int, char** argv)
+int main(int argc, char** argv)
 {
+   if (argc < 2)
+   {
+      return 1;
+   }
    std::FILE* f = std::fopen(argv[1], "r");
+   if (!f)
+   {
+      return 1;
+   }
    char t[5][64];
    std::vector<double> errs;
    std::vector<double> us_list;
@@ -42,6 +50,7 @@ int main(int, char** argv)
       }
       std::printf("PT,%.17g,%.17g,%.17g,%d,%s,%.3e,%.3e,%d,%.3f\n", v[0], v[1], v[2], r.branch, is_nan ? "nan" : "ok", err, r.est, r.evals, us);
    }
+   std::fclose(f);
    double worst = 0, total_us = 0;
    for (double e : errs)
    {
@@ -51,6 +60,7 @@ int main(int, char** argv)
    {
       total_us += u;
    }
-   std::printf("SUMMARY points %zu  answered %zu  nan %d  wrong %d  worst %.3e  avg_us %.3f\n", us_list.size(), errs.size(), nan, wrong, worst, total_us / us_list.size());
+   const double avg_us = us_list.empty() ? 0.0 : total_us / us_list.size();
+   std::printf("SUMMARY points %zu  answered %zu  nan %d  wrong %d  worst %.3e  avg_us %.3f\n", us_list.size(), errs.size(), nan, wrong, worst, avg_us);
    return 0;
 }
