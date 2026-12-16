@@ -90,3 +90,61 @@ for s in (mp.mpc(-5, 28), mp.mpc(0.5, 10)):
     ref = mp.zeta(s, a)
     g = lambda t: abs(f(t))
     print("   s = %s: formula against zeta: %.1e; abs(zeta) = %.1e, integral of abs(integrand) = %.1e" % (mp.nstr(s, 4), abs(z - ref) / abs(ref), abs(ref), mp.quad(g, [0, 1, 5, 20])))
+
+
+print("5. The proposal of N. Thompson for real s and a (comments of 16 December 2026): the smallest a with sum abs(terms) <= 4 abs(sum), the series stopped when the next term is below eps/4 times the sum and N > (1 - s)/2")
+
+
+def asym_real(s, a):
+    """The loop of his function in mpmath: the sum, the sum of the absolute values, the stopping rule; None if it does not stop."""
+    a2 = 1 / (a * a)
+    total = 1 / (s - 1) + mp.mpf(1) / (2 * a)
+    absum = abs(1 / (s - 1)) + 1 / (2 * a)
+    poch, pw, prev = s, a2, mp.inf
+    for n in range(1, 61):
+        term = mp.bernoulli(2 * n) / mp.factorial(2 * n) * poch * pw
+        m = abs(term)
+        holds = s > 1 - 2 * n
+        if holds and m <= 0.25 * 2.2e-16 * abs(total):
+            return absum / abs(total)
+        if holds and m > prev:
+            return None
+        total += term
+        absum += m
+        if holds:
+            prev = m
+        poch *= (s + 2 * n - 1) * (s + 2 * n)
+        pw *= a2
+    return None
+
+
+for s in (-100.5, -40, -20.5, -12.5, -8.5, -4.5, -0.5, 2, 10, 40, 100):
+    s = mp.mpf(s)
+    amin = None
+    a = mp.mpf("0.5")
+    while a < 400:
+        k = asym_real(s, a)
+        if k is not None and k <= 4:
+            amin = a
+            break
+        a += mp.mpf("0.25")
+    print("   s = %6.1f: smallest a accepted %s   (Thompson: 0.73 abs(s) + 1 = %.1f for s < 0, 5 + 0.3 s = %.1f for s > 0)" % (s, amin, 0.73 * abs(s) + 1, 5 + 0.3 * s))
+print("   the cancellation index sum abs(terms) / abs(sum) at s = -40 for a = 0.5, 5, 10, 20, 30, 40:",
+      ", ".join("%s" % (mp.nstr(asym_real(mp.mpf(-40), mp.mpf(a)), 3) if asym_real(mp.mpf(-40), mp.mpf(a)) is not None else "no stop") for a in (0.5, 5, 10, 20, 30, 40)))
+
+print("6. Taylor series about a = 1 for real s: terms for 1e-16 (relative to the sum) at x = 0.5, and kappa (s moved by 1e-25 off the integers, 60 digits)")
+mp.mp.dps = 60
+for s in (-10, -5, -2.5, 0.5, 3):
+    s = mp.mpf(s) + (mp.mpf("1e-25") if float(s) == int(s) else 0)
+    x = mp.mpf("0.5")
+    ref = mp.zeta(s, 1 + x)
+    tot = mp.mpf(0)
+    absum = mp.mpf(0)
+    need = None
+    for k in range(0, 200):
+        tt = mp.rf(s, k) / mp.factorial(k) * (-x) ** k * mp.zeta(s + k)
+        tot += tt
+        absum += abs(tt)
+        if need is None and abs(tot - ref) <= 1e-16 * abs(ref):
+            need = k + 1
+    print("   s = %5.1f: %s terms for 1e-16, kappa %.1f" % (s, need, absum / abs(ref)))
