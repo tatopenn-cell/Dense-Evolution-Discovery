@@ -4,7 +4,7 @@ The Lerch transcendent Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0, 
 
 ![The branch chosen by the C++ lerch_phi for Li_s(z), s = 2.5 + i, with the branch vepstas, and the relative error against arb at 800 bits](assets/lerch_transcendent/polylog_map_cpp_vepstas.png)
 
-*The result: the final result: the branch chosen by the C++ version of `lerch_phi` for Li_s(z), s = 2.5 + i, on a grid of 61 × 61 points of [-2.5, 2.5]² (left), and the relative error against arb at 800 bits (right). The branch `vepstas` (cyan) fills the two wedges beside the disc around z = 1 that are NaN in the map of the Python version below: 3,588 of the 3,721 points are answered (96.4 %, against 92.1 % without it), the largest error is 5.4e-13, and the points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and this one value of s are on the map. How it was reached is below: the map of the Python version (the next figure), then the branch `vepstas` (section "The branch `vepstas` of the polylogarithm (C++)").*
+*The result: the final result: the branch chosen by the C++ version of `lerch_phi` for Li_s(z), s = 2.5 + i, on a grid of 61 × 61 points of [-2.5, 2.5]² (left), and the relative error against arb at 800 bits (right). The branch `vepstas` (cyan) fills the two wedges beside the disc around z = 1 that are NaN in the map of the Python version below: 3,588 of the 3,721 points are answered (96.4 %, against 92.1 % without it), the largest error is 5.4e-13, and the points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and this one value of s are on the map. How it was reached is below: the map of the Python version (the next figure), then the branch `vepstas` (section "The branch `vepstas` of the polylogarithm (C++)"). The thin olive band against the cut (`euler_maclaurin`) is the later branch of the same name: with it, 3,681 of 3,721 points are answered (98.9 %), the largest error against arb is 1.29e-14.*
 
 The map of the Python version, for Φ(z, 2.5 + i, 1.5) and for Li_s(z), before the branch `vepstas`:
 
@@ -238,7 +238,7 @@ Polylogarithm domain, 450 points per set, against arb at 800 bits, `g++ -O2`:
 | 9401-9403 (where the constant was set) | 375 (83.3 %) | 424 (94.2 %) | 26 | **0** | **0** | 49 | 4.6e-13 | 0.19 ms |
 | 9501-9503 (blind) | 369 (82.0 %) | 414 (92.0 %) | 36 | **0** | **0** | 45 | 1.1e-13 | 0.23 ms |
 
-The map of this section is the one at the top of the page. On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map.
+The map of this section is the one at the top of the page. On the grid of 61 × 61 points of the figure (z in [-2.5, 2.5]², s = 2.5 + i) the branch `vepstas` (cyan) fills the two wedges on both sides of the disc around z = 1 that were grey before: 3,588 of 3,721 points are answered (96.4 %, against 92.1 % without it), with a largest error of 5.4e-13 against arb. The 133 points that remain NaN are around z = 1 and on the cut [1, ∞). Only a = 1 and one value of s are on the map. (The figure as it now stands also has the branch `euler_maclaurin`, described further down the page, closing a thin band of what was NaN here: 3,681 of 3,721 answered, 98.9 %.)
 
 The "Answered before" column is the number answered minus the points of `vepstas`, because the branch is tried only when the others have failed; the Polylog line of the table of seeds 9301 to 9303 above (363 of 450) is without this branch. The code, the points and the grid are in `scripts/lerch_transcendent/` (`lerch_phi.hpp`, `cpp_lerch_blind_points_with_vepstas.csv` (9301 to 9303), `polylog_points_9401.csv`, `polylog_points_9501.csv`, `cpp_lerch_map.cpp`, `map_plot.py`).
 
@@ -246,7 +246,7 @@ The "Answered before" column is the number answered minus the points of `vepstas
 
 A seventh branch, tried last and for every a, closes the region around abs(z) = 1 that the six branches above leave NaN once abs(a ln z) or abs(z - 1) grow past their own regions: the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1),
 
-Φ(z, s, a) = S + I + T, valid for abs(log z) < 2π, with
+Φ(z, s, a) = S + I + T, proved for abs(log z) < 2π but tried here only for abs(z) in [0.8, 1.2] (any angle) - the reason for that narrower guard is below - with
 
 - S = Σ_{k=0}^{N-1} z^k (a + k)^(-s), the direct sum of the first N terms;
 - I = (-log z)^(s-1) z^(-a) Γ(1-s, W), W = -(a + N) log z, the integral term, with the complex upper incomplete gamma function;
@@ -268,6 +268,8 @@ On a grid of abs(z) in [0.80, 1.20] (21 steps), every 10° of angle (37 steps), 
 | NaN | 264 |
 
 Before this branch (but with `inversion` and `vepstas` already reaching the general selector for a = 1, not only the polylogarithm) the NaN count on this grid was 6,615; before that, 8,131. The 264 points still NaN are, every one of them, on the cut [1, ∞) (z real, abs(z) ≥ 1), where Φ is not defined - coverage is complete everywhere on this grid that the function exists. The 6,105 points this branch newly answers are within 1.73e-11 of arb, none above 1e-10 (`scripts/lerch_transcendent/check_euler_maclaurin.py`, `map_near_one_full.txt`).
+
+**Why the branch is restricted to abs(z) in [0.8, 1.2].** The formula is proved for abs(log z) < 2π, a much wider region, and the branch first tried that wider guard. Rerunning the Moderate domain of the Results section (abs(z) up to 3, any angle) with it found the branch answering 252 of 450 points, 27 of them above 1e-10 - one off by a factor of 1.7e5, with the estimate confidently reporting 1.6e-12. The cause was chased into the complex upper incomplete gamma (a slow-converging case of Legendre's continued fraction can report a stable-looking but wrong value in double-word before 300 iterations), but fixing that did not fix the Moderate domain: 22 of 146 points sampled were still wrong afterwards, so the cancellation-index check of the branch as a whole does not bound the true error once abs(z) leaves the region actually measured, for a reason not yet found. The guard was narrowed to abs(z) in [0.8, 1.2] - with a 1e-9 margin at the edges, where abs(z) computed back from `std::polar` can miss the boundary by a rounding error and wrongly refuse a point of the grid above. With the narrower guard, the Moderate domain (450 points) has 0 wrong and 0 above its own estimate (33 points answered by this branch, largest error 1.5e-13), and the 18,648-point grid above is unchanged (every one of its points has abs(z) in [0.8, 1.2] already).
 
 ### The branch `uniform_ml` in C++: the tail of its sum
 

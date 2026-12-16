@@ -546,8 +546,9 @@ inline bool lp_dw_gamma_upper(dw_complex a, dw_complex x, dw_complex& out, doubl
    return lp_dw_gamma_upper_cf(a, x, out);
 }
 
-// Phi(z, s, a) by the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1), valid for
-// abs(log z) < 2 pi, in double-word arithmetic throughout:
+// Phi(z, s, a) by the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1), proved for
+// abs(log z) < 2 pi but restricted here to abs(z) in [0.8, 1.2] (any angle), in double-word arithmetic
+// throughout:
 //   Phi(z, s, a) = S + I + T,  S = sum_(k=0..N-1) z^k (a+k)^(-s),  W = -(a+N) log z,
 //   I = (-log z)^(s-1) z^(-a) Gamma(1-s, W),
 //   T = z^N (a+N)^(-s) ( 1/2 + sum_(k=1..M) B_2k/(2k)! U(-2k+1, 2-2k-s, W) (a+N)^(-(2k-1)) ).
@@ -557,10 +558,16 @@ inline bool lp_dw_gamma_upper(dw_complex a, dw_complex x, dw_complex& out, doubl
 // Euler-Maclaurin formula... due to catastrophic cancellation"), so the next N is tried instead; the estimate
 // is eps_dw kappa plus the last term over the running total, accepted only after two terms in a row pass it,
 // so an accidental small term does not pass for a tail that grows again.
+//
+// The abs(z) in [0.8, 1.2] guard is narrower than the formula's own proved domain on purpose: this is the only
+// region actually checked against arb (18,648 points, lerch_near_one_map.cpp), and a wider rerun on the
+// Moderate domain of benchmark_blind.py (abs(z) up to 3, any angle) found wrong answers accepted with a
+// confident estimate - 22 of 146 points answered by this branch above 1e-10, one off by a factor of 1.7e5 -
+// so the branch must not be trusted past what was actually measured until that is understood.
 inline lp_result lp_euler_maclaurin(std::complex<double> z, std::complex<double> s, double a, double tol)
 {
    constexpr double eps_dw = 1.0e-32;
-   if (!(std::abs(std::log(z)) < 6.0))
+   if (!(std::abs(z) >= 0.8 - 1e-9 && std::abs(z) <= 1.2 + 1e-9))
    {
       return lp_fail();
    }

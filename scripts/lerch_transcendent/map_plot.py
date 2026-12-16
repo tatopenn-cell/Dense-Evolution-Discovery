@@ -13,8 +13,8 @@ from flint import acb, ctx
 ctx.prec = 400
 rows = [l.strip().split(",") for l in open(sys.argv[1]) if l.startswith("G,")]
 n = 61
-names = ["none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "vepstas"]
-colors = ["#dddddd", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#d62728", "#17becf"]
+names = ["none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "vepstas", "euler_maclaurin"]
+colors = ["#dddddd", "#1f77b4", "#2ca02c", "#ff7f0e", "#9467bd", "#d62728", "#17becf", "#bcbd22"]
 bm = np.zeros((n, n), dtype=int)
 err = np.full((n, n), np.nan)
 counts = {}
@@ -35,7 +35,7 @@ for idx, r in enumerate(rows):
 fig, ax = plt.subplots(1, 2, figsize=(12, 5.2))
 from matplotlib.colors import ListedColormap
 
-ax[0].imshow(bm, origin="lower", extent=(-2.5, 2.5, -2.5, 2.5), cmap=ListedColormap(colors), vmin=0, vmax=6)
+ax[0].imshow(bm, origin="lower", extent=(-2.5, 2.5, -2.5, 2.5), cmap=ListedColormap(colors), vmin=0, vmax=7)
 ax[0].set_title("Li_s(z), s = 2.5 + i, C++: the branch")
 ax[0].set_xlabel("Re z")
 ax[0].set_ylabel("Im z")
