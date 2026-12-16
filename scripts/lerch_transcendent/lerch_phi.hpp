@@ -399,6 +399,9 @@ inline lp_result lp_uniform_ml(std::complex<double> z, std::complex<double> s, d
    return {pref * total, 3e-11, 1.0, k, 4, true};
 }
 
+inline lp_result lp_inversion(std::complex<double> s, std::complex<double> z, double tol);
+inline lp_result lp_vepstas(std::complex<double> s, std::complex<double> z, double tol);
+
 inline lp_result lp_phi(std::complex<double> z, std::complex<double> s, double a, double tol)
 {
    if (!(a > 0.0) || !std::isfinite(a) || !std::isfinite(z.real()) || !std::isfinite(z.imag()) || !std::isfinite(s.real()) || !std::isfinite(s.imag()))
@@ -436,6 +439,23 @@ inline lp_result lp_phi(std::complex<double> z, std::complex<double> s, double a
    if (a >= 250.0 && std::abs(s) <= 0.25 * a && consider(lp_uniform_ml(z, s, a)))
    {
       return best;
+   }
+   // Phi(z, s, 1) = Li_s(z) / z: at a = 1 the polylogarithm branches reach past the unit circle and
+   // around z = 1 where none of the four above do. z is never near 0 here (inversion needs abs(z) > 1,
+   // vepstas needs abs(z) >= 1e-3), so the division adds only its own rounding, folded into the estimate
+   // as lp_eps.
+   if (a == 1.0)
+   {
+      const lp_result inv = lp_inversion(s, z, tol);
+      if (inv.ok && consider({inv.value / z, inv.est + lp_eps, inv.kappa, inv.terms, inv.branch, true}))
+      {
+         return best;
+      }
+      const lp_result vep = lp_vepstas(s, z, tol);
+      if (vep.ok && consider({vep.value / z, vep.est + lp_eps, vep.kappa, vep.terms, vep.branch, true}))
+      {
+         return best;
+      }
    }
    lp_result none = lp_fail();
    none.est = best.est;
