@@ -7,17 +7,20 @@
 // Li_s(z) = z Phi(z, s, 1), in C++17 with no dependency but the standard library and hurwitz_zeta.hpp (the Hurwitz zeta
 // function in double-double arithmetic).
 //
-// A selector chooses by the regime of (z, s, a) between five ways of computing the function, each with an estimate of its own
+// A selector chooses by the regime of (z, s, a) between seven ways of computing the function, each with an estimate of its own
 // relative error from the cancellation index kappa (the sum of the absolute values of the terms over the absolute value of
 // the sum), and takes the first one whose estimate is at most 1e-10:
 //
-//   direct      the defining series, abs(z) <= 0.72                                                     (double)
-//   erdelyi     an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2, with Hurwitz zeta,       (double-double
-//               gamma and digamma coefficients                                                          coefficients)
-//   hasse_dd    Hasse's series in w = -z / (1 - z), abs(w) <= 0.72, a real                              (double-double)
-//   uniform_ml  a uniform expansion for large a, a >= 250 and abs(s) <= 0.25 a                         (double)
-//   inversion   the polylogarithm (a = 1) for abs(z) > 1 from Li_s(1/z) and a Hurwitz zeta of complex second argument
-//   vepstas     the polylogarithm (a = 1) by the Borwein-type formula of Vepstas for abs(z^2/(z - 1)) < 4, in double-word arithmetic, tried when the others have failed
+//   direct           the defining series, abs(z) <= 0.72                                                     (double)
+//   erdelyi          an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2, with Hurwitz zeta,       (double-double
+//                    gamma and digamma coefficients                                                          coefficients)
+//   hasse_dd         Hasse's series in w = -z / (1 - z), abs(w) <= 0.72, a real                              (double-double)
+//   uniform_ml       a uniform expansion for large a, a >= 250 and abs(s) <= 0.25 a                         (double)
+//   inversion        the polylogarithm (a = 1) for abs(z) > 1 from Li_s(1/z) and a Hurwitz zeta of complex second argument
+//   vepstas          the polylogarithm (a = 1) by the Borwein-type formula of Vepstas for abs(z^2/(z - 1)) < 4, in double-word arithmetic, tried when the others have failed
+//   euler_maclaurin  the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1), abs(log z) < 2 pi, with
+//                    an adaptive N and M and the Riemann zeta function for the Bernoulli coefficients, in double-word arithmetic;
+//                    tried last, for every a, around abs(z) = 1 where none of the branches above answer
 //
 // When no branch has an estimate at most 1e-10 the function raises an evaluation error (NaN with a policy that does not
 // throw); there is no fallback to a slower evaluation, and no multiprecision library is used: the coefficients of the branches
@@ -54,7 +57,7 @@ struct lp_result
    double est;
    double kappa;
    int terms;
-   int branch; // 0 none, 1 direct, 2 erdelyi, 3 hasse_dd, 4 uniform_ml, 5 inversion, 6 vepstas
+   int branch; // 0 none, 1 direct, 2 erdelyi, 3 hasse_dd, 4 uniform_ml, 5 inversion, 6 vepstas, 7 euler_maclaurin
    bool ok;
 };
 
@@ -399,6 +402,270 @@ inline lp_result lp_uniform_ml(std::complex<double> z, std::complex<double> s, d
    return {pref * total, 3e-11, 1.0, k, 4, true};
 }
 
+// U(-n, b, x), the confluent hypergeometric function of the second kind with a negative integer first
+// parameter: a terminating polynomial of degree n (DLMF 13.2.9), in double-word arithmetic -
+//   U(-n, b, x) = (-1)^n sum_{j=0}^n C(n, j) (-x)^j (b + j)_(n - j)
+// with (b + j)_(n - j) the rising factorial. Built the same way as the binomial coefficients of lp_vepstas
+// below: no factorial of n itself is formed, so there is no overflow for the n this file calls it with.
+inline dw_complex lp_dw_upoly(int n, dw_complex b, dw_complex x)
+{
+   dw_complex total = hz_cint(0.0);
+   const dw_complex neg_x = dw_cneg(x);
+   dw_complex xpow = hz_cint(1.0);
+   dw64 binom = {1.0, 0.0};
+   for (int j = 0; j <= n; ++j)
+   {
+      dw_complex rf = hz_cint(1.0);
+      const dw_complex bj = dw_cadd(b, hz_cint(static_cast<double>(j)));
+      for (int t = 0; t < n - j; ++t)
+      {
+         rf = dw_cmul(rf, dw_cadd(bj, hz_cint(static_cast<double>(t))));
+      }
+      total = dw_cadd(total, dw_creal(dw_cmul(xpow, rf), binom));
+      xpow = dw_cmul(xpow, neg_x);
+      if (j < n)
+      {
+         binom = dw_div(dw_mul_d(binom, static_cast<double>(n - j)), dw64{static_cast<double>(j + 1), 0.0});
+      }
+   }
+   return (n % 2) ? dw_cneg(total) : total;
+}
+
+// B_2k / (2k)! = (-1)^(k + 1) 2 zeta(2k) / (2 pi)^(2k): the ratio the Euler-Maclaurin formula needs, taken
+// from the Riemann zeta function (hz_regular, already in this file's one dependency) instead of forming
+// B_2k and (2k)! on their own, which overflow a double well before the k this file ever reaches.
+inline bool lp_dw_bernoulli_over_factorial(int k, dw64& out)
+{
+   const hz_core r = hz_regular(std::complex<double>(2.0 * k, 0.0), std::complex<double>(1.0, 0.0), nullptr, false);
+   if (!r.ok)
+   {
+      return false;
+   }
+   dw64 pow2pi = {1.0, 0.0};
+   for (int i = 0; i < 2 * k; ++i)
+   {
+      pow2pi = dw_mul(pow2pi, dw_two_pi);
+   }
+   const dw64 ratio = dw_div(dw_mul_d(r.value.re, 2.0), pow2pi);
+   out = (k % 2 == 0) ? dw_neg(ratio) : ratio;
+   return std::isfinite(out.hi);
+}
+
+// The lower incomplete gamma by its series, in double-word: gamma(a, x) = x^a e^(-x) sum_(k=0..inf) x^k / (a)_(k+1).
+inline bool lp_dw_gamma_lower_series(dw_complex a, dw_complex x, dw_complex& out, double& kappa)
+{
+   dw_complex term = dw_cdiv(hz_cint(1.0), a);
+   dw_complex total = term;
+   double abs_sum = dw_cabs(term);
+   for (int k = 1; k <= 400; ++k)
+   {
+      term = dw_cmul(term, dw_cdiv(x, dw_cadd(a, hz_cint(static_cast<double>(k)))));
+      total = dw_cadd(total, term);
+      abs_sum += dw_cabs(term);
+      if (!dw_cfinite(total))
+      {
+         return false;
+      }
+      if (dw_cabs(term) < 1e-34 * std::max(dw_cabs(total), 1e-300))
+      {
+         break;
+      }
+   }
+   const dw_complex pref = dw_cmul(dw_cexp(dw_cmul(a, dw_clog(x))), dw_cexp(dw_cneg(x)));
+   out = dw_cmul(pref, total);
+   kappa = dw_cabs(total) > 0.0 ? abs_sum / dw_cabs(total) : std::numeric_limits<double>::infinity();
+   return dw_cfinite(out);
+}
+
+// The upper incomplete gamma by Legendre's continued fraction (modified Lentz), in double-word: valid for
+// abs(x) not too small next to abs(a), which is where this file calls it (the series above covers the rest).
+inline bool lp_dw_gamma_upper_cf(dw_complex a, dw_complex x, dw_complex& out)
+{
+   constexpr double tiny_v = 1e-290;
+   dw_complex b = dw_cadd(dw_csub(x, a), hz_cint(1.0));
+   if (dw_cabs(b) < tiny_v)
+   {
+      b = hz_cint(tiny_v);
+   }
+   dw_complex c = dw_cdiv(hz_cint(1.0), hz_cint(tiny_v));
+   dw_complex d = dw_cdiv(hz_cint(1.0), b);
+   dw_complex h = d;
+   bool converged = false;
+   for (int i = 1; i <= 300; ++i)
+   {
+      const dw_complex an = dw_creal(dw_csub(a, hz_cint(static_cast<double>(i))), dw64{static_cast<double>(i), 0.0});
+      b = dw_cadd(b, hz_cint(2.0));
+      d = dw_cadd(dw_cmul(an, d), b);
+      if (dw_cabs(d) < tiny_v)
+      {
+         d = hz_cint(tiny_v);
+      }
+      c = dw_cadd(b, dw_cdiv(an, c));
+      if (dw_cabs(c) < tiny_v)
+      {
+         c = hz_cint(tiny_v);
+      }
+      d = dw_cdiv(hz_cint(1.0), d);
+      const dw_complex delta = dw_cmul(d, c);
+      h = dw_cmul(h, delta);
+      if (dw_cabs(dw_csub(delta, hz_cint(1.0))) < 1e-30)
+      {
+         converged = true;
+         break;
+      }
+   }
+   if (!converged || !dw_cfinite(h))
+   {
+      return false;
+   }
+   out = dw_cmul(dw_cmul(dw_cexp(dw_cmul(a, dw_clog(x))), dw_cexp(dw_cneg(x))), h);
+   return dw_cfinite(out);
+}
+
+// Gamma(a, x), complex and in double-word: the series above when abs(x) is not well past abs(a) (where it
+// would need too many terms), Legendre's continued fraction otherwise - compared by modulus, not by the real
+// parts alone (the real-part-only rule of Numerical Recipes misjudges a few points with a large imaginary x).
+inline bool lp_dw_gamma_upper(dw_complex a, dw_complex x, dw_complex& out, double& kappa)
+{
+   kappa = 1.0;
+   if (dw_cabs(x) < dw_cabs(a) + 1.0)
+   {
+      dw_complex lower;
+      if (!lp_dw_gamma_lower_series(a, x, lower, kappa))
+      {
+         return false;
+      }
+      dw_complex ga;
+      if (!hz_cgamma(a, ga))
+      {
+         return false;
+      }
+      out = dw_csub(ga, lower);
+      return dw_cfinite(out);
+   }
+   return lp_dw_gamma_upper_cf(a, x, out);
+}
+
+// Phi(z, s, a) by the Euler-Maclaurin formula of Navas-Palencia (arXiv:2302.05928, Proposition 2.1), valid for
+// abs(log z) < 2 pi, in double-word arithmetic throughout:
+//   Phi(z, s, a) = S + I + T,  S = sum_(k=0..N-1) z^k (a+k)^(-s),  W = -(a+N) log z,
+//   I = (-log z)^(s-1) z^(-a) Gamma(1-s, W),
+//   T = z^N (a+N)^(-s) ( 1/2 + sum_(k=1..M) B_2k/(2k)! U(-2k+1, 2-2k-s, W) (a+N)^(-(2k-1)) ).
+// N is grown over a fixed list and, for each N, M is grown term by term; kappa is the cancellation index over
+// every term formed so far (S, I and the T terms). If eps_dw kappa alone is already past tol, no M can save
+// this N (Navas-Palencia's own Section 4 notes this failure mode: "performance deterioration of the
+// Euler-Maclaurin formula... due to catastrophic cancellation"), so the next N is tried instead; the estimate
+// is eps_dw kappa plus the last term over the running total, accepted only after two terms in a row pass it,
+// so an accidental small term does not pass for a tail that grows again.
+inline lp_result lp_euler_maclaurin(std::complex<double> z, std::complex<double> s, double a, double tol)
+{
+   constexpr double eps_dw = 1.0e-32;
+   if (!(std::abs(std::log(z)) < 6.0))
+   {
+      return lp_fail();
+   }
+   const dw_complex z_dw = dw_cfrom(z), s_dw = dw_cfrom(s);
+   const dw_complex logz = dw_clog(z_dw);
+   const dw_complex neg_s = dw_cneg(s_dw);
+   const dw_complex order = dw_csub(hz_cint(1.0), s_dw);
+   static constexpr int n_steps[] = {10, 20, 30, 40};
+   for (int N : n_steps)
+   {
+      dw_complex S = hz_cint(0.0);
+      dw_complex zk = hz_cint(1.0);
+      double abs_sum = 0.0;
+      bool finite = true;
+      for (int k = 0; k < N; ++k)
+      {
+         const dw_complex pk = dw_cexp(dw_cmul(neg_s, dw_clog(hz_cint(k + a))));
+         const dw_complex term = dw_cmul(zk, pk);
+         S = dw_cadd(S, term);
+         abs_sum += dw_cabs(term);
+         zk = dw_cmul(zk, z_dw);
+         if (!dw_cfinite(S))
+         {
+            finite = false;
+            break;
+         }
+      }
+      if (!finite)
+      {
+         continue;
+      }
+      const dw_complex W = dw_creal(logz, dw64{-(a + static_cast<double>(N)), 0.0});
+      dw_complex gamma_val;
+      double gamma_kappa = 1.0;
+      if (!lp_dw_gamma_upper(order, W, gamma_val, gamma_kappa))
+      {
+         continue;
+      }
+      const dw_complex I = dw_cdiv(dw_cmul(dw_cexp(dw_cmul(dw_csub(s_dw, hz_cint(1.0)), dw_clog(dw_cneg(logz)))), gamma_val),
+                                    dw_cexp(dw_creal(logz, dw64{a, 0.0})));
+      if (!dw_cfinite(I))
+      {
+         continue;
+      }
+      abs_sum += dw_cabs(I) * std::max(1.0, gamma_kappa);
+      dw_complex partial = dw_cadd(S, I);
+      const dw_complex pref = dw_cdiv(dw_cexp(dw_creal(logz, dw64{static_cast<double>(N), 0.0})),
+                                       dw_cexp(dw_cmul(s_dw, dw_clog(hz_cint(a + static_cast<double>(N))))));
+      if (!dw_cfinite(pref))
+      {
+         continue;
+      }
+      const dw_complex half = dw_creal(pref, dw64{0.5, 0.0});
+      partial = dw_cadd(partial, half);
+      abs_sum += dw_cabs(half);
+      if (!dw_cfinite(partial) || dw_cabs(partial) == 0.0)
+      {
+         continue;
+      }
+      const dw64 inv = dw_div(dw64{1.0, 0.0}, dw64{a + static_cast<double>(N), 0.0});
+      const dw64 inv2 = dw_mul(inv, inv);
+      dw64 invpow = inv;
+      bool prev_ok = false;
+      bool cancelled = false;
+      for (int k = 1; k <= 40; ++k)
+      {
+         dw64 bof;
+         if (!lp_dw_bernoulli_over_factorial(k, bof))
+         {
+            break;
+         }
+         const dw_complex b_order = dw_csub(hz_cint(2.0 - 2.0 * k), s_dw);
+         const dw_complex u = lp_dw_upoly(2 * k - 1, b_order, W);
+         const dw_complex term = dw_cmul(dw_creal(u, dw_mul(bof, invpow)), pref);
+         if (!dw_cfinite(term))
+         {
+            break;
+         }
+         partial = dw_cadd(partial, term);
+         abs_sum += dw_cabs(term);
+         if (!dw_cfinite(partial) || dw_cabs(partial) == 0.0)
+         {
+            cancelled = true;
+            break;
+         }
+         const double kappa = abs_sum / dw_cabs(partial);
+         if (eps_dw * kappa > tol)
+         {
+            cancelled = true;
+            break;
+         }
+         const double est = eps_dw * kappa + dw_cabs(term) / dw_cabs(partial);
+         const bool ok = est <= tol;
+         if (ok && prev_ok)
+         {
+            return {hz_to_double(partial), est, kappa, N + k, 7, true};
+         }
+         prev_ok = ok;
+         invpow = dw_mul(invpow, inv2);
+      }
+      (void)cancelled;
+   }
+   return lp_fail();
+}
+
 inline lp_result lp_inversion(std::complex<double> s, std::complex<double> z, double tol);
 inline lp_result lp_vepstas(std::complex<double> s, std::complex<double> z, double tol);
 
@@ -456,6 +723,12 @@ inline lp_result lp_phi(std::complex<double> z, std::complex<double> s, double a
       {
          return best;
       }
+   }
+   // The last resort, tried for every a: Navas-Palencia's Euler-Maclaurin formula, for abs(log z) < 2 pi
+   // (checked inside lp_euler_maclaurin), in double-word arithmetic.
+   if (consider(lp_euler_maclaurin(z, s, a, tol)))
+   {
+      return best;
    }
    lp_result none = lp_fail();
    none.est = best.est;
@@ -661,7 +934,7 @@ struct lerch_phi_result
 namespace detail {
 inline const char* lp_branch_name(int b)
 {
-   static const char* names[] = {"none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "vepstas"};
+   static const char* names[] = {"none", "direct", "erdelyi", "hasse_dd", "uniform_ml", "inversion", "vepstas", "euler_maclaurin"};
    return names[b];
 }
 } // namespace detail
