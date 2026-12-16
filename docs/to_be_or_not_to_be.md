@@ -1,0 +1,108 @@
+# To be or not to be
+
+An essay on the perimeter of the unknown, on a definition of being, on why it tends to be lost in modern life, and on a rule for acting. It is a position, not a result: nothing here is measured, and the definition in section II is proposed by the author, not derived from the authors it cites. The last section says why it sits in a repository of numerical work.
+
+## Prologue: the question and the disproportion
+
+> To be, or not to be, that is the question: [...]
+> Thus conscience does make cowards of us all, [...]
+> And enterprises of great pitch and moment
+> With this regard their currents turn awry
+> And lose the name of action.
+>
+> William Shakespeare, *Hamlet*, Act III, Scene 1 (c. 1600)
+
+The soliloquy is usually read as a question about life and death. Its last lines tie it to something wider, and the reading adopted here rests on them: what is lost in not-being is *the name of action*. The question taken up below is what separates a person who exists as a free subject from a body that merely functions, moves and obeys mechanisms that are not its own.
+
+Every serious inquiry starts from a disproportion: what we know is small against what we do not. Before anyone learns a formal language or a method of calculation, the mind faces this extent and asks one question: why are there things at all? The instruments change over the years (imagination, language, logic, mathematics) and the question does not. Imagination is not a pastime: it is the first probe that consciousness sends into the unknown, to sense structures that have no formula yet.
+
+## I. The perimeter of the unknown
+
+Philosophy begins when one stops at the existence of things instead of at their use.
+
+**Not knowing.** In Plato's *Apology* (21d) Socrates, having examined a man who thought himself wise, concludes that he is wiser in one small respect: what he does not know, he does not think he knows (author's translation). Admitting how much escapes us is the condition for not being held by false certainties.
+
+**Wonder.** Aristotle, *Metaphysics* I.2, 982b: "it is owing to their wonder that men both now begin and at first began to philosophize; they wondered originally at the obvious difficulties, then advanced little by little and stated difficulties about the greater matters" (tr. W. D. Ross).
+
+**Learned ignorance.** Nicholas of Cusa, *De docta ignorantia* I, 3 (1440): a finite intellect stands to the truth as an inscribed polygon to the circle; however many sides are added, the polygon never becomes the circle. To know is to measure that distance without hiding it. (The passage was checked in the translation of J. Hopkins; the doctrine is Cusa's, the use made of it here is not.)
+
+**The first question.** Leibniz, *Principles of Nature and Grace* §7 (1714): "Why is there something rather than nothing? For nothing is simpler and easier than something" (tr. Ariew and Garber).
+
+**The island.** Kant, *Critique of Pure Reason*, A235/B294 (1781): the territory of the understanding is "an island, enclosed by nature itself within unalterable boundaries. It is the land of truth (an enticing name), surrounded by a broad and stormy ocean, the true home of illusion" (tr. Guyer and Wood). The larger the island, the longer its coast on the ocean of what is not known.
+
+## II. A definition of being: body, will, act
+
+*The definition below is proposed by the author. It resonates with themes of the authors cited after it, but none of them formulated it, and two of them would reject part of it.*
+
+**Definition of being.** A subject is, in the sense used in this essay, when three things form one causal chain that begins inside it:
+
+1. a real body, in space and time;
+2. an explicit, personal will, formed in the subject and not imposed from outside;
+3. an act of that body that carries the will out.
+
+If one of the three is missing the chain is broken: without the body there is fantasy, without the will an automatism, without the act inertia. This is a stipulation, not a theorem; it is judged by what it lets one see, not by a proof. A caveat is needed at once: no will is wholly internal, so the definition describes a matter of degree, and "personal" means "owned and examined", not "uncaused".
+
+Themes it echoes, and where it departs:
+
+- **Aristotle**, *Metaphysics* IX, 1048a–1050b; *Nicomachean Ethics* I, 1098a. Being is not a static condition but passage into act (*energeia*), and the human function is an activity of the soul in accordance with reason. Aristotle does not speak of a will in the later sense; the nearest term is choice (*prohairesis*).
+- **Spinoza**, *Ethics* III, P6 and P7 (1677): "Each thing, as far as it can by its own power, strives to persevere in its being", and this striving "is nothing but the actual essence of the thing" (tr. Curley). The unity of body and striving is close to the definition. Spinoza, however, denies free will: for him a person is free when acting from the necessity of their own nature, which is not what point 2 asks for.
+- **Kant**, *Groundwork of the Metaphysics of Morals*, Section II (1785). Autonomy, giving oneself the law, against heteronomy. Kant says nothing about the body as a condition; point 1 is an addition.
+
+## III. Why modern life tends not to be
+
+Applied to the present, the definition suggests a diagnosis. It is a tendency, not a measurement: people today move, produce and consume more than in any earlier period, and many of them, in many of their acts, are probably acting without a will of their own.
+
+**Means and ends.** Money is a convention, an instrument made to ease the exchange of real goods. When an act is done only for money (or prestige, or conformity), the chain of section II is reversed.
+
+- **Marx**, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour": the worker "does not affirm himself but denies himself, does not feel content but unhappy, does not develop freely his physical and mental energy but mortifies his body and ruins his mind" (Moscow, 1959). Marx speaks of wage labour under capitalism; the extension to any act done for an outside end is this essay's.
+- **Simmel**, *The Philosophy of Money* (1900): money, a pure means, tends to become the final end of life and to empty the intermediate acts of meaning.
+
+**A person as an instrument.** Kant, *Groundwork* II: "So act that you use humanity, whether in your own person or in the person of any other, always at the same time as an end, never merely as a means" (tr. Gregor). Whoever acts only for an outside gain makes themselves a means. Horkheimer and Adorno, *Dialectic of Enlightenment* (1947): reason reduced to an instrument calculates the best means and no longer asks about ends.
+
+**The impersonal.** Heidegger, *Being and Time* §27 (1927): in the everyday, one thinks what *one* thinks, wants what *one* wants (*das Man*), and the self is lost in anonymity. Fromm, *To Have or to Be?* (1976), opposes the mode of having, which defines the self by what it owns, to the mode of being, marked by inner activity, critical thought and gift.
+
+Whoever lives under these forces keeps a body and movement but has cut the link between will and act. The definition calls that functioning, not being.
+
+## IV. A rule: a will that is not an end in itself
+
+Seeing the fault is not a rule. And rejecting fictitious mechanisms can lead to the opposite error, a closed egoism in which the subject acts only for their own gain or image. So the rule has two parts, both required:
+
+1. follow your own explicit will, cutting its dependence on money or approval as the only motor;
+2. do not let that will be an end in itself.
+
+*A reading, not a citation.* The second part rests on a reading of Hegel and Levinas that is the author's. In the *Elements of the Philosophy of Right* (1820) §§4–7, Hegel describes the will in its first, abstract moment as pure indeterminacy, empty until it gives itself a content; but his own conclusion is that the free will is the will that wills the free will (§4), realised in institutions (§182 on civil society is one stage of that). The step proposed here, from a will closed on itself to a work in the world and a relation with others, is an interpretation and not what §§4–7 say literally. Levinas, *Totality and Infinity* (1961), gives a different route to the same place: the self leaves the closure of the Same only towards the Other.
+
+**Arendt**, *The Human Condition* (1958), distinguishes labour (the biological cycle), work (making durable things that enrich a shared world) and action (in which a person appears to others as free and unrepeatable). When someone follows a genuine question, born of wonder at the unknown, and puts body and mind into a work that is open (a thought, a proof, a method, code that anyone can use without toll), the two parts of the rule hold together: the act is entirely theirs and its fruit is not an end in itself.
+
+## V. Why this is the premise of the numerical work in this repository
+
+The position of the author, stated as a position, is that mathematics begins in the same wonder as philosophy, and that doing it honestly is one case of the rule above. The pages of this site are meant as that case:
+
+- **A will of one's own.** The problems are chosen from open questions, not for payment: a function that a library does not compute well, a claim that has not been checked.
+- **An act that can be checked.** The body of the work is a program run on a machine, and its errors are measured against a reference at high precision (arb, mpmath) with a stated envelope of conditioning. A result that is not within its own estimate is refused (NaN), not rounded to look good.
+- **Not an end in itself.** Code and data are in the open, with the script that produced each number, so that anyone can repeat the measurement.
+- **Correcting oneself is part of the act.** An earlier version of the page on the Hurwitz zeta function for Re s < 0 located the errors of one method in the wrong half-plane; the maps, once looked at, showed otherwise, and the page was corrected and says so ([the page](hurwitz_negative_re_s.md)). An act is not authentic because it is free of error but because the error can be found by others.
+
+## Epilogue
+
+Not to be: to let one's body be moved by mechanisms that are not one's own (money, habit) without a will of one's own. To be: to carry out with one's body an act that realises a free, personal, explicit will, open beyond itself. Between wonder at the extent of the unknown, authority over one's own will, and the gift of a work that is not an end in itself, one stops being a part of a mechanism, and chooses.
+
+## References
+
+The English wordings are those of the translations named; they were not compared with the printed editions when this page was written, and should be before they are quoted elsewhere. "Author's translation" marks the one rendering made here.
+
+- Plato, *Apology* 21d.
+- Aristotle, *Metaphysics* I.2 (982b) and IX (1048a–1050b), tr. W. D. Ross; *Nicomachean Ethics* I (1098a).
+- Nicholas of Cusa, *De docta ignorantia* (1440), Book I, ch. 3; tr. Jasper Hopkins.
+- William Shakespeare, *Hamlet* (c. 1600), Act III, Scene 1.
+- Baruch Spinoza, *Ethics* (1677), Parts II–III; tr. Edwin Curley.
+- G. W. Leibniz, *Principles of Nature and Grace, Founded in Reason* (1714), §7; tr. Roger Ariew and Daniel Garber.
+- Immanuel Kant, *Critique of Pure Reason* (1781), A235/B294, tr. Paul Guyer and Allen Wood; *Groundwork of the Metaphysics of Morals* (1785), Section II, tr. Mary Gregor.
+- G. W. F. Hegel, *Elements of the Philosophy of Right* (1820), §§4–7 and §182.
+- Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour".
+- Georg Simmel, *The Philosophy of Money* (1900).
+- Martin Heidegger, *Being and Time* (1927), §27.
+- Max Horkheimer and Theodor W. Adorno, *Dialectic of Enlightenment* (1947).
+- Hannah Arendt, *The Human Condition* (1958).
+- Emmanuel Levinas, *Totality and Infinity* (1961).
+- Erich Fromm, *To Have or to Be?* (1976).

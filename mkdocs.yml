@@ -100,6 +100,8 @@ nav:
       - Leaky-Switch Differentiable Healing: leaky_differentiable_healing.md
       - "ZNE Healing-Branch Sigma Provenance: a Confound": zne_healing_sigma_provenance.md
       - Central Charge (Calabrese-Cardy): central_charge_calabrese_cardy.md
+  - "Philosophy":
+      - "To be or not to be": to_be_or_not_to_be.md
   - "Dense-Armor: Robot Safety Monitoring":
     - "Sensor Validation":
       - "Dense-Armor on Real IMU Sensor Data": imu_sensor_validation.md
