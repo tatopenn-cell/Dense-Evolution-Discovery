@@ -82,6 +82,10 @@ Seeing the fault is not a rule. And rejecting fictitious mechanisms can lead to 
 
 **An analogy from physics.** The second part of the rule resembles a property of living systems, and no more than that. An isolated system, which exchanges neither matter nor energy, evolves towards maximum entropy. Schrödinger (*What is Life?*, 1944) described an organism as keeping its order by feeding on "negative entropy" taken from its surroundings, and Prigogine and Stengers (*Order Out of Chaos*, 1984) showed order arising in open systems held away from equilibrium by flows of energy and matter. The analogy has a limit: a tumour is also an open system, and it grows because it takes from its surroundings; what kills the host is unregulated feedback, not isolation. What the physics supports is that ordered, living things depend on flows through them. It does not show that every act closed on itself starves. The rule stands on the argument of this section, and the physics illustrates it.
 
+**An analogy from arithmetic.** Multiply any numbers you already have and you get numbers with no prime factor that you did not already have. A system that only multiplies what it contains therefore turns in a circle: it makes composites, and nothing in it is new. What is new comes from a prime, a number that is not a product of smaller ones. Euclid's proof (*Elements* IX.20) shows how a prime enters from outside such a closed system: multiply the primes of a finite list and add one; the result has a prime factor that is not on the list. The step that leaves the circle is not one more multiplication but a different act. Every integer greater than 1 is a product of primes in exactly one way (the fundamental theorem of arithmetic), so primes are what arithmetic is built from; without them multiplication would have no starting point. Euler (1737) wrote this in analytic form: for Re s > 1, Σ n^(−s) = Π_p (1 − p^(−s))^(−1), the function ζ that much of this repository computes.
+
+Read as an analogy and no more: money that serves only to make more money is a composite, a product of what already exists, and a will that is only a product of other wills (approval, habit, a wage) is derived in the same sense. A will of one's own is one that is not a product of other wills, as a prime is not a product of smaller numbers, and a person depends on having such wills, not only derived ones. The analogy has limits: the factorisation of a number is unique and complete, and no will is wholly irreducible to its causes (section II). It illustrates the rule; it does not prove it.
+
 ## V. Open systems, life and giving
 
 Conservation laws say what stays fixed when a system changes: mass in chemical reactions (Lavoisier, *Traité élémentaire de chimie*, 1789), and energy when the laws do not depend on time (Noether, 1918). They say nothing about what an act ought to do, and no rule is derived from them here.
@@ -122,6 +126,8 @@ The English wordings are those of the translations named; they were not compared
 - Immanuel Kant, *Critique of Pure Reason* (1781), A235/B294, tr. Paul Guyer and Allen Wood; *Groundwork of the Metaphysics of Morals* (1785), Section II, tr. Mary Gregor.
 - G. W. F. Hegel, *Elements of the Philosophy of Right* (1820), §§4–7 and §182.
 - Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour"; *Capital*, vol. I (1867), ch. 4, "The general formula for capital".
+- Euclid, *Elements*, Book IX, Proposition 20.
+- Leonhard Euler, "Variae observationes circa series infinitas" (read 1737, published 1744).
 - Georg Simmel, *The Philosophy of Money* (1900).
 - Bernhard Riemann, "Ueber die Anzahl der Primzahlen unter einer gegebenen Grösse" (1859).
 - Werner Heisenberg, "Über den anschaulichen Inhalt der quantentheoretischen Kinematik und Mechanik", *Zeitschrift für Physik* 43 (1927).
