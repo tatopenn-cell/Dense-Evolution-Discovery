@@ -78,14 +78,13 @@ std::complex<T> hurwitz_zeta(std::complex<T> s, std::complex<T> a, const P& pol)
       }
    }
 #endif
+   const hzp::result r = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
 #ifdef HYBRID
-   const hzp::result r0 = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
-   if (r0.status != 0)
+   if (r.status != 0)
    {
       return boost::math::hurwitz_zeta(s, a, pol);
    }
 #endif
-   const hzp::result r = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
    const T nan = std::numeric_limits<T>::quiet_NaN();
    return r.status == 0 ? std::complex<T>(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag())) : std::complex<T>(nan, nan);
 }
