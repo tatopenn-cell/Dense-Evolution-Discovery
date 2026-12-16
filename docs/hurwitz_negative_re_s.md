@@ -169,3 +169,7 @@ On N. Thompson's own domain (Re s in [-13, 3], abs(Im s) <= 40, Re a in (0.05, 8
 | [140, 160) | 7 of 16 (44 %) |
 
 `hermite_rot_beyond40_points.txt`, `hermite_rot_beyond40_result.txt`.
+
+![The branch hzp::zeta chooses for zeta(s, a), a = 1.5 + 0.3i fixed, on a grid of Re s in [-15, 5], Im s in [-150, 150] (121 x 121), and the relative error against arb](assets/hurwitz_negative_re_s/map10_hermite_rotated.png)
+
+*Figure, section 10. Left: the branch, for a = 1.5 + 0.3i fixed (euler_maclaurin covers Re s >= 0 entirely; for Re s < 0, the real-axis Hermite integral (orange) answers a diamond-shaped core around abs(Im s) <= 20 to 35, and the rotated integral (olive) extends a band on both sides of it, thinning out as abs(Im s) grows past 100, past which it is NaN (grey) again). Right: log10 of the relative error against arb where answered; no point above 2.68e-12 on this grid. Made by `hurwitz_map.cpp` (grid) and `hurwitz_map_plot.py` (the figure).
