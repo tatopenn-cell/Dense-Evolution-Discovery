@@ -2,7 +2,7 @@
 // hurwitz_zeta of hurwitz_zeta_plain.hpp (plain double, no double-word) in place of boost::math::hurwitz_zeta. Compile with the include path of the Boost
 // libraries and of this directory, link lodepng. Usage: plain_ulps_heatmap [map names]. With -DHYBRID a point that the plain function refuses is
 // answered by the double-word hurwitz_zeta (hurwitz_zeta_generic.hpp): the hybrid. With -DREAL_PIECES the REAL overload is the three pieces of
-// hurwitz_zeta_real_pieces.hpp (with -DHYBRID too, NaN is answered by the double-word); the complex overload is not changed.
+// hurwitz_zeta_real_pieces.hpp (with -DHYBRID too, NaN is answered by the double-word); the complex overload is not changed. With -DRIEMANN_FE the complex overload with a = 1 and Re s <= -1 is the functional equation of hurwitz_zeta_riemann_fe.hpp.
 //  Copyright Salvatore Pennacchio 2026.
 //  Use, modification and distribution are subject to the
 //  Boost Software License, Version 1.0. (See accompanying file
@@ -34,6 +34,7 @@
 #include <boost/math/special_functions/bernoulli.hpp>
 #include "hurwitz_zeta_plain.hpp"
 #include "hurwitz_zeta_real_pieces.hpp"
+#include "hurwitz_zeta_riemann_fe.hpp"
 #include <boost/math/special_functions/hurwitz_zeta_generic.hpp>
 
 // hurwitz_zeta of the plain-double prototype (hurwitz_zeta_plain.hpp), with the signatures of boost::math::hurwitz_zeta; a refused point is a NaN
@@ -67,6 +68,16 @@ T hurwitz_zeta(T s, T a, const P& pol)
 template <class T, class P>
 std::complex<T> hurwitz_zeta(std::complex<T> s, std::complex<T> a, const P& pol)
 {
+#ifdef RIEMANN_FE
+   if (a == std::complex<T>(1, 0) && s.real() <= -1)
+   {
+      const hzp::result f = hzf::riemann(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())));
+      if (f.status == 0)
+      {
+         return std::complex<T>(static_cast<T>(f.value.real()), static_cast<T>(f.value.imag()));
+      }
+   }
+#endif
 #ifdef HYBRID
    const hzp::result r0 = hzp::zeta(hzp::cd(static_cast<double>(s.real()), static_cast<double>(s.imag())), hzp::cd(static_cast<double>(a.real()), static_cast<double>(a.imag())));
    if (r0.status != 0)
