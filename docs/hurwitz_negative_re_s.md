@@ -51,7 +51,7 @@ DLMF 25.11.29 (found on the page): zeta(s, a) = a^(-s)/2 + a^(1-s)/(s-1) + 2 int
 - The hybrid of the maps uses the default tolerance of the function (1e-10), not the threshold of 1e-12 of the routing on the 4,200 points; the share outside the envelope is probably this tolerance (the cause was **not tested**; the run with 1e-12 has not been made).
 - On the 4,200 points with a threshold of 1e-12 the hybrid answers 99.6 to 99.8 % with a maximum error of 1.1e-12, against 93 to 94 % and 7.5e-12 of the double-word: the two comparisons measure two things (the tolerance of the answer and the envelope of the conditioning) and do not contradict each other.
 - The error of the plain double for a complex and Re s > 0 (6e-3 at most, Re s in [2, 8), 1,800 points, Im s up to 30) is the one of plain Euler-Maclaurin alone, a complex; for a real the same test has a maximum of 5.4e-14 there. So for Re s > 0 and a real, Nick's statement (well inside the conditioning limit without double-word) agrees with the data; for a complex it does not.
-- The double-word is itself outside the envelope for 18 % of map 2 (Re s < 0, large abs(Im s)): this is Nick's second point and the data confirm it. The double-word is therefore not "necessary" for Re s < 0 either: it is the best of what was measured, not sufficient.
+- **Correction (16 December 2026, after looking at the maps).** An earlier version of this note said that the 18 % of map 2 outside the envelope for the double-word are at Re s < 0 and that this confirmed N. Thompson's remark that the function is inaccurate there even with the double-word. The map says otherwise (figure 2, left): the double-word pixels above the envelope are at Re s > 3 and at most 1.8 times it, that is, they are rounding noise a little above the floor of half an ulp of the envelope; for Re s < 3 the double-word map is dark (inside the envelope) except near the trivial zero s = -10. The errors of the plain double and of the hybrid are at Re s < 2 (figure 2, right: up to 127 times the envelope, for Re s in [-8, 1] and abs(Im s) <= 20). So the corrected maps do not show an inaccurate double-word for Re s < 0; his screenshot (the image of his first comment, not seen here) may be of an earlier version of the code.
 
 ## 6. Where it leaves the question
 
@@ -63,7 +63,7 @@ N. Thompson's three pieces (comment of 03:54 UTC) for real s and a: the asymptot
 | s and a real, s < 0, a above 0.73 abs(s) + 1 | asymptotic expansion (his data, and the threshold reproduced here) | agrees |
 | s and a real, s < 0, a below it | Taylor series: 14 to 62 times the limit in his table, series cancellation 145 at s = -10 | his data only |
 | a real, Re s <= -6 (complex s too), a <= 32 | Fourier series: kappa 1, 7 us, 1.2e-13 here | measured here |
-| a = 1, Re s < 0, complex s (map 2) | the Riemann zeta by the functional equation: **not tested**; the Taylor series needs a complex zeta(s + k) | open |
+| a = 1, Re s < 0, complex s (map 2) | the Riemann zeta by the functional equation: a port in Python gives 3.3 eps kappa at most on 500 points (`riemann_fe_port.py`); the C++ map was running when this was written | see section 8 |
 | a complex (map 3), Re s > 0 | plain Euler-Maclaurin fails (6e-3, Re s in [2, 8)); Hermite 126 to 131 us with a cancellation of exp(pi abs(Im s) / 2) | measured here |
 | a complex, Re s < 0 | none of the plain-double methods holds: Fourier diverges (Im a != 0, section 1), the Taylor series does not reach abs(Im a) >= 1 (section 2, by the condition abs(x) < 1; **not run**), Hermite cancels (section 4), Euler-Maclaurin fails, the asymptotic expansion is for a above 0.73 abs(s) + 1 | the double-word is the best measured |
 | map 1 (s and a real) | his three pieces joined (`hurwitz_zeta_real_pieces.hpp`, run 16 December 2026): 9.9 % of the pixels (11,904 of 120,000) outside the envelope, worst 3.4e4 ulp (275 times the envelope); plain Euler-Maclaurin alone 21 % and 2.5e4 ulp; the double-word 0.1 % (119 pixels) and 800 ulp | measured: not equal to the double-word (section 7) |
@@ -89,4 +89,42 @@ The map shows where: for s > 0 and for a above 1 every pixel is inside the envel
 
 Inside 1 eps kappa: three pieces 96.0 % / 95.6 %, plain Euler-Maclaurin 92.2 % / 92.6 %, double-word 100 %; by region the three pieces are at 99 % for s > 0, 99.6 % for s < 0 and a >= 1, 71 to 73 % for s < 0 and a < 1. The worst absolute error of the three pieces is 9.5e-12 (seed 1217) and 9.6e-13 (seed 1218), both at s < 0, a < 1. Time per call (best of 5 passes over the same points): three pieces 631 ns and 628 ns (s < 0: 850 and 816 ns; s >= 0: 564 and 563 ns); plain Euler-Maclaurin 9.4 and 10.0 us (s < 0: 35 us); double-word 21.0 and 23.6 us (s < 0: 24 us; s >= 0: 20 us), so the three pieces are about 33 to 37 times faster than the double-word on this sample (a log-uniform in [0.01, 100], s uniform in [-10, 30]; 75 % of the points have s > 0). His 0.78 us (arm64) is of the same order as the 0.63 us here (x86-64) on another set of points. Not measured: map 7 for the real part.
 
-So the statement that fits the evidence is the following. For s and a real the three pieces are good for s > 0 and for a above 1 (inside the envelope) and for s < 0 and a below 1 they leave 10 % of map 1 outside it, so on this measure they do not remove the double-word there (section 7). For complex s the proposal does not apply (it needs a complex Riemann zeta), and for complex a every plain-double method that was tried or analysed fails the envelope on the maps 2 and 3, so the double-word stays the best measured there, although map 2 shows that it is not sufficient (18 % outside the envelope).
+So the statement that fits the evidence is the following (with the correction of section 5). For s and a real the three pieces are good for s > 0 and for a above 1 (inside the envelope) and for s < 0 and a below 1 they leave 10 % of map 1 outside it, so on this measure they do not remove the double-word there (section 7). For complex s the proposal does not apply (it needs a complex Riemann zeta), and for complex a every plain-double method that was tried or analysed fails the envelope on the maps 2 and 3, so the double-word stays the best measured there, and on the corrected maps it is inside the envelope for Re s < 3 on map 2 (section 5, correction).
+
+## 8. The maps (strict envelope: error in ulps over max(1/2, kappa/2); 1 or less is dark, the colour scale of each image is its own)
+
+The same four maps of the pull request, drawn with the same program (`plain_ulps_heatmap.cpp` for the right-hand images; the left-hand images are those of the pull request). The scale of each colour bar is printed on the image: read it before comparing two images.
+
+**Map 1** (zeta(s, a), real s and a). Left: double-word. Right: the three pieces of section 7.
+
+| double-word | three pieces (N. Thompson) |
+|---|---|
+| ![map 1, double-word](assets/hurwitz_negative_re_s/map1_double_word.png) | ![map 1, three pieces](assets/hurwitz_negative_re_s/map1_three_pieces.png) |
+
+Plain Euler-Maclaurin on the same map (21 % outside):
+
+![map 1, plain double](assets/hurwitz_negative_re_s/map1_plain.png)
+
+**Map 2** (abs zeta(s, 1), complex s). Left: double-word, almost everything inside the envelope; the pixels above it are at Re s > 3 and at most 1.77 times the envelope. Right: the hybrid (plain double where the estimate is at most 1e-10, guard at abs(Im s) > 20, the double-word elsewhere): the errors are at Re s in [-8, 1], abs(Im s) <= 20, where the guard does not apply.
+
+| double-word | hybrid, guard at 20 |
+|---|---|
+| ![map 2, double-word](assets/hurwitz_negative_re_s/map2_double_word.png) | ![map 2, hybrid](assets/hurwitz_negative_re_s/map2_hybrid.png) |
+
+Plain double alone: ![map 2, plain double](assets/hurwitz_negative_re_s/map2_plain.png)
+
+**Map 3** (abs zeta(s, a) with a = 0.3125 + 0.8125i, over the same rectangle of s as map 2).
+
+| double-word | hybrid, guard at 20 |
+|---|---|
+| ![map 3, double-word](assets/hurwitz_negative_re_s/map3_double_word.png) | ![map 3, hybrid](assets/hurwitz_negative_re_s/map3_hybrid.png) |
+
+Plain double alone: ![map 3, plain double](assets/hurwitz_negative_re_s/map3_plain.png)
+
+**Map 7** (abs zeta(s, 1), Re s in [-20, 100], Im s in [-300, 300]).
+
+| double-word | hybrid, guard at 20 |
+|---|---|
+| ![map 7, double-word](assets/hurwitz_negative_re_s/map7_double_word.png) | ![map 7, hybrid](assets/hurwitz_negative_re_s/map7_hybrid.png) |
+
+Plain double alone (5e178 ulp at the worst pixel, before the guard): ![map 7, plain double](assets/hurwitz_negative_re_s/map7_plain.png)
