@@ -48,6 +48,8 @@ Themes it echoes, and where it departs:
 - **Spinoza**, *Ethics* III, P6 and P7 (1677): "Each thing, as far as it can by its own power, strives to persevere in its being", and this striving "is nothing but the actual essence of the thing" (tr. Curley). The unity of body and striving is close to the definition. Spinoza, however, denies free will: for him a person is free when acting from the necessity of their own nature, which is not what point 2 asks for.
 - **Kant**, *Groundwork of the Metaphysics of Morals*, Section II (1785). Autonomy, giving oneself the law, against heteronomy. Kant says nothing about the body as a condition; point 1 is an addition.
 
+**A remark on openness and determinism.** One may hold that a will can act only if the future is not already fixed. This is incompatibilism, and it is contested: Spinoza, cited above, was a determinist who held that a person can still be free, and compatibilists since Hume say the same. The definition above needs only that the will be owned and examined, not uncaused, so the essay does not rest on the incompatibilist premise. Two results are sometimes brought into this discussion, and neither settles it. Gödel's theorems (1931) concern what a consistent, sufficiently strong, effectively axiomatised system can prove about arithmetic; they say nothing about whether the world is determined. Heisenberg's relations (1927) bound the joint precision of incompatible observables; whether this makes the world indeterministic depends on the interpretation of quantum mechanics (Bohm's is deterministic), and randomness would not be agency in any case. The one place where this repository meets such questions directly is the zeta function. Riemann's functional equation (1859) relates ζ(s) to ζ(1 − s), and it is the reason the value at Re s ≤ −1 can be computed from the value at Re(1 − s) ≥ 2, as done in [the note on Re s < 0](hurwitz_negative_re_s.md). The non-trivial zeros enter the explicit formula for the primes as oscillating terms; that they all lie on Re s = 1/2 is the Riemann hypothesis, which is open. Nothing about choice follows from any of this, and the essay does not use it as a premise.
+
 ## III. Why modern life tends not to be
 
 Applied to the present, the definition suggests a diagnosis. It is a tendency, not a measurement: people today move, produce and consume more than in any earlier period, and many of them, in many of their acts, are probably acting without a will of their own.
@@ -115,6 +117,9 @@ The English wordings are those of the translations named; they were not compared
 - G. W. F. Hegel, *Elements of the Philosophy of Right* (1820), §§4–7 and §182.
 - Karl Marx, *Economic and Philosophic Manuscripts of 1844*, First Manuscript, "Estranged labour"; *Capital*, vol. I (1867), ch. 4, "The general formula for capital".
 - Georg Simmel, *The Philosophy of Money* (1900).
+- Bernhard Riemann, "Ueber die Anzahl der Primzahlen unter einer gegebenen Grösse" (1859).
+- Werner Heisenberg, "Über den anschaulichen Inhalt der quantentheoretischen Kinematik und Mechanik", *Zeitschrift für Physik* 43 (1927).
+- Kurt Gödel, "Über formal unentscheidbare Sätze der Principia Mathematica und verwandter Systeme I", *Monatshefte für Mathematik und Physik* 38 (1931).
 - Martin Heidegger, *Being and Time* (1927), §27.
 - Max Horkheimer and Theodor W. Adorno, *Dialectic of Enlightenment* (1947).
 - Hannah Arendt, *The Human Condition* (1958).
