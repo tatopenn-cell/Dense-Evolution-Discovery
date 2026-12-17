@@ -5,7 +5,8 @@ identical at 50, 100 and 200 digits, so stability across precision did not show 
 were rewritten with Arb (refresh_complex_a_refs_with_arb.py). Against Arb, lerch_mellin_barnes WITHOUT the
 abs(z) > 1.05 guard is 0 wrong on all 60 points (52 answered, worst 4.2e-11). The sharp "threshold on Im(a)" seen
 below was most likely mpmath's own algorithm changing behaviour, not a feature of this method. The abs(z) > 1.05
-guard was removed from the Python function; the C++ header still has it until it is re-run against Arb.
+guard was removed from the Python function, and then from the C++ header after a C++ run against Arb (0 wrong, see
+lerch_phi_native_complex_a_arb_result.txt).
 
 python check_lerch_mb_complex_a.py lerch_mb_complex_a_corona_points.txt
 points=60 answered=44 refused=16 wrong=0 median=4.468e-15 worst=6.435e-12

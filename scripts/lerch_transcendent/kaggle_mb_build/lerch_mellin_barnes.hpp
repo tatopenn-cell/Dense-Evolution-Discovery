@@ -131,14 +131,9 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
-   // OPEN PROBLEM (17 December 2026): abs(z) > 1.05 with a.imag() != 0 was found to give a confidently wrong
-   // answer for some points (not a precision issue - the integral converges to a stable value that disagrees
-   // with mpmath by percent-level errors, with no warning from kappa or the nested-grid check; the smallest
-   // failing abs(z) found so far is 1.3). Root cause not found yet. Refuse rather than guess until it is.
-   if (a.imag() != 0.0 && std::abs(z) > 1.05)
-   {
-      return {cd(0, 0), 0.0, 0.0, false};
-   }
+   // (No guard on abs(z) > 1.05 with a.imag() != 0: one was added on 17 December 2026 for a "confidently wrong
+   // answer" measured against mpmath.lerchphi, which is itself wrong there - see refresh_complex_a_refs_with_arb.py -
+   // and removed the same day after this function was checked against Arb in Python and in C++.)
    // OPEN PROBLEM (17 December 2026): abs(s) > 15 was never part of this function's own calibration (its tuning
    // and all its dedicated test points stayed within Re(s) in [-12, 15], Im(s) in [-12, 12]). The blind
    // benchmark's large_s domain (Re(s) up to 40, Im(s) up to 20) found 9 points above abs(s) = 16.5, all

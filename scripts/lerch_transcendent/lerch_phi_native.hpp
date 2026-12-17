@@ -4,9 +4,9 @@
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
 // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and Re(a) > 0 (complex
-// a, 17 December 2026: the selector tries direct and mellin_barnes for it; erdelyi's formula was also extended
-// to complex a but not wired in yet, pending a C++ re-check against Arb - see lp_phi's own comment;
-// uniform_ml, inversion and inversion_general remain real-a only), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain
+// a, 17 December 2026: the selector tries direct, erdelyi and mellin_barnes for it, checked against Arb, 0 wrong
+// on 300 points - lerch_phi_native_complex_a_arb_result.txt; uniform_ml, inversion and inversion_general remain
+// real-a only), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain
 // double throughout - no double-word arithmetic anywhere, following Boost.Math PR #1722 removing it from
 // hurwitz_zeta. A selector chooses between:
 //
@@ -21,9 +21,8 @@
 //                      lerch_phi.hpp - this branch was already plain double, with its tail closed by
 //                      an Euler-Maclaurin correction instead of a cruder truncated sum)
 //   mellin_barnes      a Mellin-Barnes contour integral (lerch_mellin_barnes.hpp), replacing hasse_dd  (plain double)
-//                      - complex a is supported; the C++ still refuses it for abs(z) > 1.05, a guard that
-//                      turned out to rest on a wrong mpmath reference (see lerch_mellin_barnes.hpp) and
-//                      is to be removed after a C++ re-run against Arb
+//                      - complex a is supported, also for abs(z) > 1.05 (a guard there rested on a wrong
+//                      mpmath reference and was removed after a C++ run against Arb)
 //   inversion          the polylogarithm (a = 1) for abs(z) > 1, Li_s(z) from Li_s(1/z) and the        (plain double,
 //                      native complex hurwitz_zeta and tgamma of a complex second argument              #1722's native
 //                                                                                                       hurwitz_zeta
@@ -612,15 +611,15 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
       // direct generalizes to complex a with no change beyond its own signature (17 December 2026) - checked
       // clean against mpmath, 60/60, worst 7.3e-13.
       //
-      // lp_erdelyi was also extended to complex a (same signature change, no change to the formula) but is NOT
-      // wired in here yet. CORRECTION (17 December 2026, later the same day): it was left out because 4 of 60
-      // points disagreed with mpmath.lerchphi (one by a factor ~1e25), recorded as an erdelyi bug. That was a
-      // reference error: mpmath.lerchphi is wrong for abs(z) > 1 with complex a. Arb (rigorous, ~290 bits) agrees
-      // with the Erdelyi sum (120 terms, exact zeta) at all 4 points to every digit printed, and so does an
-      // independent integral representation at the 3 points with Re(s) > 0. What is NOT yet checked is this C++
-      // lp_erdelyi (it uses boost::math::hurwitz_zeta in double, down to Re(s - k) of about -115, with complex a)
-      // against the Arb references now in erdelyi_complex_a_points.txt - wire it in here after that run.
+      // lp_erdelyi was extended the same way (signature only; it already used the PR's native complex
+      // hurwitz_zeta, lgamma and digamma). It was held back for a few hours on 17 December 2026 because 4 of 60
+      // points disagreed with mpmath.lerchphi - a reference error, mpmath is wrong for abs(z) > 1 with complex a;
+      // checked against Arb in Python and in C++, see lerch_phi_native_complex_a_arb_result.txt.
       if (std::abs(z) < 1.0 && consider(lp_direct(z, s, a)))
+      {
+         return best;
+      }
+      if (std::abs(z - 1.0) <= 0.45 && std::abs(a * std::log(z)) <= 2.0 && consider(lp_erdelyi(z, s, a)))
       {
          return best;
       }

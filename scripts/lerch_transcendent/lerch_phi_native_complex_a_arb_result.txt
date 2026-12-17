@@ -1,0 +1,40 @@
+g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST test_lerch_phi_native_complex_methods.cpp -o test_complex_methods
+./test_complex_methods <file>        (kernel tatopenn/lerch-phi-native-bench, version 9, compiled clean)
+(boost_math_fork hurwitz-zeta branch at d41a376, 17 December 2026)
+
+What this checks: lp_erdelyi and lerch_detail::lerch_mellin_barnes called directly with complex a (the latter
+WITHOUT the abs(z) > 1.05 guard, now removed), and lp_phi (which now tries direct, erdelyi, mellin_barnes for
+complex a), against the reference columns of five files of 60 points. The references of
+erdelyi_complex_a_points.txt and lerch_mb_complex_a_outside_points.txt (abs(z) > 1) are Arb at 300 bits, because
+mpmath.lerchphi is wrong there (refresh_complex_a_refs_with_arb.py); the other three files are mpmath references
+at abs(z) < 1.05, where it was fine.
+
+file                                     method          answered refused wrong worst_err
+erdelyi_complex_a_points.txt             lp_erdelyi        50      10      0    3.8e-14
+(Arb, abs(z-1) <= 0.4)                   mellin_barnes     27      33      0    9.9e-11
+                                         lp_phi            58       2      0    9.9e-11
+lerch_mb_complex_a_outside_points.txt    lp_erdelyi         2      58      0    7.3e-16
+(Arb, abs(z) in [1.01, 3.0])             mellin_barnes     50      10      0    4.3e-11
+                                         lp_phi            51       9      0    4.3e-11
+lerch_mb_complex_a_corona_points.txt     lp_erdelyi         3      57      0    3.0e-15
+                                         mellin_barnes     51       9      0    1.0e-11
+                                         lp_phi            59       1      0    7.4e-13
+lerch_mb_complex_a_near_one_points.txt   lp_erdelyi        10      50      0    3.4e-13
+                                         mellin_barnes     51       9      0    1.0e-11
+                                         lp_phi            58       2      0    1.0e-11
+direct_complex_a_points.txt              lp_erdelyi         0      60      0    -
+                                         mellin_barnes     49      11      0    2.7e-11
+                                         lp_phi            60       0      0    7.3e-13
+
+0 wrong in all 15 rows. lp_phi on the abs(z) > 1 complex-a points went from 6 of 60 answered (with the guard,
+kernel version 8) to 51 of 60; on the erdelyi file wiring erdelyi in raises lp_phi from 27 (mellin_barnes alone) to 58 of 60.
+
+The earlier 'open problems' (erdelyi wrong on 4 points, mellin_barnes wrong on 6) were errors of the mpmath
+reference, see the correction notes at the top of lerch_mb_complex_a_result.txt and
+lerch_phi_native_direct_erdelyi_complex_a_result.txt.
+
+Same run, real a, unchanged: blind benchmark 3,864 of 4,523 answered with 1 wrong (the known mellin_barnes point at
+abs(s) = 12.52); near-|z|=1 map output unchanged.
+
+Not shown here: whether lp_erdelyi answers the 4 points that mpmath had flagged (they are among the 50 answered or
+the 10 refused of the first file; the log does not say which, and 0 wrong holds either way).
