@@ -283,9 +283,11 @@ The branch `uniform_ml` in C++ was not accurate to machine precision (largest er
 
 The error is now that of the double-precision products of the terms, the same size as that of the `direct` branch (median 1e-14). The estimate of the branch is still the constant 3e-11, which is 300 times the largest error seen; it has not been lowered, because the selector compares estimates and lowering it moves points between branches. Not in the tables above: the rows for `uniform_ml` of the table of Python and of the table of branches (1.9e-11) are those measured before this change. The points are in `scripts/lerch_transcendent/large_a_points_9301.csv`, `_9401.csv` and `_9501.csv`.
 
-### A candidate branch in plain double: `mellin_barnes`, for abs(z) in [0.72, 0.99]
+### A candidate branch in plain double: `mellin_barnes`, for z off the branch cut (z real, >= 1)
 
 Not yet wired into the selector above - a standalone, checked prototype (`scripts/lerch_transcendent/lerch_mellin_barnes.hpp` and `.py`), written after Boost.Math removed its double-word arithmetic (boostorg/math#1722) and the branches `hasse_dd`, `vepstas` and `euler_maclaurin` above, which all depend on it, would need the same kind of rework before a Boost.Math follow-up.
+
+Written and tuned for the corona `abs(z)` in `[0.72, 0.99]` (where `direct` needs too many terms and Hasse's series has not yet taken over); the formula itself does not need `abs(z) < 1` - only closing the contour to sum residues into the direct series does - so it was also checked on `abs(z)` in `[1.01, 3.0]`, outside the unit circle, with the same code and no change beyond the fix below.
 
 A Mellin-Barnes contour integral (kernel 1/sin(π u)), inspired by the residue device Hardy uses in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and adapted and recalibrated here (checked against `mpmath.lerchphi`, not re-derived symbolically):
 
@@ -293,14 +295,19 @@ A Mellin-Barnes contour integral (kernel 1/sin(π u)), inspired by the residue d
 \Phi(z, s, a) = -\frac{1}{2\pi i} \int_{c - i\infty}^{c + i\infty} \frac{(-z)^u\,(a+u)^{-s}}{\sin(\pi u)}\,du, \qquad -\min(1, a) < c < 0 ,
 ```
 
-in plain double, no double-word anywhere. `1/sin(π u)` has a simple pole at every integer `u = k` with residue `(-1)^k/π`; closing the contour to the right (valid for `abs(arg(-z)) < π` and `abs(z) < 1`) picks up exactly the terms `z^k (a+k)^(-s)`.
+in plain double, no double-word anywhere. `1/sin(π u)` has a simple pole at every integer `u = k` with residue `(-1)^k/π`; closing the contour to the right (valid for `abs(arg(-z)) < π`, i.e. `z` off the branch cut, and `abs(z) < 1` so the series the poles sum to converges) picks up exactly the terms `z^k (a+k)^(-s)`. The contour integral itself is not limited to `abs(z) < 1`: it converges for any `z` off the branch cut, which is why it still gives the right answer for `abs(z) >= 1` (checked against `mpmath`, not re-derived symbolically).
 
-Two numerical issues were found and fixed while checking it:
+Three numerical issues were found and fixed while checking it:
 
 - A fixed panel step of 10 units along the contour can resonate with the integrand's own oscillation at specific panel counts and lose 7 to 8 digits with the cancellation index κ unchanged (not a cancellation error, an aliasing one): 16 and 32 panels were exact to machine precision at a point where 21 was wrong by 8e-8. A step of 4 units removes it on the points tried; a nested-grid check (the same integral at twice the panels) catches what is left and refuses rather than returning a confident wrong answer.
 - The cutoff of the contour, based only on the kernel's own `exp(-π abs(Im u))` decay, is too short once `Im(s)` grows, because `(a+u)^(-s)` adds its own `exp(Im(s) arg(a+u))` factor along it; a term proportional to `abs(Im(s))` compensates.
+- Extending to `abs(z) >= 1` surfaced a third: the per-sample exponent cutoff (`exp(e) = 0` once `e.real() < -55`, meant only to dodge overflow) silently drops terms of order `exp(-55) ~ 1.9e-24`, negligible against a Φ of order 1 but not against a Φ that is itself only `~1e-14` (some large-`a`, `abs(z) >= 1` points) - the dropped terms there are a relative error of `~1e-24 / 1e-14 = 1e-10`, which is exactly what one point showed. Lowering the cutoff to -300 (still far above the double underflow floor near -745) fixed it: that point went from 9.9e-11 to 5.1e-15 relative error. Confirmed by replicating the same discretized sum in 30-digit arithmetic, which matches the double answer under the old cutoff and `mpmath.lerchphi` under the new one at every panel count tried - not a quadrature or resonance issue, and the nested-grid check above cannot catch it, since both grids share the cutoff and agree with each other while both are equally wrong.
 
-Checked in Python and in C++ (self-contained, no Boost dependency) against `mpmath.lerchphi` on 50 random points (seed 42, `abs(z)` in [0.72, 0.99], `Re(s)` in [-12, 15], `Im(s)` in [-12, 12], `a` log-uniform in [0.2, 20]): 33 answered, 0 wrong, worst error 2.6e-12 (Python) / 3.9e-12 (C++); the 17 refused are mostly large positive `Re(s)`, where `direct` is the better method, not a gap this branch needs to cover.
+Checked in Python and in C++ (self-contained, no Boost dependency), both against `mpmath.lerchphi`:
+
+- 50 random points, seed 42, `abs(z)` in [0.72, 0.99], `Re(s)` in [-12, 15], `Im(s)` in [-12, 12], `a` log-uniform in [0.2, 20]: 33 answered, 0 wrong, worst error 2.6e-12 (Python) / 3.9e-12 (C++); the 17 refused are mostly large positive `Re(s)`, where `direct` is the better method, not a gap this branch needs to cover.
+- 60 random points, seed 7, same `s` and `a` ranges, `abs(z)` in [1.01, 3.0] (outside the unit circle, up to the branch cut): 47 answered, 0 wrong, worst error 3.8e-11 (Python) / 48 answered, 0 wrong, worst error 6.5e-11 (C++) - small, expected differences between `cmath` and `std::complex`, not a correctness gap (`scripts/lerch_transcendent/gen_lerch_mb_outside_points.py`, `lerch_mb_outside_points.txt`, `lerch_mb_outside_result.txt`).
+- Measured against the double-word branches directly, on the same 18,648-point grid already used to map them (`a` in {0.3, 1, 5, 50}, 6 fixed `s`, `abs(z)` in [0.80, 1.20] over 21 steps, `arg(z)` in [-180°, 180°] over 37 steps - `scripts/lerch_transcendent/lerch_mb_near_one_coverage.py`, `_result.txt`): the double-word selector (`hasse_dd`/`vepstas`/`euler_maclaurin`/...) answers 12,033 of the 18,648 points, leaving 6,615 NaN. `mellin_barnes` alone answers 15,683 of the 18,648 (84%): of the 6,615 the double-word selector could not answer, it answers 5,190 (checked against `mpmath`, 0 wrong, worst error 8.6e-13); of the 12,033 the double-word selector did answer, it also answers 10,493 and agrees with every one of them (0 disagreeing, worst difference 1.1e-11).
 
 ### The Python program
 

@@ -34,12 +34,12 @@ def mb_integrand(u, s, a, ln_neg_z, c):
     pi_y = math.pi * u.imag
     if pi_y > 35.0:
         e = u * ln_neg_z - s * cmath.log(a + u) + complex(0.0, math.pi * c) - pi_y
-        return 0j if (e.real < -55.0 or e.real > 650.0) else -2j * cmath.exp(e)
+        return 0j if (e.real < -300.0 or e.real > 650.0) else -2j * cmath.exp(e)
     if pi_y < -35.0:
         e = u * ln_neg_z - s * cmath.log(a + u) - complex(0.0, math.pi * c) + pi_y
-        return 0j if (e.real < -55.0 or e.real > 650.0) else 2j * cmath.exp(e)
+        return 0j if (e.real < -300.0 or e.real > 650.0) else 2j * cmath.exp(e)
     e = u * ln_neg_z - s * cmath.log(a + u)
-    return 0j if (e.real < -55.0 or e.real > 650.0) else cmath.exp(e) / cmath.sin(math.pi * u)
+    return 0j if (e.real < -300.0 or e.real > 650.0) else cmath.exp(e) / cmath.sin(math.pi * u)
 
 
 def _integrate(z, s, a, c, ln_neg_z, y_lim, n_panels):

@@ -3,8 +3,11 @@
 //  Boost Software License, Version 1.0. (See accompanying file
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-// Phi(z, s, a) = sum_{k>=0} z^k (a+k)^(-s), for complex z with abs(z) in [0.72, 0.99] (the corona where the direct
-// series needs too many terms and Hasse's series has not yet taken over), real a > 0, complex s, in plain double.
+// Phi(z, s, a) = sum_{k>=0} z^k (a+k)^(-s), for complex z with z not a real number >= 1 (the branch cut), real
+// a > 0, complex s, in plain double. Written and tuned for the corona abs(z) in [0.72, 0.99] (where the direct
+// series needs too many terms and Hasse's series has not yet taken over); also checked on abs(z) in [1.01, 3.0]
+// (outside the unit circle, up to the branch cut) with the same formula and the same code, no change needed beyond
+// the exponent cutoff below.
 //
 // A Mellin-Barnes contour integral representation (kernel 1/sin(pi u)), inspired by the residue device Hardy uses
 // in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and not previously
@@ -16,7 +19,9 @@
 // (valid for abs(arg(-z)) < pi, i.e. z not on the positive real axis, and abs(z) < 1 so the series the poles sum to
 // converges) picks up exactly the terms (-1)^k (-z)^k (a+k)^(-s) / pi = z^k (a+k)^(-s) / pi, k = 0, 1, 2, ...; the
 // prefactor is fixed by matching the sum, not re-derived from the classical pi/sin(pi s) form (checked against
-// mpmath.lerchphi, not re-derived symbolically here).
+// mpmath.lerchphi, not re-derived symbolically here). The integral itself is not limited to abs(z) < 1: closing
+// the contour to sum residues needs it, but the contour integral converges for any z off the branch cut, which is
+// how it still gives the right answer for abs(z) >= 1 (checked against mpmath, not re-derived symbolically).
 //
 // The integrand decays like exp(-pi abs(Im u)) along the contour but its exact rate also depends on abs(s) and
 // arg(-z) (how fast (a+u)^(-s) and (-z)^u move away from 1), so a fixed node count and a fixed cutoff both
@@ -27,6 +32,18 @@
 // is scaled by exp(Im(s) arg(a+u)), which the original 45/margin bound did not account for). Both are fixed below;
 // a nested-grid check (the same integral at twice the panel count) catches what is left and refuses rather than
 // returning a confident wrong answer.
+//
+// A second review (17 December 2026, extending the domain to abs(z) >= 1) found the per-sample exponent cutoff
+// of -55 (meant only to dodge overflow when exp(e) would be astronomically large) silently drops terms of order
+// exp(-55) ~ 1.9e-24 as if they were exactly zero; that is negligible against a Phi of order 1 but not against a
+// Phi that is itself only ~1e-14 (as happens for some abs(z) >= 1, large-a points), where the dropped terms are a
+// relative error of ~1e-24 / 1e-14 = 1e-10 - exactly the size of the one wrong point this review started from.
+// Lowering the cutoff to -300 (still far above the double underflow floor near -745) removed it: the same point
+// went from 9.9e-11 relative error to 5.1e-15. Confirmed this is the whole story by replicating the identical
+// discretized sum in 30-digit arithmetic: it reproduces the double answer to 1e-10 relative with the old cutoff
+// and matches mpmath.lerchphi to 1e-15 with the new one, at every panel count and step tried (so it is not a
+// quadrature or resonance issue, and the nested-grid check above cannot catch it either, since both grids share
+// the same cutoff and agree with each other while both being equally wrong).
 
 #ifndef LERCH_MELLIN_BARNES_HPP
 #define LERCH_MELLIN_BARNES_HPP
@@ -46,17 +63,17 @@ inline cd mb_integrand(const cd& u, const cd& s, double a, const cd& ln_neg_z, d
    if (pi_y > 35.0)
    {
       const cd e = u * ln_neg_z - s * std::log(a + u) + cd(0.0, mb_pi * c) - pi_y;
-      if (e.real() < -55.0 || e.real() > 650.0) return cd(0.0, 0.0);
+      if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
       return cd(0.0, -2.0) * std::exp(e);
    }
    if (pi_y < -35.0)
    {
       const cd e = u * ln_neg_z - s * std::log(a + u) - cd(0.0, mb_pi * c) + pi_y;
-      if (e.real() < -55.0 || e.real() > 650.0) return cd(0.0, 0.0);
+      if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
       return cd(0.0, 2.0) * std::exp(e);
    }
    const cd e = u * ln_neg_z - s * std::log(a + u);
-   if (e.real() < -55.0 || e.real() > 650.0) return cd(0.0, 0.0);
+   if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
    return std::exp(e) / std::sin(mb_pi * u);
 }
 

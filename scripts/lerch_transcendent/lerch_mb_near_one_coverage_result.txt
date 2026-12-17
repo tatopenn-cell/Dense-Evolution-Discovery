@@ -1,0 +1,8 @@
+python lerch_mb_near_one_coverage.py map_near_one_confirmed.txt
+
+points=18648
+double-word selector: answered=12033 none(NaN)=6615
+mellin_barnes:        answered=15683 refused=2965
+  of the 6615 points the double-word selector could not answer: mellin_barnes answers 5190 of them
+    checked against mpmath: 5190, disagreeing (>1e-9) 0, worst relative error 8.643e-13
+  of the 12033 points the double-word selector did answer: mellin_barnes also answers 10493, agreeing on 10493, disagreeing (>1e-9) on 0, worst relative difference 1.141e-11
