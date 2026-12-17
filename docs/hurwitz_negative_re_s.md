@@ -227,6 +227,82 @@ A further comment from N. Thompson ([14:58 UTC](https://github.com/boostorg/math
 
 The Nemes paper the bound of Section 2.3 is named after, arXiv:1702.05316, was later read here in full; Section 2.3 records what that added - a precise citation for the validity condition already in use, and confirmation that the stopping rule already used is the one the paper proves optimal for real s and a, not merely an untested heuristic.
 
+## 6. After the merge of #1722: the Taylor series on `develop`, and issue #1732 (18 December 2026)
+
+[boostorg/math#1722](https://github.com/boostorg/math/pull/1722) was merged on 17 December at 18:09 UTC (`e0fff2644`) without double-word arithmetic. The branch of Section 2.7 had been written to go in front of the double-word path, so most of it is moot: the Euler-Maclaurin sum of the merged function is native, and its functional equation at a = 1 and a = 1/2 is there already. What is left is the Taylor series of Section 2.2, for real s < 0 and real a. It was ported to the merged header as a new branch from `develop` (`taylor_on_develop.patch`, 135 lines changed in `hurwitz_zeta.hpp` and a test of 14 values of arb): `hzg_taylor<T>` is tried first where the Euler-Maclaurin sum has a cancellation index above 4, and Hermite's integral is tried after it, and kept if it cancels less, where the Taylor series still has an index above 4. It lives inside `if constexpr (std::is_floating_point<T>::value)`, so it is only for `float`, `double` and `long double`; the multiprecision types do not enter it. Nothing was posted on GitHub and no pull request was opened.
+
+Everything below was measured with one compiler (clang with libc++, `-O2`, x86-64 Windows with the x87 `long double`, Boost.Math of `develop` and the other headers of Boost 1.86.0), with the unmodified `develop` header and the branch compiled the same way; the files are in `scripts/hurwitz_taylor_develop/` (the points, the generators with their seeds, the drivers, the two patches and `results.txt`, which has every output quoted here).
+
+### 6.1. Real s < 0 and real a, against arb
+
+Two sets of 3,000 points, with references of arb at 300 bits (40 digits): s in [-13, 0) and a log-uniform in [0.05, 8] (seed 9501), and s in [-60, 0) and a log-uniform in [0.01, 300] (seed 9502).
+
+| Type, points | Version | Answered | Median error | Worst error | Time per call, mean / median |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `double`, first set | `develop` | 2,999 | 3.3e-16 | 9.4e-13 | 45.6 / 50.4 µs |
+| `double`, first set | Taylor | **3,000** | 2.2e-16 | **2.5e-13** | **20.1 / 2.8 µs** |
+| `double`, second set | `develop` | 3,000 | 1.7e-15 | 1.7e-12 | 44.1 / 41.1 µs |
+| `double`, second set | Taylor | 3,000 | 8.2e-16 | 1.7e-12 | **13.3 / 3.3 µs** |
+| `long double`, first set | `develop` | **1,385** | 8.2e-16 | 7.9e-12 | 307.5 / 340.3 µs |
+| `long double`, first set | Taylor | **3,000** | 2.1e-16 | 2.6e-13 | **129.5 / 11.7 µs** |
+| `long double`, second set | `develop` | **1,499** | 1.5e-15 | 3.3e-12 | 272.2 / 305.3 µs |
+| `long double`, second set | Taylor | **3,000** | 8.6e-16 | 7.6e-12 | **84.2 / 13.8 µs** |
+
+No point is above 1e-10 in any row. The mean time of `double` is 2.3 times lower on the first set and 3.3 times lower on the second, the median 18 and 12 times, because some of the points still pay for Hermite's integral as well (a mean of 20 µs against a median of 2.8 µs says so; the share was not counted): it is tried whenever the Taylor series has an index above 4, in order not to lose accuracy where Hermite's integral is the better one. A first version without that second step had a mean of 2.5 µs and lost one point of the table of the official test in `float` (s = -0.5, a = 0.07, where Hermite's integral cancels less than the series); the version above answers the same 371 points as `develop`.
+
+For `long double`, `develop` refuses 54 % of the first set (1,615 of 3,000), and the Taylor series answers all of it; why `develop` refuses them was not looked at, a likely reason is that the quadrature of Hermite's integral does not reach the tolerance of that type. In neither version does the type reach its 19 digits: at s = -4.988, a = 0.3071 the value is 0.00148133799889196024524 and arb has 0.00148133799889196025088, a relative error of 3.8e-18, and the median error above is 2e-16 to 8e-16, as for `double`. That was not investigated.
+
+### 6.2. The other types, and the official tests
+
+- **`cpp_bin_float_50`:** the 150 values of the first set are identical, digit for digit, in the two versions, and the time of the `real` domain in the performance program is within the noise (667 against 716 µs; the Taylor branch is not instantiated for that type).
+- **`float`:** the table of the official test against 50 digits (`test_against_50_digits<float>`, 420 points) answers 371 points in both versions, with no point changing its state.
+- **`test_hurwitz_zeta.cpp`:** the same counts and the same "Error count: 9" for `develop` and the branch, with or without the new test. The nine failures are of `develop` as well, in `test_range_cases:229` (a `long double` below the range of a `double`); they are on this platform and were not investigated.
+
+### 6.3. The performance program of the repository
+
+`reporting/performance/hurwitz_zeta_performance.cpp`, with a stand-in of the interface of the benchmark library written for this (`benchmark_standin/benchmark.h`: every benchmark runs for 0.2 s with no repetition, so the numbers are indicative; the file of the repository is not changed). Time per call in µs for the domain `real` (real s in [-10, 30], a log-uniform in [1e-3, 1e3]):
+
+| Type | `develop` | Taylor | Answered |
+| :--- | ---: | ---: | :--- |
+| `float` | 5.57 | **3.71** | 92.2 % to 92.3 % |
+| `double` | 13.7 | **6.03** | 100 % in both |
+| `long double` | 87.9 | **40.4** | **91.3 % to 100 %** |
+| `cpp_bin_float_50` | 667 | 716 | 100 % in both |
+| `cpp_bin_float_100` | 3,471 | 3,433 | 100 % in both |
+
+The other domains of the program (complex s or complex a, near the pole, large s and a) are within the noise of one another in the two versions: for example `double/moderate` 82.9 and 84.3 µs, `double/large_s` 128 and 131 µs; they do not use the new branch (it needs a real s and a real a).
+
+### 6.4. The ulps heatmap, real s and a
+
+`reporting/accuracy/hurwitz_zeta_ulps_heatmap.cpp`, mode `hurwitz_real` (`double`, 400 by 300 pixels, a in [0.01, 100] on a logarithmic axis and s in [-10, 30], the reference of 50 digits by the program):
+
+| | `develop` | Taylor |
+| :--- | ---: | ---: |
+| pixels answered | 119,690 | 119,691 |
+| NaN or domain error | 1 | 0 |
+| worst error in ulps | 38,390 (a = 0.684, s = -6.73) | **7,929** (a = 1.496, s = -9.93) |
+| worst error over the envelope | 282.5 | **55.5** |
+| pixels over half an ulp | 109,869 | 108,215 |
+| pixels over the envelope | 18,738 | **20,313** |
+
+![Error in ulps, real s and a, double: develop](assets/hurwitz_taylor/hurwitz_real_ulps_develop.svg)
+
+![Error in ulps, real s and a, double: with the Taylor series](assets/hurwitz_taylor/hurwitz_real_ulps_taylor.svg)
+
+The worst case is 4.8 times smaller in ulps and 5.1 times smaller over the envelope, and the one pixel that `develop` refuses is answered. But 1,575 more pixels (8 %) are over the envelope of the program. A possible reason is that the Taylor series has a smaller cancellation index than Hermite's integral where it is used, and so a smaller envelope for errors of the same size; this was not checked. The count was read from the summary of the program and not looked at pixel by pixel (the envelope maps are `hurwitz_real_ulps_envelope_develop.svg` and `hurwitz_real_ulps_envelope_taylor.svg` in `docs/assets/hurwitz_taylor/`).
+
+### 6.5. Issue #1732: the function of a real multiprecision type needs a complex header
+
+[boostorg/math#1732](https://github.com/boostorg/math/issues/1732) (C. Kormanyos, 17 December): `boost::math::hurwitz_zeta` of a real `cpp_bin_float<110>` does not compile unless `<boost/multiprecision/complex_adaptor.hpp>` or `cpp_complex.hpp` is included. It does not compile here either, with the same error (`issue1732_reproduction.cpp`). For a type that is not `float`, `double` or `long double`, `complex_from_real_t<T>` is `boost::multiprecision::complex_result_from_scalar<T>::type`, and that trait is declared in `complex_from_real.hpp` and defined only by the complex headers of Multiprecision.
+
+A change local to `hurwitz_zeta.hpp` (`fix_1732_on_develop.patch`; `complex_from_real.hpp` is also used by fft, padua and others, and is left alone): the complex type of the working arithmetic is chosen by substitution, as the type of that trait where it is complete (an incomplete trait is a substitution failure) and otherwise a small struct `hzg_plain_complex<T>` of the header, with the operations the function uses; it is the `hzg_complex` that was in the commit `d71f18e` of the merged branch, nine minutes before it was replaced by `complex_from_real_t`.
+
+- the code of the issue compiles, and its value agrees with arb to the 29 digits that it prints; a compile test with only `hurwitz_zeta.hpp` and `cpp_bin_float.hpp` included fails on `develop` (5 errors) and passes (`test_sf_hurwitz_zeta_real_mp_incl.cpp`, with its line in the Jamfile);
+- with `cpp_complex.hpp` included the values at 50 digits are identical to those of `develop` on 60 points (the same type is chosen as before); without it they agree with the 40-digit references of arb to 8e-31 and with the other path to 2.5e-33, inside the default tolerance of the function (half the digits);
+- the official test gives the same counts and the same nine failures as `develop`.
+
+Not tried: MSVC, where the error was reported (the detection of an incomplete type by substitution is expected to work there, and was not checked); and which type is chosen depends on whether the trait is complete where the function is instantiated, so a translation unit that includes a complex header after `hurwitz_zeta.hpp` could use the other type for an internal type. Both patches are against `e0fff2644`, were not posted, and wait for the answer of N. Thompson, who introduced `complex_from_real.hpp`.
+
 ## References
 
 - NIST Digital Library of Mathematical Functions, §25.11 (Hurwitz zeta function). [dlmf.nist.gov/25.11](https://dlmf.nist.gov/25.11)

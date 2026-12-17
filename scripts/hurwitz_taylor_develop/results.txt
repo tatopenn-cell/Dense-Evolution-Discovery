@@ -1,0 +1,127 @@
+Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2, target x86_64-windows-gnu (x87 long double), Boost.Math of develop at e0fff2644 (after #1722) and the other Boost headers of 1.86.0. 'develop' = hurwitz_zeta.hpp of e0fff2644; 'Taylor' = the branch hurwitz-taylor (aeb49a5e0, taylor_on_develop.patch).
+Points: points_moderate.txt (3000 points, real s in [-13, 0), a log-uniform in [0.05, 8], seed 9501) and points_wide.txt (s in [-60, 0), a log-uniform in [0.01, 300], seed 9502); references from arb at 300 bits, 40 digits (gen_points_*.py).
+
+=== double, points_moderate.txt
+-- develop
+points=3000 answered=2999 NaN=1 | error: median 3.34e-16 worst 9.42e-13 above 1e-12: 0 above 1e-10: 0 | time per call us: mean 45.6 median 50.4 p99 89.0 max 238.7
+-- Taylor
+points=3000 answered=3000 NaN=0 | error: median 2.15e-16 worst 2.45e-13 above 1e-12: 0 above 1e-10: 0 | time per call us: mean 20.1 median 2.8 p99 70.3 max 232.4
+
+=== long double (x87), points_moderate.txt (error against the 40-digit reference)
+-- develop
+points=3000 answered=1385 NaN=1615 | error: median 8.23e-16 worst 7.92e-12 above 1e-12: 63 above 1e-10: 0 | time per call us: mean 307.5 median 340.3 p99 399.0 max 501.5
+-- Taylor
+points=3000 answered=3000 NaN=0 | error: median 2.11e-16 worst 2.59e-13 above 1e-12: 0 above 1e-10: 0 | time per call us: mean 129.5 median 11.7 p99 383.9 max 505.8
+
+=== double, points_wide.txt
+-- develop
+points=3000 answered=3000 NaN=0 | error: median 1.73e-15 worst 1.69e-12 above 1e-12: 1 above 1e-10: 0 | time per call us: mean 44.1 median 41.1 p99 138.3 max 261.9
+-- Taylor
+points=3000 answered=3000 NaN=0 | error: median 8.19e-16 worst 1.69e-12 above 1e-12: 1 above 1e-10: 0 | time per call us: mean 13.3 median 3.3 p99 129.4 max 171.0
+
+=== long double (x87), points_wide.txt (error against the 40-digit reference)
+-- develop
+points=3000 answered=1499 NaN=1501 | error: median 1.48e-15 worst 3.27e-12 above 1e-12: 25 above 1e-10: 0 | time per call us: mean 272.2 median 305.3 p99 699.2 max 1283.4
+-- Taylor
+points=3000 answered=3000 NaN=0 | error: median 8.61e-16 worst 7.58e-12 above 1e-12: 1 above 1e-10: 0 | time per call us: mean 84.2 median 13.8 p99 717.8 max 1165.9
+
+=== float: the table of the official test (test_against_50_digits<float>, 420 points), status per point
+answered: develop 371  Taylor 371  points whose status differs: 0
+
+=== cpp_bin_float_50, 150 points of points_moderate.txt: the values of develop and of the Taylor build (50 digits printed)
+identical, digit for digit
+
+=== the official test, test_hurwitz_zeta.cpp (-O1)
+-- develop:
+against 50 digits: answered 371 of 420
+against 50 digits: answered 418 of 420
+Error count: 9
+-- Taylor build (without the new test):
+against 50 digits: answered 371 of 420
+against 50 digits: answered 418 of 420
+Error count: 9
+-- Taylor build, with the new test of 14 values of arb:
+Error count: 9
+
+=== performance program hurwitz_zeta_performance.cpp (with benchmark_standin/benchmark.h: 0.2 s per benchmark, no repetitions), us per call
+-- develop
+float/moderate                         60.018 us/call   (4466 iterations)  answered=0.815
+float/riemann                           5.279 us/call   (48128 iterations)  answered=0.993
+float/real_a                           29.351 us/call   (8665 iterations)  answered=0.863
+float/real                              5.570 us/call   (44987 iterations)  answered=0.922
+float/near_pole                         0.640 us/call   (373392 iterations)  answered=1.000
+float/zeta_of_the_library               0.068 us/call   (3783614 iterations)
+double/moderate                        82.891 us/call   (3037 iterations)  answered=0.981
+double/riemann                         10.687 us/call   (24623 iterations)  answered=1.000
+double/real_a                          58.103 us/call   (4397 iterations)  answered=1.000
+double/real                            13.725 us/call   (21087 iterations)  answered=1.000
+double/near_pole                        0.730 us/call   (340319 iterations)  answered=1.000
+double/large_s                        127.965 us/call   (1769 iterations)  answered=0.881
+double/large_a                          0.414 us/call   (619959 iterations)  answered=1.000
+double/zeta_of_the_library              0.065 us/call   (3845527 iterations)
+long_double/moderate                  789.214 us/call   (280 iterations)  answered=0.989
+long_double/riemann                    83.010 us/call   (3208 iterations)  answered=1.000
+long_double/real_a                    477.236 us/call   (987 iterations)  answered=1.000
+long_double/real                       87.895 us/call   (2291 iterations)  answered=0.913
+long_double/near_pole                   6.080 us/call   (40926 iterations)  answered=1.000
+long_double/zeta_of_the_library         0.233 us/call   (1067378 iterations)
+cpp_bin_float_50/moderate            3147.713 us/call   (75 iterations)  answered=1.000
+cpp_bin_float_50/riemann             1807.169 us/call   (119 iterations)  answered=1.000
+cpp_bin_float_50/real_a              1249.406 us/call   (202 iterations)  answered=1.000
+cpp_bin_float_50/real                 667.056 us/call   (346 iterations)  answered=1.000
+cpp_bin_float_50/near_pole           1400.097 us/call   (176 iterations)  answered=1.000
+cpp_bin_float_50/zeta_of_the_library   4287.343 us/call   (58 iterations)
+cpp_bin_float_100/moderate          15345.207 us/call   (15 iterations)  answered=1.000
+cpp_bin_float_100/riemann            8246.610 us/call   (31 iterations)  answered=1.000
+cpp_bin_float_100/real_a             5931.770 us/call   (53 iterations)  answered=1.000
+cpp_bin_float_100/real               3471.185 us/call   (68 iterations)  answered=1.000
+cpp_bin_float_100/near_pole          8583.620 us/call   (30 iterations)  answered=1.000
+cpp_bin_float_100/zeta_of_the_library  22199.550 us/call   (12 iterations)
+-- Taylor
+float/moderate                         56.432 us/call   (4492 iterations)  answered=0.815
+float/riemann                           5.321 us/call   (47105 iterations)  answered=0.993
+float/real_a                           30.544 us/call   (8750 iterations)  answered=0.862
+float/real                              3.707 us/call   (62949 iterations)  answered=0.923
+float/near_pole                         0.642 us/call   (383772 iterations)  answered=1.000
+float/zeta_of_the_library               0.067 us/call   (3639959 iterations)
+double/moderate                        84.255 us/call   (2985 iterations)  answered=0.981
+double/riemann                         10.849 us/call   (21261 iterations)  answered=1.000
+double/real_a                          58.234 us/call   (4394 iterations)  answered=1.000
+double/real                             6.026 us/call   (42034 iterations)  answered=1.000
+double/near_pole                        0.730 us/call   (345071 iterations)  answered=1.000
+double/large_s                        130.707 us/call   (1817 iterations)  answered=0.883
+double/large_a                          0.391 us/call   (625626 iterations)  answered=1.000
+double/zeta_of_the_library              0.066 us/call   (3826920 iterations)
+long_double/moderate                  783.027 us/call   (280 iterations)  answered=0.989
+long_double/riemann                    81.862 us/call   (3228 iterations)  answered=1.000
+long_double/real_a                    477.765 us/call   (1011 iterations)  answered=1.000
+long_double/real                       40.383 us/call   (6532 iterations)  answered=1.000
+long_double/near_pole                   6.059 us/call   (40885 iterations)  answered=1.000
+long_double/zeta_of_the_library         0.234 us/call   (1073676 iterations)
+cpp_bin_float_50/moderate            3179.072 us/call   (78 iterations)  answered=1.000
+cpp_bin_float_50/riemann             1792.071 us/call   (119 iterations)  answered=1.000
+cpp_bin_float_50/real_a              1455.518 us/call   (196 iterations)  answered=1.000
+cpp_bin_float_50/real                 716.065 us/call   (344 iterations)  answered=1.000
+cpp_bin_float_50/near_pole           1729.796 us/call   (123 iterations)  answered=1.000
+cpp_bin_float_50/zeta_of_the_library   4436.268 us/call   (57 iterations)
+cpp_bin_float_100/moderate          15566.113 us/call   (15 iterations)  answered=1.000
+cpp_bin_float_100/riemann            8282.045 us/call   (31 iterations)  answered=1.000
+cpp_bin_float_100/real_a             5867.561 us/call   (51 iterations)  answered=1.000
+cpp_bin_float_100/real               3433.053 us/call   (70 iterations)  answered=1.000
+cpp_bin_float_100/near_pole          8517.670 us/call   (30 iterations)  answered=1.000
+cpp_bin_float_100/zeta_of_the_library  22809.418 us/call   (11 iterations)
+
+=== ulps heatmap hurwitz_zeta_ulps_heatmap.cpp, mode hurwitz_real (double, real s and a, 400 x 300 pixels)
+-- develop
+hurwitz_real
+120000 pixels (30000 probes): ok=119690 undefined=309 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=1 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=109869 over_envelope=18738
+  Green (NaN or domain error): first at (0.78523563461007184, -5.1333333333333337); x in [0.78523563461007184, 0.78523563461007184], y in [-5.1333333333333337, -5.1333333333333337]
+  Worst ulps:          -3.839e+04 at (0.68391164728142928, -6.7333333333333334)
+  Worst ulps/envelope: -282.5 at (0.86099375218460061, -6.4666666666666668)
+exit 0
+-- Taylor
+hurwitz_real
+120000 pixels (30000 probes): ok=119691 undefined=309 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=108215 over_envelope=20313
+  Worst ulps:          -7929 at (1.4962356560944334, -9.9333333333333336)
+  Worst ulps/envelope: -55.46 at (0.58658877939989584, -3.1016783635945275)
+exit 0

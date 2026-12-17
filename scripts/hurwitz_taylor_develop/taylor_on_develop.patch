@@ -1,0 +1,205 @@
+diff --git a/include/boost/math/special_functions/hurwitz_zeta.hpp b/include/boost/math/special_functions/hurwitz_zeta.hpp
+index 82b752f9d..a9dbe73a8 100644
+--- a/include/boost/math/special_functions/hurwitz_zeta.hpp
++++ b/include/boost/math/special_functions/hurwitz_zeta.hpp
+@@ -248,6 +248,105 @@ double hzg_default_tolerance()
+    return std::sqrt(static_cast<double>(std::numeric_limits<T>::epsilon()));
+ }
+ 
++// The Taylor series about a = 1, for real s < 0 and real a, with the real Riemann zeta function of this library: a = m + 1 + x,
++// abs(x) <= 1/2, zeta(s, 1 + x) = sum_k (s)_k / k! (-x)^k zeta(s + k), then moved by m whole steps with zeta(s, a) = zeta(s, a - 1) - (a - 1)^(-s)
++// (or by one step up when m < 0). The terms fall like 2^(-k), without the cancellation of the Euler-Maclaurin sum where Re s < 0 and a is
++// small; it replaces Hermite's integral there, which costs an exp_sinh quadrature. It was suggested by Nicholas Thompson in the discussion of
++// the pull request that added this function (boostorg/math#1722). Returns false where it does not apply or does not give a finite, nonzero value.
++template <class T>
++bool hzg_taylor(T s, T a, T& value, double& kappa, int& terms)
++{
++   using std::fabs;
++   using std::floor;
++   using std::pow;
++   using ignore_all = policies::policy<policies::domain_error<policies::ignore_error>, policies::pole_error<policies::ignore_error>,
++                                        policies::evaluation_error<policies::ignore_error>, policies::overflow_error<policies::ignore_error>,
++                                        policies::underflow_error<policies::ignore_error>>;
++   const auto riemann = [](T t) { return BOOST_MATH_NAMESPACE::zeta(t, ignore_all()); };
++   const T m = floor(a - T(1) / 2), x = a - m - 1;
++   // a shift of m steps costs m calls of pow: past a couple of hundred the Euler-Maclaurin sum is the better way
++   if (m > T(200))
++   {
++      return false;
++   }
++   const int k_max = std::numeric_limits<T>::digits + 17;
++   const T stop = T(1) / 20 * std::numeric_limits<T>::epsilon();
++   T sum = riemann(s), c = 1, abs_sum = fabs(sum);
++   int k = 1;
++   for (; k < k_max; ++k)
++   {
++      const T t = s + k, f = t - 1;
++      T term;
++      if (fabs(f) < T(1) / 4)
++      {
++         // s + k - 1 close to zero: zeta(s + k) has its pole at 1, and (s + k - 1) zeta(s + k) is finite
++         term = c * (-x) / k * (f == T(0) ? T(1) : f * riemann(t));
++         c *= f * (-x) / k;
++      }
++      else
++      {
++         c *= f * (-x) / k;
++         term = c * riemann(t);
++      }
++      sum += term;
++      abs_sum += fabs(term);
++      if (c == T(0) || (fabs(term) < stop * fabs(sum) && t > T(2)))
++      {
++         break;
++      }
++   }
++   if (k == k_max)
++   {
++      return false;
++   }
++   if (m < T(0))
++   {
++      const T tail = pow(a, -s);
++      sum += tail;
++      abs_sum += fabs(tail);
++   }
++   else
++   {
++      for (T j = 0; j < m; ++j)
++      {
++         const T tail = pow(1 + x + j, -s);
++         if (!(BOOST_MATH_NAMESPACE::isfinite)(tail))
++         {
++            return false;
++         }
++         sum -= tail;
++         abs_sum += fabs(tail);
++      }
++   }
++   // a modulus below the smallest normal number is an underflow error in the policy of this function: refused here, where the caller reports it
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(sum) || sum == T(0) || fabs(sum) < (std::numeric_limits<T>::min)())
++   {
++      return false;
++   }
++   value = sum;
++   kappa = static_cast<double>(abs_sum / fabs(sum));
++   terms = k + static_cast<int>(m < T(0) ? T(1) : m);
++   return true;
++}
++
++// Sets kappa, z, zabs and terms to those of the Taylor series if it applies and cancels less than the sum that is there
++template <class T>
++bool hzg_taylor_better(T s, T a, double& kappa, tools::detail::complex_from_real_t<T>& z, T& zabs, int& terms)
++{
++   T v(0);
++   double k = 0;
++   int n = 0;
++   if (!hzg_taylor<T>(s, a, v, k, n) || !(k < kappa))
++   {
++      return false;
++   }
++   z = tools::detail::complex_from_real_t<T>(v, T(0));
++   zabs = v < T(0) ? T(-v) : v;
++   kappa = k;
++   terms = n;
++   return true;
++}
++
+ // eps, when given, is s - 1 exactly
+ template <class T>
+ hzg_result<T> hzg_zeta(const tools::detail::complex_from_real_t<T>& s, const tools::detail::complex_from_real_t<T>& a, const tools::detail::complex_from_real_t<T>* eps, double tol)
+@@ -336,21 +435,31 @@ hzg_result<T> hzg_zeta(const tools::detail::complex_from_real_t<T>& s, const too
+             terms = r.terms;
+          }
+       }
+-      else if (!(kappa <= 4.0) && a.real() < T(2000) && std::fabs(a.imag()) < T(2000))
++      else
+       {
+-         const bool conjugate = s.imag() < 0;
+-         const C s_h(s.real(), conjugate ? -s.imag() : s.imag()), a_h(a.real(), conjugate ? -a.imag() : a.imag());
+-         T abs_sum, error = std::numeric_limits<T>::infinity();
+-         int shift;
+-         const C h = hzg_hermite(s_h, a_h, &abs_sum, &error, &shift);
+-         const double kappa_h = static_cast<double>(abs_sum / std::abs(h)), quadrature_h = static_cast<double>(error / std::abs(h));
+-         if (kappa_h < kappa && quadrature_h < tol)
++         // Real s < 0 and real a: the Taylor series about a = 1 first, which cancels less than the Euler-Maclaurin sum and costs a few
++         // evaluations of the Riemann zeta function; where its cancellation index is still above 4, Hermite's integral is tried as well and
++         // the one that cancels less is kept (for a small a, Hermite's integral can be the better of the two)
++         if (!(kappa <= 4.0) && s.imag() == T(0) && a.imag() == T(0) && s.real() < T(0))
+          {
+-            z = conjugate ? std::conj(h) : h;
+-            zabs = hzg_abs(z);
+-            kappa = kappa_h;
+-            quadrature = quadrature_h;
+-            terms = shift;
++            hzg_taylor_better(s.real(), a.real(), kappa, z, zabs, terms);
++         }
++         if (!(kappa <= 4.0) && a.real() < T(2000) && std::fabs(a.imag()) < T(2000))
++         {
++            const bool conjugate = s.imag() < 0;
++            const C s_h(s.real(), conjugate ? -s.imag() : s.imag()), a_h(a.real(), conjugate ? -a.imag() : a.imag());
++            T abs_sum, error = std::numeric_limits<T>::infinity();
++            int shift;
++            const C h = hzg_hermite(s_h, a_h, &abs_sum, &error, &shift);
++            const double kappa_h = static_cast<double>(abs_sum / std::abs(h)), quadrature_h = static_cast<double>(error / std::abs(h));
++            if (kappa_h < kappa && quadrature_h < tol)
++            {
++               z = conjugate ? std::conj(h) : h;
++               zabs = hzg_abs(z);
++               kappa = kappa_h;
++               quadrature = quadrature_h;
++               terms = shift;
++            }
+          }
+       }
+    }
+diff --git a/test/test_hurwitz_zeta.cpp b/test/test_hurwitz_zeta.cpp
+index b4a2b589d..41e5f8be0 100644
+--- a/test/test_hurwitz_zeta.cpp
++++ b/test/test_hurwitz_zeta.cpp
+@@ -333,12 +333,45 @@ void test_functional_equation()
+ 
+ } // namespace
+ 
++// real s < 0 and real a, where the Euler-Maclaurin sum cancels: the Taylor series about a = 1 (and, where it still cancels, Hermite's integral),
++// against values of arb at 300 bits. The bound is generous (10^3 eps: the cancellation index of these points is
++// at most a few hundred); what it checks is that the value is right and returned, not an ulp count. double only: the doubles given to arb
++// are the arguments, so a float or a long double would be evaluated at other arguments.
++void test_taylor_region()
++{
++   static const struct { double s, a; const char* value; } rows[] = {
++      {-6.317, 0.7424, "0.00322962170708451389049426880324"},
++      {-4.988, 0.3071, "0.00148133799889196025088078048291"},
++      {-1.257, 0.2307, "-0.0112370382895893615638903145219"},
++      {-0.941, 0.2441, "0.0147926388907892101376420833105"},
++      {-7.772, 3.8762, "-3814.17997141505762728590458641"},
++      {-1.724, 0.4825, "0.00612779739198625054340715168181"},
++      {-11.234, 0.5411, "-0.0242005397033827934342612332025"},
++      {-5.013, 2.0475, "-1.26571992165396111495787316903"},
++      {-7.986, 0.3153, "0.00476954179073113013770458918524"},
++      {-1.162, 0.1354, "-0.0302334168091661112972039780179"},
++      {-4.11, 0.9715, "-0.00171671175338697187666922371445"},
++      {-4.249, 2.4346, "-4.65975186709676183961415398758"},
++      {-3.869, 1.4382, "-0.0402282432449060090701754099984"},
++      {-6.492, 0.5272, "-0.00217620517516773694733415237898"},
++   };
++   using R = boost::multiprecision::cpp_bin_float_50;
++   const double bound = 1000.0 * std::numeric_limits<double>::epsilon();
++   for (const auto& row : rows)
++   {
++      const double v = boost::math::hurwitz_zeta(row.s, row.a);
++      const R ref(row.value);
++      CHECK_LE(static_cast<double>(abs((R(v) - ref) / ref)), bound);
++   }
++}
++
+ int main()
+ {
+    test_functional_equation();
+    test_small_negative_s();
+    test_against_50_digits<float>(340);
+    test_against_50_digits<double>(400);
++   test_taylor_region();
+    test_identities<double>();
+    test_identities<boost::multiprecision::cpp_bin_float_50>();
+    test_errors();
