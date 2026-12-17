@@ -1,0 +1,50 @@
+Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, target x86_64-windows-gnu (x87 long double), Boost.Math of the develop branch at e0fff2644 (after #1722) and the other Boost headers of 1.86.0.
+Driver test_lerch_phi_native_typed_generic.cpp, points typed_points.txt (gen_typed_points.py, seeds 9301 to 9306, Arb at 900 bits, references with 130 digits, 60 points per domain). A point is wrong when its relative error is above tol(T) = 0.25 eps^0.6.
+'worst err = x tol = y eps': the worst relative error in units of the tolerance and of the epsilon of T. For float the interface evaluates in double and rounds (the error is then exactly 0 on every answered point: the result is the correctly rounded reference).
+
+=== TYPE_FLOAT (360 points)
+complex_a  n= 60 answered= 54 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.05s  branches: none=54
+large_a    n= 60 answered= 59 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.00s  branches: none=59
+large_s    n= 60 answered= 37 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.02s  branches: none=37
+lever      n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.01s  branches: none=60
+moderate   n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.06s  branches: none=60
+near_one   n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.04s  branches: none=60
+TOTAL n=360 answered=330 wrong=0 (tol 1.753e-05, eps 1.192e-07)
+
+=== TYPE_DOUBLE (360 points)
+complex_a  n= 60 answered= 54 wrong=0 worst err = 2.88e-02 tol = 1.31e+04 eps  time 0.05s  branches: direct=13 erdelyi=3 inversion_general=1 mellin_barnes=37
+large_a    n= 60 answered= 60 wrong=0 worst err = 1.10e-03 tol = 5.02e+02 eps  time 0.00s  branches: direct=37 uniform_ml=23
+large_s    n= 60 answered= 38 wrong=0 worst err = 1.02e-03 tol = 4.68e+02 eps  time 0.02s  branches: direct=22 inversion_general=8 mellin_barnes=8
+lever      n= 60 answered= 60 wrong=0 worst err = 6.15e-05 tol = 2.81e+01 eps  time 0.01s  branches: direct=43 erdelyi=2 mellin_barnes=15
+moderate   n= 60 answered= 60 wrong=0 worst err = 5.64e-04 tol = 2.57e+02 eps  time 0.06s  branches: direct=17 inversion_general=2 mellin_barnes=41
+near_one   n= 60 answered= 60 wrong=0 worst err = 2.12e-02 tol = 9.68e+03 eps  time 0.04s  branches: direct=25 erdelyi=3 inversion_general=1 mellin_barnes=31
+TOTAL n=360 answered=332 wrong=0 (tol 1.013e-10, eps 2.220e-16)
+
+=== TYPE_LONGDOUBLE (360 points)
+complex_a  n= 60 answered= 55 wrong=0 worst err = 1.30e-01 tol = 1.25e+06 eps  time 0.34s  branches: direct=13 erdelyi=3 inversion_general=1 mellin_barnes=38
+large_a    n= 60 answered= 48 wrong=0 worst err = 4.23e-05 tol = 4.07e+02 eps  time 0.10s  branches: direct=37 mellin_barnes=11
+large_s    n= 60 answered= 38 wrong=0 worst err = 4.93e-05 tol = 4.76e+02 eps  time 0.13s  branches: direct=22 inversion_general=8 mellin_barnes=8
+lever      n= 60 answered= 60 wrong=0 worst err = 1.76e-06 tol = 1.70e+01 eps  time 0.07s  branches: direct=43 erdelyi=2 mellin_barnes=15
+moderate   n= 60 answered= 60 wrong=0 worst err = 5.21e-04 tol = 5.02e+03 eps  time 0.52s  branches: direct=17 inversion_general=3 mellin_barnes=40
+near_one   n= 60 answered= 60 wrong=0 worst err = 1.70e-02 tol = 1.64e+05 eps  time 0.35s  branches: direct=26 erdelyi=2 inversion_general=1 mellin_barnes=31
+TOTAL n=360 answered=321 wrong=0 (tol 1.045e-12, eps 1.084e-19)
+
+=== TYPE_MP50 (cpp_complex_50, the first 6 points of each domain = 36 points)
+complex_a  n=  6 answered=  5 wrong=0 worst err = 1.44e-18 tol = 4.63e+01 eps  time 70.37s  branches: mellin_barnes=5
+large_a    n=  6 answered=  4 wrong=0 worst err = 2.12e-17 tol = 6.81e+02 eps  time 5.19s  branches: direct=3 mellin_barnes=1
+large_s    n=  6 answered=  3 wrong=0 worst err = 4.79e-14 tol = 1.54e+06 eps  time 15.54s  branches: direct=2 mellin_barnes=1
+lever      n=  6 answered=  6 wrong=0 worst err = 4.15e-18 tol = 1.33e+02 eps  time 1.48s  branches: direct=4 erdelyi=1 mellin_barnes=1
+moderate   n=  6 answered=  6 wrong=0 worst err = 1.61e-17 tol = 5.17e+02 eps  time 24.27s  branches: direct=1 mellin_barnes=5
+near_one   n=  6 answered=  6 wrong=0 worst err = 1.56e-18 tol = 5.01e+01 eps  time 0.60s  branches: direct=6
+TOTAL n=36 answered=30 wrong=0 (tol 1.717e-31, eps 5.346e-51)
+exit 0
+
+=== TYPE_MP100 (cpp_complex_100, the first 3 points of each domain = 18 points; mellin_barnes refused every point it was tried on, about 70 seconds each: its quadrature is not calibrated for 100 digits)
+complex_a  n=  3 answered=  0 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 226.98s  branches:
+large_a    n=  3 answered=  2 wrong=0 worst err = 5.07e-38 tol = 1.59e+02 eps  time 0.92s  branches: direct=2
+large_s    n=  3 answered=  0 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 106.50s  branches:
+lever      n=  3 answered=  3 wrong=0 worst err = 5.81e-38 tol = 1.82e+02 eps  time 0.79s  branches: direct=3
+moderate   n=  3 answered=  0 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 201.87s  branches:
+near_one   n=  3 answered=  3 wrong=0 worst err = 9.05e-39 tol = 2.83e+01 eps  time 0.93s  branches: direct=3
+TOTAL n=18 answered=8 wrong=0 (tol 1.787e-61, eps 5.715e-101)
+exit 0

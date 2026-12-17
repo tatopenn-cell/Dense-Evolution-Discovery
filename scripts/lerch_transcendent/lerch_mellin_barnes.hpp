@@ -51,31 +51,69 @@
 
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <limits>
+#include <type_traits>
+#ifdef LERCH_PHI_NATIVE_USE_BOOST
+#include <boost/math/constants/constants.hpp>
+#include <boost/math/quadrature/gauss.hpp>
+#endif
 
 namespace lerch_detail {
 
-using cd = std::complex<double>;
-constexpr double mb_pi = 3.14159265358979323846264338327950288;
+using std::abs;
+using std::ceil;
+using std::exp;
+using std::fabs;
+using std::floor;
+using std::isfinite;
+using std::lround;
+using std::log;
+using std::log1p;
+using std::pow;
+using std::sin;
+using std::sqrt;
 
-inline cd mb_integrand(const cd& u, const cd& s, const cd& a, const cd& ln_neg_z, double c)
+// Constants that depend on the real type T. The values for double are the ones this file was calibrated with; for another
+// T they are scaled with the epsilon of T (the exponent cutoffs with the range of T), keeping the double values.
+// pi to the precision of T: from Boost.Math (any T) when it is there, from a literal (up to long double) otherwise.
+template <class T> inline T mb_pi()
 {
-   const double pi_y = mb_pi * u.imag();
-   if (pi_y > 35.0)
+#ifdef LERCH_PHI_NATIVE_USE_BOOST
+   return boost::math::constants::pi<T>();
+#else
+   return static_cast<T>(3.14159265358979323846264338327950288L);
+#endif
+}
+template <class T> inline const T& mb_exp_lo() { static const T v = T(0.4235) * log((std::numeric_limits<T>::min)()); return v; }  // -300 for double
+template <class T> inline const T& mb_exp_hi() { static const T v = T(0.9158) * log((std::numeric_limits<T>::max)()); return v; }  //  650 for double
+template <class T> inline const T& mb_digits_ratio() { static const T v = log(std::numeric_limits<T>::epsilon()) / log(static_cast<T>(2.220446049250313e-16L)); return v; } // 1 for double
+template <class T> inline const T& mb_tail_switch() { static const T v = T(0.97) * (-log(std::numeric_limits<T>::epsilon())); return v; }  // 35 for double
+template <class T> inline const T& mb_cut() { static const T v = T(55) * mb_digits_ratio<T>(); return v; }  // the 55 of y_lim: exp(-55) ~ eps^1.5
+// The default tolerance: 0.25 eps^0.6 (1.03e-10 for double, which was 1e-10 before it depended on T).
+template <class T> inline T lerch_default_tol() { return T(T(0.25)) * pow(std::numeric_limits<T>::epsilon(), T(T(0.6))); }
+
+template <class C>
+inline C mb_integrand(const C& u, const C& s, const C& a, const C& ln_neg_z, const typename C::value_type& c)
+{
+   using cd = C;
+   using T = typename C::value_type;
+   const T pi_y = mb_pi<T>() * u.imag();
+   if (pi_y > mb_tail_switch<T>())
    {
-      const cd e = u * ln_neg_z - s * std::log(a + u) + cd(0.0, mb_pi * c) - pi_y;
-      if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
-      return cd(0.0, -2.0) * std::exp(e);
+      const cd e = u * ln_neg_z - s * log(a + u) + cd(T(0.0), mb_pi<T>() * c) - pi_y;
+      if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
+      return cd(T(0.0), -T(2.0)) * exp(e);
    }
-   if (pi_y < -35.0)
+   if (pi_y < -mb_tail_switch<T>())
    {
-      const cd e = u * ln_neg_z - s * std::log(a + u) - cd(0.0, mb_pi * c) + pi_y;
-      if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
-      return cd(0.0, 2.0) * std::exp(e);
+      const cd e = u * ln_neg_z - s * log(a + u) - cd(T(0.0), mb_pi<T>() * c) + pi_y;
+      if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
+      return cd(T(0.0), T(2.0)) * exp(e);
    }
-   const cd e = u * ln_neg_z - s * std::log(a + u);
-   if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
-   return std::exp(e) / std::sin(mb_pi * u);
+   const cd e = u * ln_neg_z - s * log(a + u);
+   if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
+   return exp(e) / sin(mb_pi<T>() * u);
 }
 
 // 64-point Gauss-Legendre nodes and weights on [-1, 1].
@@ -115,37 +153,84 @@ static const double gl64_w[64] = {
    0.017951715775697284, 0.01572603047602503, 0.01346304789671786, 0.011168139460131028,
    0.008846759826363397, 0.0065044579689785024, 0.0041470332605644993, 0.0017832807216941399,
 };
-inline void gauss_legendre_64(const double*& x, const double*& w, int& n) { x = gl64_x; w = gl64_w; n = 64; }
 
-struct mb_result
+// The 64 nodes and weights on [-1, 1] for the type T, computed once: with Boost.Math from boost::math::quadrature::gauss<T, 64>
+// (its abscissae are the non-negative zeros of the Legendre polynomial of degree 64, computed in T), without it the table above,
+// which exists for double only.
+template <class T>
+struct mb_gl64
 {
-   cd value;
-   double kappa;
-   double trunc_est; // the boundary term: how much the integrand's tail, cut off at +-y_lim, could still add
-   bool ok;
+   T x[64];
+   T w[64];
 };
 
-// log(cosh(x)) without overflow: |x| + log1p(exp(-2|x|)) - log(2).
-inline double mb_logcosh(double x)
+template <class T>
+inline const mb_gl64<T>& mb_gauss_legendre_64()
 {
-   const double ax = std::fabs(x);
-   return ax + std::log1p(std::exp(-2.0 * ax)) - 0.6931471805599453;
+   static const mb_gl64<T> g = [] {
+      mb_gl64<T> r;
+#ifdef LERCH_PHI_NATIVE_USE_BOOST
+      using G = boost::math::quadrature::gauss<T, 64>;
+      const auto& ab = G::abscissa();
+      const auto& wt = G::weights();
+      for (std::size_t i = 0; i < ab.size(); ++i)
+      {
+         r.x[32 + i] = static_cast<T>(ab[i]);
+         r.w[32 + i] = static_cast<T>(wt[i]);
+         r.x[31 - i] = -static_cast<T>(ab[i]);
+         r.w[31 - i] = static_cast<T>(wt[i]);
+      }
+#else
+      static_assert(std::is_same<T, double>::value, "without LERCH_PHI_NATIVE_USE_BOOST only double has a table of nodes");
+      for (int i = 0; i < 64; ++i)
+      {
+         r.x[i] = static_cast<T>(gl64_x[i]);
+         r.w[i] = static_cast<T>(gl64_w[i]);
+      }
+#endif
+      return r;
+   }();
+   return g;
+}
+
+template <class C>
+struct mb_result_t
+{
+   C value;
+   typename C::value_type kappa;
+   typename C::value_type trunc_est; // the boundary term: how much the integrand's tail, cut off at +-y_lim, could still add
+   bool ok;
+};
+using mb_result = mb_result_t<std::complex<double>>;
+
+// log(cosh(x)) without overflow: |x| + log1p(exp(-2|x|)) - log(2).
+template <class T>
+inline T mb_logcosh(T x)
+{
+   const T ax = fabs(x);
+   return ax + log1p(exp(-T(2.0) * ax)) - log(T(2));
 }
 
 // The integrand on the shifted contour c = N - 1/2 (the "lever at 2/3", below): there sin(pi (N - 1/2 + i y)) =
 // (-1)^(N-1) cosh(pi y) exactly, so 1/sin is (-1)^(N-1) exp(-log cosh(pi y)), formed in log space.
-inline cd mb_integrand_shifted(const cd& u, const cd& s, const cd& a, const cd& ln_neg_z, double sign)
+template <class C>
+inline C mb_integrand_shifted(const C& u, const C& s, const C& a, const C& ln_neg_z, const typename C::value_type& sign)
 {
-   const cd e = u * ln_neg_z - s * std::log(a + u) - mb_logcosh(mb_pi * u.imag());
-   if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
-   return sign * std::exp(e);
+   using cd = C;
+   using T = typename C::value_type;
+   const cd e = u * ln_neg_z - s * log(a + u) - mb_logcosh(mb_pi<T>() * u.imag());
+   if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
+   return sign * exp(e);
 }
 
-inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
+template <class C>
+inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a)
 {
-   if (!(a.real() > 0.0))
+   using cd = C;
+   using T = typename C::value_type;
+   if (!(a.real() > T(0.0)))
    {
-      return {cd(0, 0), 0.0, 0.0, false};
+      return {cd(0, 0), T(0.0), T(0.0), false};
    }
    // (No guard on abs(z) > 1.05 with a.imag() != 0: one was added on 17 December 2026 for a "confidently wrong
    // answer" measured against mpmath.lerchphi, which is itself wrong there - see refresh_complex_a_refs_with_arb.py -
@@ -163,78 +248,81 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    // the N residues passed on the way - the first N terms z^k (a+k)^(-s), k < N - to the integral on the new line.
    // Used only for 15 < abs(s) <= 40 (where this function used to refuse); abs(s) <= 15 keeps the contour and the
    // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60.
-   const bool lever = s.real() > 0.0 && std::abs(z) <= 1.05 && std::abs(s) > 15.0 && std::abs(s) <= 40.0;
-   if (std::abs(s) > 15.0 && !lever)
+   const bool lever = s.real() > T(0.0) && abs(z) <= T(1.05) && abs(s) > T(15.0) && abs(s) <= T(40.0);
+   if (abs(s) > T(15.0) && !lever)
    {
-      return {cd(0, 0), 0.0, 0.0, false};
+      return {cd(0, 0), T(0.0), T(0.0), false};
    }
    const cd neg_z = -z;
-   if (neg_z == cd(0.0, 0.0))
+   if (neg_z == cd(T(0.0), T(0.0)))
    {
-      return {std::exp(-s * std::log(a)), 1.0, 0.0, true};
+      return {exp(-s * log(a)), T(1.0), T(0.0), true};
    }
-   const cd ln_neg_z = std::log(neg_z);
-   const double margin = mb_pi - std::fabs(ln_neg_z.imag());
-   if (margin < 0.05)
+   const cd ln_neg_z = log(neg_z);
+   const T margin = mb_pi<T>() - fabs(ln_neg_z.imag());
+   if (margin < T(0.05))
    {
-      return {cd(0, 0), 0.0, 0.0, false};
+      return {cd(0, 0), T(0.0), T(0.0), false};
    }
    // the contour c must stay in (-Re(a), 0): this also keeps it off the branch cut of (a+u)^(-s), which (-z)^u
    // picks the standard branch of along the negative real axis of a+u - on the vertical contour u = c + iy, a+u
    // is real only at y = -Im(a), where Re(a+u) = Re(a)+c, which is positive exactly because c > -Re(a); so the
    // cut (on the negative reals) is never crossed, for any Im(a) (checked against mpmath, not re-derived here).
-   const int lever_n = lever ? (std::min)(60, static_cast<int>(std::lround((2.0 / 3.0) * std::abs(s)))) : 0;
-   const double c = lever ? lever_n - 0.5 : -0.5 * (std::min)(1.0, a.real());
-   const double lever_sign = (lever_n % 2 == 1) ? 1.0 : -1.0; // (-1)^(N-1)
-   cd head(0.0, 0.0);
-   double head_abs = 0.0;
+   const int lever_n = lever ? (std::min)(60, static_cast<int>(lround((T(2.0) / T(3.0)) * abs(s)))) : 0;
+   const T c = lever ? lever_n - T(0.5) : -T(0.5) * (std::min)(T(T(1.0)), a.real());
+   const T lever_sign = (lever_n % 2 == 1) ? T(1.0) : -T(1.0); // (-1)^(N-1)
+   cd head(T(0.0), T(0.0)), zk(T(1.0), T(0.0));
+   T head_abs = T(0.0);
    for (int k = 0; k < lever_n; ++k)
    {
-      const cd term = std::pow(z, k) * std::exp(-s * std::log(a + static_cast<double>(k)));
+      const cd term = zk * exp(-s * log(a + static_cast<T>(k)));
       head += term;
-      head_abs += std::abs(term);
+      head_abs += abs(term);
+      zk *= z;
    }
 
    // y_lim: 45/margin alone (the tail of exp(-pi abs(Im u))) is not enough once Im(s) is large, because
    // (a+u)^(-s) also contributes exp(Im(s) arg(a+u)), roughly exp(Im(s) * pi/2) at worst along the ray; the extra
    // pi/2 abs(Im(s)) term compensates (found and checked on one line of points, 17 December 2026). abs(a) (not
    // Re(a)) bounds the magnitude of a+u for complex a too.
-   const double poly_pow = (std::max)(0.0, -s.real());
-   const double abs_a = std::abs(a);
-   double y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag())) / margin;
+   const T poly_pow = (std::max)(T(0.0), -s.real());
+   const T abs_a = abs(a);
+   T y_lim = (mb_cut<T>() + T(0.5) * mb_pi<T>() * fabs(s.imag())) / margin;
    for (int i = 0; i < (lever ? 0 : 3); ++i)
    {
-      y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag()) + poly_pow * std::log((std::max)(2.0, y_lim + abs_a))) / margin;
+      y_lim = (mb_cut<T>() + T(0.5) * mb_pi<T>() * fabs(s.imag()) + poly_pow * log((std::max)(T(2.0), y_lim + abs_a))) / margin;
    }
-   y_lim = (std::min)(600.0, (std::max)(25.0, y_lim));
+   y_lim = (std::min)(T(600.0), (std::max)(T(25.0), y_lim));
 
    // the panel step: 4 units (not the coarser 10 that let the quadrature resonate with the integrand at some
    // panel counts and lose 7 to 8 digits with no warning - kappa unchanged, only the panel count different).
    // (with the lever the step grows as (abs(s)/10)^(2/3): the integrand is much gentler on the line c = N - 1/2; in the
    // Python test the step 4, 4 (abs(s)/10)^(2/3) and 4 / (abs(s)/10)^(2/3) gave the same errors, so the cheapest is kept)
-   const double step = lever ? 4.0 * std::pow(std::abs(s) / 10.0, 2.0 / 3.0) : 4.0;
-   const int n_panels = (std::max)(16, (std::min)(256, static_cast<int>(std::ceil((2.0 * y_lim) / step))));
+   const T step = lever ? T(4.0) * pow(abs(s) / T(10.0), T(2.0) / T(3.0)) : T(4.0);
+   const int n_panels = (std::max)(16, (std::min)(256, static_cast<int>(ceil((T(2.0) * y_lim) / step))));
 
-   const double* gx; const double* gw; int gn;
-   gauss_legendre_64(gx, gw, gn);
+   const mb_gl64<T>& gl = mb_gauss_legendre_64<T>();
+   const T* gx = gl.x;
+   const T* gw = gl.w;
+   const int gn = 64;
 
    const auto integrate = [&](int panels) {
-      cd total(0.0, 0.0);
-      double abs_sum = 0.0;
-      const double du = (2.0 * y_lim) / panels;
+      cd total(T(0.0), T(0.0));
+      T abs_sum = T(0.0);
+      const T du = (T(2.0) * y_lim) / panels;
       for (int p = 0; p < panels; ++p)
       {
-         const double mid = -y_lim + (p + 0.5) * du;
-         const double half = 0.5 * du;
+         const T mid = -y_lim + (p + T(0.5)) * du;
+         const T half = T(0.5) * du;
          for (int k = 0; k < gn; ++k)
          {
             const cd u(c, mid + half * gx[k]);
             const cd f = lever ? mb_integrand_shifted(u, s, a, ln_neg_z, lever_sign) : mb_integrand(u, s, a, ln_neg_z, c);
-            const cd val = -0.5 * f * (gw[k] * half);
-            if (std::isfinite(val.real()) && std::isfinite(val.imag()))
+            const cd val = -T(0.5) * f * (gw[k] * half);
+            if (isfinite(val.real()) && isfinite(val.imag()))
             {
                total += val;
-               abs_sum += std::abs(val);
+               abs_sum += abs(val);
             }
          }
       }
@@ -243,16 +331,16 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
 
    const auto [integral, integral_abs] = integrate(n_panels);
    const cd total = head + integral;
-   const double abs_sum = head_abs + integral_abs;
-   if (!std::isfinite(total.real()) || !std::isfinite(total.imag()) || total == cd(0.0, 0.0))
+   const T abs_sum = head_abs + integral_abs;
+   if (!isfinite(total.real()) || !isfinite(total.imag()) || total == cd(T(0.0), T(0.0)))
    {
-      return {cd(0, 0), 0.0, 0.0, false};
+      return {cd(0, 0), T(0.0), T(0.0), false};
    }
-   const double kappa = abs_sum / std::abs(total);
+   const T kappa = abs_sum / abs(total);
 
    const cd f_hi = lever ? mb_integrand_shifted(cd(c, y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, y_lim), s, a, ln_neg_z, c);
    const cd f_lo = lever ? mb_integrand_shifted(cd(c, -y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
-   const double trunc_est = (std::abs(f_hi) + std::abs(f_lo)) * (2.0 * y_lim / n_panels) / std::abs(total);
+   const T trunc_est = (abs(f_hi) + abs(f_lo)) * (T(2.0) * y_lim / n_panels) / abs(total);
 
    // the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
    // points need just the first doubling, which is also what catches the resonant case above, 8e-8 disagreement
@@ -260,17 +348,17 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    // 2026 while using this on the general Lerch inversion formula's own abs(z) = 1 evaluations, where the
    // default single doubling was refusing points only a little short of the tolerance).
    cd prev = total;
-   double last_disagree = std::numeric_limits<double>::infinity();
+   T last_disagree = std::numeric_limits<T>::infinity();
    for (const int mult : {2, 4, 8})
    {
       const auto [cur_integral, abs_sum_cur] = integrate(mult * n_panels);
       const cd cur = head + cur_integral;
-      if (!std::isfinite(cur.real()) || !std::isfinite(cur.imag()) || cur == cd(0.0, 0.0))
+      if (!isfinite(cur.real()) || !isfinite(cur.imag()) || cur == cd(T(0.0), T(0.0)))
       {
-         return {cd(0, 0), kappa, std::numeric_limits<double>::infinity(), false};
+         return {cd(0, 0), kappa, std::numeric_limits<T>::infinity(), false};
       }
-      last_disagree = std::abs(prev - cur) / std::abs(cur);
-      if (last_disagree <= 1e-10)
+      last_disagree = abs(prev - cur) / abs(cur);
+      if (last_disagree <= lerch_default_tol<T>())
       {
          return {cur, kappa, trunc_est, true};
       }
