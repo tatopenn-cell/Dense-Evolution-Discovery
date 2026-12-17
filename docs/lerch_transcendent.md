@@ -283,6 +283,25 @@ The branch `uniform_ml` in C++ was not accurate to machine precision (largest er
 
 The error is now that of the double-precision products of the terms, the same size as that of the `direct` branch (median 1e-14). The estimate of the branch is still the constant 3e-11, which is 300 times the largest error seen; it has not been lowered, because the selector compares estimates and lowering it moves points between branches. Not in the tables above: the rows for `uniform_ml` of the table of Python and of the table of branches (1.9e-11) are those measured before this change. The points are in `scripts/lerch_transcendent/large_a_points_9301.csv`, `_9401.csv` and `_9501.csv`.
 
+### A candidate branch in plain double: `mellin_barnes`, for abs(z) in [0.72, 0.99]
+
+Not yet wired into the selector above - a standalone, checked prototype (`scripts/lerch_transcendent/lerch_mellin_barnes.hpp` and `.py`), written after Boost.Math removed its double-word arithmetic (boostorg/math#1722) and the branches `hasse_dd`, `vepstas` and `euler_maclaurin` above, which all depend on it, would need the same kind of rework before a Boost.Math follow-up.
+
+A Mellin-Barnes contour integral (kernel 1/sin(π u)), inspired by the residue device Hardy uses in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and adapted and recalibrated here (checked against `mpmath.lerchphi`, not re-derived symbolically):
+
+```latex
+\Phi(z, s, a) = -\frac{1}{2\pi i} \int_{c - i\infty}^{c + i\infty} \frac{(-z)^u\,(a+u)^{-s}}{\sin(\pi u)}\,du, \qquad -\min(1, a) < c < 0 ,
+```
+
+in plain double, no double-word anywhere. `1/sin(π u)` has a simple pole at every integer `u = k` with residue `(-1)^k/π`; closing the contour to the right (valid for `abs(arg(-z)) < π` and `abs(z) < 1`) picks up exactly the terms `z^k (a+k)^(-s)`.
+
+Two numerical issues were found and fixed while checking it:
+
+- A fixed panel step of 10 units along the contour can resonate with the integrand's own oscillation at specific panel counts and lose 7 to 8 digits with the cancellation index κ unchanged (not a cancellation error, an aliasing one): 16 and 32 panels were exact to machine precision at a point where 21 was wrong by 8e-8. A step of 4 units removes it on the points tried; a nested-grid check (the same integral at twice the panels) catches what is left and refuses rather than returning a confident wrong answer.
+- The cutoff of the contour, based only on the kernel's own `exp(-π abs(Im u))` decay, is too short once `Im(s)` grows, because `(a+u)^(-s)` adds its own `exp(Im(s) arg(a+u))` factor along it; a term proportional to `abs(Im(s))` compensates.
+
+Checked in Python and in C++ (self-contained, no Boost dependency) against `mpmath.lerchphi` on 50 random points (seed 42, `abs(z)` in [0.72, 0.99], `Re(s)` in [-12, 15], `Im(s)` in [-12, 12], `a` log-uniform in [0.2, 20]): 33 answered, 0 wrong, worst error 2.6e-12 (Python) / 3.9e-12 (C++); the 17 refused are mostly large positive `Re(s)`, where `direct` is the better method, not a gap this branch needs to cover.
+
 ### The Python program
 
 Save as `lerch_phi.py` (needs `python-flint` for the coefficients of `erdelyi`, nothing else).
