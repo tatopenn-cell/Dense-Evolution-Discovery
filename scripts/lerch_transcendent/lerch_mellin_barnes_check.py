@@ -64,12 +64,11 @@ def lerch_mellin_barnes(z, s, a):
     a = complex(a)
     if not a.real > 0.0:
         return complex("nan"), float("inf"), float("nan")
-    # OPEN PROBLEM (17 December 2026): abs(z) > 1.05 with a.imag() != 0 was found to give a confidently wrong
-    # answer for some points (not a precision issue - the integral converges to a stable value that disagrees
-    # with mpmath by percent-level errors, with no warning from kappa or the nested-grid check; the smallest
-    # failing abs(z) found so far is 1.3). Root cause not found yet. Refuse rather than guess until it is.
-    if a.imag != 0.0 and abs(z) > 1.05:
-        return complex("nan"), float("inf"), float("nan")
+    # There used to be a guard here refusing abs(z) > 1.05 with a.imag() != 0, added on 17 December 2026 for a
+    # "confidently wrong answer" measured against mpmath.lerchphi. That was a reference error: mpmath.lerchphi is
+    # wrong for abs(z) > 1 with complex a (see refresh_complex_a_refs_with_arb.py); against Arb this function,
+    # without the guard, is 0 wrong on those 60 points (52 answered, worst 4.2e-11). Guard removed here; the C++
+    # header still has it until it is re-run against the Arb references.
     neg_z = -z
     if neg_z == 0j:
         return cmath.exp(-s * cmath.log(a)), 1.0, 0.0

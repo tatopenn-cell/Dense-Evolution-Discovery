@@ -1,3 +1,13 @@
+CORRECTION (17 December 2026, later the same day) - the erdelyi "open problem" below is withdrawn. The 4 "wrong"
+points were wrong in the mpmath.lerchphi references (it is unreliable for abs(z) > 1 with complex a), not in
+erdelyi. Checked: the 120-term Erdelyi sum with exact zeta, an independent integral representation
+(Phi = 1/Gamma(s) int t^(s-1) e^(-a t) / (1 - z e^(-t)) dt, at the 3 points with Re(s) > 0) and Arb at ~290 bits
+all agree to every digit printed at all 4 points, including the one with Re(s) < 0. No missing 2 pi i term, and no
+problem with the abs(a log z) <= 2 guard. The references in erdelyi_complex_a_points.txt were rewritten with Arb
+(refresh_complex_a_refs_with_arb.py). Still to do: re-run the C++ lp_erdelyi (it uses boost::math::hurwitz_zeta
+in double with complex a, down to Re(s - k) of about -115) against those Arb references before wiring it into
+lp_phi for complex a; the numbers below were measured against the wrong mpmath values.
+
 g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST test_lerch_phi_native_complex_a.cpp -o test_complex_a
 ./test_complex_a direct_complex_a_points.txt / erdelyi_complex_a_points.txt
 (against boost_math_fork hurwitz-zeta branch at d41a376, 17 December 2026)

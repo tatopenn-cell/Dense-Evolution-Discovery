@@ -1,3 +1,12 @@
+CORRECTION (17 December 2026, later the same day) - the "OPEN PROBLEM" below is withdrawn. The 6 points of
+lerch_mb_complex_a_outside_points.txt that looked "wrong" were wrong in the stored mpmath.lerchphi references, not
+in lerch_mellin_barnes: mpmath.lerchphi is unreliable for abs(z) > 1 with complex a (a deterministic wrong answer,
+identical at 50, 100 and 200 digits, so stability across precision did not show it). The references in that file
+were rewritten with Arb (refresh_complex_a_refs_with_arb.py). Against Arb, lerch_mellin_barnes WITHOUT the
+abs(z) > 1.05 guard is 0 wrong on all 60 points (52 answered, worst 4.2e-11). The sharp "threshold on Im(a)" seen
+below was most likely mpmath's own algorithm changing behaviour, not a feature of this method. The abs(z) > 1.05
+guard was removed from the Python function; the C++ header still has it until it is re-run against Arb.
+
 python check_lerch_mb_complex_a.py lerch_mb_complex_a_corona_points.txt
 points=60 answered=44 refused=16 wrong=0 median=4.468e-15 worst=6.435e-12
 (after also adding the nested-grid refinement loop below: answered=53 refused=7 wrong=0 worst=1.051e-11)
