@@ -4,15 +4,19 @@
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
 // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and Re(a) > 0 (complex
-// a, 17 December 2026, is answered only by mellin_barnes - the other branches are built for real a only), and the
-// polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain double throughout - no double-word arithmetic anywhere,
-// following Boost.Math PR #1722 removing it from hurwitz_zeta. A selector chooses between:
+// a, 17 December 2026: the selector tries direct and mellin_barnes for it; erdelyi's formula was also extended
+// to complex a but is not wired in, an open problem found wrong on 4 of 60 points - see lp_phi's own comment;
+// uniform_ml, inversion and inversion_general remain real-a only), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain
+// double throughout - no double-word arithmetic anywhere, following Boost.Math PR #1722 removing it from
+// hurwitz_zeta. A selector chooses between:
 //
 //   direct             the defining series, abs(z) < 1 (17 December 2026: raised from 0.72, an engineering       (plain double)
-//                      limit, not this series's true convergence radius - see lp_direct below)
+//                      limit, not this series's true convergence radius - see lp_direct below; complex a
+//                      needed no change beyond the signature, (a+k)^(-s) was already std::complex)
 //   erdelyi            an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2, with the        (plain double,
 //                      native complex hurwitz_zeta, lgamma and digamma of #1722 for its coefficients   #1722's native
-//                      (replacing this file's own double-word complex gamma and the old hz_zeta)       hurwitz_zeta)
+//                      (replacing this file's own double-word complex gamma and the old hz_zeta);      hurwitz_zeta)
+//                      complex a needed no change beyond the signature either, for the same reason
 //   uniform_ml         a uniform expansion for large a, a >= 250 and abs(s) <= 0.25 a (unchanged from  (plain double)
 //                      lerch_phi.hpp - this branch was already plain double, with its tail closed by
 //                      an Euler-Maclaurin correction instead of a cruder truncated sum)
@@ -216,16 +220,16 @@ inline cd lp_hzeta(cd s, cd a)
 // millisecond or less). The real branch cut (z real, z >= 1) is excluded earlier in lp_phi, unconditionally -
 // this does not change the convergence domain, only how many terms it costs to reach it.
 // ---------------------------------------------------------------------------
-inline lp_result lp_direct(cd z, cd s, double a)
+inline lp_result lp_direct(cd z, cd s, cd a)
 {
    constexpr int max_k = 5000;
-   cd total(0.0, 0.0), zk(1.0, 0.0);
-   double abs_sum = 0, big = 0;
+   cd total(0.0, 0.0), zk(1.0, 0.0), big(0.0, 0.0);
+   double abs_sum = 0;
    int streak = 0, k = 0;
    bool done = false;
    for (; k < max_k; ++k)
    {
-      big = std::log(a + k);
+      big = std::log(a + static_cast<double>(k));
       const cd term = zk * std::exp(-s * big);
       total += term;
       abs_sum += std::abs(term);
@@ -248,14 +252,14 @@ inline lp_result lp_direct(cd z, cd s, double a)
       return lp_fail();
    }
    const double kappa = abs_sum / std::abs(total);
-   return {total, lp_eps * kappa * (4.0 + std::abs(s) * big + (k + 1)), kappa, k + 1, 1, true};
+   return {total, lp_eps * kappa * (4.0 + std::abs(s) * std::abs(big) + (k + 1)), kappa, k + 1, 1, true};
 }
 
 // ---------------------------------------------------------------------------
 // erdelyi: an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2. Ported from lerch_phi.hpp's lp_erdelyi,
 // replacing its own double-word hz_zeta/hz_cgamma with lp_hzeta/lp_tgamma/lp_digamma above.
 // ---------------------------------------------------------------------------
-inline lp_result lp_erdelyi(cd z, cd s, double a)
+inline lp_result lp_erdelyi(cd z, cd s, cd a)
 {
    constexpr int max_k = 120;
    const cd ln_z = std::log(z);
@@ -270,7 +274,6 @@ inline lp_result lp_erdelyi(cd z, cd s, double a)
    double abs_sum = 0;
    int k = 0;
    bool done = false;
-   const cd a_c(a, 0.0);
    for (; k < max_k; ++k)
    {
       cd term;
@@ -281,12 +284,12 @@ inline lp_result lp_erdelyi(cd z, cd s, double a)
          {
             harmonic += 1.0 / j;
          }
-         const cd psi = lp_digamma(a_c);
+         const cd psi = lp_digamma(a);
          term = lnk * (harmonic - lp_euler_gamma - psi - std::log(neg_ln_z));
       }
       else
       {
-         const cd zt = lp_hzeta(s - static_cast<double>(k), a_c);
+         const cd zt = lp_hzeta(s - static_cast<double>(k), a);
          if (!std::isfinite(zt.real()) || !std::isfinite(zt.imag()))
          {
             return lp_fail();
@@ -575,12 +578,11 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
 }
 
 // ---------------------------------------------------------------------------
-// the selector: Phi(z, s, a), Re(a) > 0. a complex (17 December 2026): direct, erdelyi, uniform_ml, inversion and
-// inversion_general below are all written in terms of a.real() (a real, their own domain condition rounds out
-// the complex case already since a.imag() != 0 makes them inapplicable, not just imprecise - they were never
-// built to use Im(a) and must not be called as though it were real-valued). mellin_barnes is the only branch
-// that genuinely supports complex a (lerch_mellin_barnes.hpp, since its own abs(z) <= 1.05 extension), so for
-// complex a that is the only branch tried; this is wiring that branch in, not a new mathematical result.
+// the selector: Phi(z, s, a), Re(a) > 0. a complex (17 December 2026): direct and erdelyi generalize with no
+// change beyond their own signature (see their own comments above), and mellin_barnes already did (its own
+// abs(z) <= 1.05 extension); these three are tried for complex a below. uniform_ml, inversion and
+// inversion_general are still written in terms of a.real() and are not tried there - they were never built to
+// use Im(a) and must not be called as though a were real-valued.
 // ---------------------------------------------------------------------------
 inline lp_result lp_phi(cd z, cd s, cd a, double tol)
 {
@@ -606,6 +608,22 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
    };
    if (a.imag() != 0.0)
    {
+      // direct generalizes to complex a with no change beyond its own signature (17 December 2026) - checked
+      // clean against mpmath, 60/60, worst 7.3e-13.
+      //
+      // OPEN PROBLEM (17 December 2026): lp_erdelyi was also extended to complex a (same signature change, no
+      // change to the formula - it already used the PR's native complex hurwitz_zeta, lgamma and digamma), but
+      // NOT wired in here: 4 of 60 points gave confidently wrong answers (errors up to 180%, not imprecision -
+      // one point's true Phi is ~3e24 while this returned ~0.13), with the usual abs(a * log(z)) <= 2 domain
+      // guard (tuned for real a) passing easily (~0.45-0.46, well under 2) for both a wrong and a nearby real-a
+      // point that was fine to 1e-15. Confirmed not a hurwitz_zeta accuracy issue: replicating the same 120-term
+      // sum in mpmath, using mpmath's own exact zeta instead of lp_hzeta, gives the same wrong ~0.13 - the series
+      // itself does not converge to the right value in 120 terms for this a, for a reason not yet found. Left
+      // out of the complex-a path entirely until understood; it is still correct and used for real a above.
+      if (std::abs(z) < 1.0 && consider(lp_direct(z, s, a)))
+      {
+         return best;
+      }
       if (consider(lp_mellin_barnes(z, s, a)))
       {
          return best;

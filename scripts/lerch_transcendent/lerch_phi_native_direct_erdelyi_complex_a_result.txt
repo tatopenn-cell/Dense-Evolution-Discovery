@@ -1,0 +1,24 @@
+g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST test_lerch_phi_native_complex_a.cpp -o test_complex_a
+./test_complex_a direct_complex_a_points.txt / erdelyi_complex_a_points.txt
+(against boost_math_fork hurwitz-zeta branch at d41a376, 17 December 2026)
+
+direct_complex_a_points.txt  : points=60 answered=60 refused=0 wrong=0 worst_err=7.303e-13
+erdelyi_complex_a_points.txt : points=60 answered=56 refused=4 wrong=4 worst_err=1.806e+00
+
+direct generalizes to complex a with no change beyond its own signature: (a+k)^(-s) was already std::complex,
+so extending a from double to cd needed nothing else. 0 wrong, machine precision.
+
+erdelyi does NOT (an open problem, not wired into lp_phi for complex a - see lerch_phi_native.hpp's own comment
+on lp_phi). 4 of 60 points confidently wrong, up to 180% relative error. One example:
+  z=(1.05837,0.0067096) s=(4.29355,11.0993) a=(7.45548,-2.83252): erdelyi gives ~0.13, true Phi (mpmath, stable
+  from 50 to 200 digits) is ~3.157726e+24 + 3.670245e+23j - not a small discrepancy, a totally different scale.
+The existing domain guard abs(a * log(z)) <= 2 (tuned for real a) does not distinguish this point from a nearby
+one with the same z, s and a.real() (dropping Im(a)) that erdelyi answers to 2.9e-15: both give abs(a*log(z))
+around 0.42-0.46, comfortably under 2, yet one is machine-precision and the other is wrong by 24 orders of
+magnitude.
+
+Confirmed this is not a hurwitz_zeta accuracy problem: replicating the exact same 120-term erdelyi sum in mpmath,
+using mpmath's own exact zeta(s-k, a) in place of lp_hzeta, still gives the same wrong ~0.13 - so the series
+itself, even summed exactly, does not converge to the true value in 120 terms for this a. Why it fails only for
+complex a (not the nearby real-a point) and what the right guard or fix is were not found before this session
+ended; left as an open problem, erdelyi stays real-a only in the selector until it is understood.
