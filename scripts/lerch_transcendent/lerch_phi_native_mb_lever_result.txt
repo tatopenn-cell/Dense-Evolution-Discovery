@@ -1,0 +1,25 @@
+Kaggle kernel tatopenn/lerch-phi-native-bench, version 12, 17 December 2026 (g++ -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, branch hurwitz-zeta of tatopenn-cell/math at d41a376). Log pasted by hand from the kernel page.
+Header: lerch_mellin_barnes.hpp with the lever at 2/3 (15 < abs(s) <= 40, Re(s) > 0, abs(z) <= 1.05), lerch_phi_native.hpp with complex-a uniform_ml and inversion_general.
+Against version 10 (no lever):
+
+blind benchmark (4,523 points, Arb 800 bits):  version 10 -> version 12
+  large_a   859 -> 860 answered, 0 wrong
+  large_s   631 -> 781 answered, 1 wrong (the same point: z=(0.454393,-1.15527) s=(2.41629,-12.2759) a=1.43624, abs(s)=12.5, err 1.109e-10)
+            branches in large_s: inversion_general 10 -> 153 answered (worst 4.45e-11, none above 1e-10), mellin_barnes 228 -> 235
+  moderate  1185 -> 1185, 0 wrong;  polylog 1189 -> 1189, 0 wrong
+  total     3864 -> 4015 of 4523 (88.8 %)
+
+near_one grid (18,648 points, a in {0.3,1,5,50}, abs(z) in [0.80,1.20]):  17128 -> 17472 answered
+  per s: s=-3.2, -3.2+5i, 0.5, 1.5-0.3i, 2.5+1i: 3064 of 3108 each (the 44 refused are the cut z real >= 1);  s=20+2i: 2152 of 3108 (was 1808)
+  branches: direct 7369, mellin_barnes 9140, erdelyi 819, inversion 144, none 1176
+
+complex a files (lp_phi, 0 wrong in all):  corona 59/60, near_one 59/60 (was 58), outside 52/60, direct 60/60, erdelyi 58/60
+  mellin_barnes alone: corona 51 -> 54, near_one 51 -> 54, direct 49 -> 53, erdelyi 27 -> 28
+
+2/3 lever, points with an Arb reference (gen_mb_lever_points.py, seeds 9201 and 9202):
+  mb_lever_main (150 points, 15 < abs(s) <= 40, abs(z) in [0.8,1.05], real and complex a):
+    mellin_barnes answered=149 refused=1 wrong=0 worst_err=1.044e-12;  lp_phi answered=150 wrong=0 worst_err=4.862e-14
+  mb_lever_stress (60 points, z within 4 degrees of the positive real axis, Re(s) small, Im(s) large):
+    mellin_barnes answered=7 refused=53 wrong=0 worst_err=4.609e-11;  lp_phi answered=60 (all by erdelyi) wrong=0 worst_err=2.541e-14
+
+complex a, large (seeds 8701, 8702), unchanged from version 10: uniform_ml 149/150, worst 1.052e-13; inversion_general 99/200, worst 3.388e-12, none above 1e-10.

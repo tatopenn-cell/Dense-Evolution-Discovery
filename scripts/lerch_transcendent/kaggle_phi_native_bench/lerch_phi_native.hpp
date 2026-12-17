@@ -4,9 +4,9 @@
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
 // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and Re(a) > 0 (complex
-// a, 17 December 2026: the selector tries direct, erdelyi and mellin_barnes for it, checked against Arb, 0 wrong
-// on 300 points - lerch_phi_native_complex_a_arb_result.txt; uniform_ml, inversion and inversion_general remain
-// real-a only), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain
+// a, 17 December 2026: the selector tries direct, erdelyi, uniform_ml, mellin_barnes and inversion_general for it,
+// checked against Arb - lerch_phi_native_complex_a_arb_result.txt and lerch_phi_native_complex_a_large_result.txt;
+// only inversion (a = 1) is real-a by nature), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain
 // double throughout - no double-word arithmetic anywhere, following Boost.Math PR #1722 removing it from
 // hurwitz_zeta. A selector chooses between:
 //
@@ -17,7 +17,7 @@
 //                      native complex hurwitz_zeta, lgamma and digamma of #1722 for its coefficients   #1722's native
 //                      (replacing this file's own double-word complex gamma and the old hz_zeta);      hurwitz_zeta)
 //                      complex a needed no change beyond the signature either, for the same reason
-//   uniform_ml         a uniform expansion for large a, a >= 250 and abs(s) <= 0.25 a (unchanged from  (plain double)
+//   uniform_ml         a uniform expansion for large a, abs(a) >= 250, abs(s) <= 0.25 abs(a) (from        (plain double)
 //                      lerch_phi.hpp - this branch was already plain double, with its tail closed by
 //                      an Euler-Maclaurin correction instead of a cruder truncated sum)
 //   mellin_barnes      a Mellin-Barnes contour integral (lerch_mellin_barnes.hpp), replacing hasse_dd  (plain double)
@@ -330,8 +330,9 @@ inline lp_result lp_erdelyi(cd z, cd s, cd a)
 
 // ---------------------------------------------------------------------------
 // uniform_ml: a uniform expansion for large a (abs(a) >= 250, abs(s) <= 0.25 abs(a)), with its tail closed by an
-// Euler-Maclaurin correction. Unchanged from lerch_phi.hpp's lp_eulerian_scaled_ml and lp_uniform_ml - already
-// plain double.
+// Euler-Maclaurin correction. From lerch_phi.hpp's lp_eulerian_scaled_ml and lp_uniform_ml - already plain double.
+// a is complex (Re a > 0) since 17 December 2026: the expansion is in powers of 1/a with mu = s/a, and every use of a
+// below is an analytic function of a. The domain is abs(a) >= 250, abs(s) <= 0.25 abs(a) (it was a >= 250 for real a).
 // ---------------------------------------------------------------------------
 inline cd lp_eulerian_scaled_ml(int k, cd w, int jmax)
 {
@@ -368,10 +369,10 @@ inline cd lp_eulerian_scaled_ml(int k, cd w, int jmax)
    return total / w;
 }
 
-inline lp_result lp_uniform_ml(cd z, cd s, double a)
+inline lp_result lp_uniform_ml(cd z, cd s, cd a)
 {
    constexpr int k_max = 40;
-   if (a < 250.0 || std::abs(s) > 0.25 * a)
+   if (!(a.real() > 0.0) || std::abs(a) < 250.0 || std::abs(s) > 0.25 * std::abs(a))
    {
       return lp_fail();
    }
@@ -389,7 +390,7 @@ inline lp_result lp_uniform_ml(cd z, cd s, double a)
    {
       rk *= r;
       const double sign = (k % 2 == 1) ? -1.0 : 1.0;
-      const cd term = sign * p[k] * (rk / std::pow(a, k)) * lp_eulerian_scaled_ml(k, w, 20);
+      const cd term = sign * p[k] * (rk / std::pow(a, static_cast<double>(k))) * lp_eulerian_scaled_ml(k, w, 20);
       total += term;
       if (std::abs(term) <= 1e-17 * std::abs(total))
       {
@@ -472,13 +473,13 @@ inline lp_result lp_inversion(cd s, cd z, double tol)
 }
 
 // ---------------------------------------------------------------------------
-// inversion_general: Phi(z, s, a) for a != 1 (real, a > 0), abs(z) > 1. Ported from lerch_inversion_general.py
+// inversion_general: Phi(z, s, a) for a != 1 (Re a > 0, complex since 17 December 2026), abs(z) > 1. Ported from lerch_inversion_general.py
 // (itself a port of lerch_inversion_check.py, verified against Arb there), using lp_mellin_barnes in place of
 // Arb/scipy for the two abs(z) = 1, complex-a-argument evaluations and lp_tgamma for Gamma(1 - s).
 // ---------------------------------------------------------------------------
-inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
+inline lp_result lp_inversion_general(cd z, cd s, cd a, double tol)
 {
-   if (!(a > 0.0) || std::abs(z) <= 1.0 || (z.imag() == 0.0 && z.real() >= 1.0))
+   if (!(a.real() > 0.0) || !std::isfinite(a.imag()) || std::abs(z) <= 1.0 || (z.imag() == 0.0 && z.real() >= 1.0))
    {
       return lp_fail();
    }
@@ -486,8 +487,8 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
    cd shift_sub(0.0, 0.0);
    double shift_abs = 0.0;
    cd inv_z_pow(1.0, 0.0);
-   double a_red = a;
-   while (a_red > 1.0)
+   cd a_red = a;
+   while (a_red.real() > 1.0)
    {
       a_red -= 1.0;
       inv_z_pow *= inv_z;
@@ -519,6 +520,7 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
    const cd z_m = std::exp(cd(0, -2) * lp_pi * a_red);
    const cd z_p = std::exp(cd(0, 2) * lp_pi * a_red);
    cd w1, w2, l1, l2, t1, t2;
+   double sub_kappa = 0.0, sub_est_a = 0.0, sub_est_b = 0.0;
    if (z.imag() >= 0)
    {
       w1 = ln_z / cd(0, 2 * lp_pi);
@@ -531,6 +533,9 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
       }
       l1 = R1.value;
       l2 = R2.value;
+      sub_kappa = std::max(R1.kappa, R2.kappa);
+      sub_est_a = R1.est;
+      sub_est_b = R2.est;
       t1 = pref * e_plus * l1;
       t2 = pref * e_minus * z_p * l2;
    }
@@ -546,6 +551,9 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
       }
       l1 = R1.value;
       l2 = R2.value;
+      sub_kappa = std::max(R1.kappa, R2.kappa);
+      sub_est_a = R1.est;
+      sub_est_b = R2.est;
       t1 = pref * e_plus * z_m * l1;
       t2 = pref * e_minus * l2;
    }
@@ -564,12 +572,27 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
    {
       return lp_fail();
    }
+   // Complex a (17 December 2026): the formula holds (40 of 40 against Arb with Arb for the two sub-evaluations, worst
+   // 1.5e-12), but there the two sub-evaluations are at abs(z_m) = exp(2 pi Im a) and its inverse, not on abs(z) = 1,
+   // and the answer inherits their error times kappa. On two seeds of 300 points (a: Re in [0.15, 12], Im in [-3, 3],
+   // Arb at 300 bits) every answer above 1e-10 had kappa > 30 or a sub-evaluation whose own kappa was above 7.7e4;
+   // these two limits (30 and 1e4) were chosen on the first seed and gave 0 above 1e-10 on the second as well (158
+   // answered, worst 1.9e-11). Real a keeps its own limit above, unchanged.
+   const bool complex_a = a.imag() != 0.0;
+   if (complex_a && (kappa > 30.0 || sub_kappa > 1e4))
+   {
+      return lp_fail();
+   }
    // est: a flat lp_eps * kappa * 8 (8 has no derivation - a round safety factor, not fit to data), and it does not
    // separately account for the error of the two lp_mellin_barnes evaluations above (R1.est, R2.est, dropped here)
    // the way lp_inversion's est does for its own sub-call. lerch_inversion_general.py itself returns no est at
    // all (just value and kappa); this is only what the lp_result struct needs for the selector's own tol
    // comparison, not yet checked against the blind benchmark for whether it is a safe bound - a gap to close.
-   const double est = lp_eps * kappa * 8.0;
+   double est = lp_eps * kappa * 8.0;
+   if (complex_a)
+   {
+      est += (std::abs(inv_z_pow) * (std::abs(t1) * sub_est_a + std::abs(t2) * sub_est_b)) / std::abs(value);
+   }
    if (est > tol)
    {
       return lp_fail();
@@ -579,10 +602,9 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
 
 // ---------------------------------------------------------------------------
 // the selector: Phi(z, s, a), Re(a) > 0. a complex (17 December 2026): direct and erdelyi generalize with no
-// change beyond their own signature (see their own comments above), and mellin_barnes already did (its own
-// abs(z) <= 1.05 extension); these three are tried for complex a below. uniform_ml, inversion and
-// inversion_general are still written in terms of a.real() and are not tried there - they were never built to
-// use Im(a) and must not be called as though a were real-valued.
+// change beyond their own signature (see their own comments above), and mellin_barnes already did; uniform_ml and
+// inversion_general were rewritten for a complex a (their own comments above) and are tried after them. inversion
+// (a = 1) is real by nature and is not tried for a complex a.
 // ---------------------------------------------------------------------------
 inline lp_result lp_phi(cd z, cd s, cd a, double tol)
 {
@@ -608,6 +630,8 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
    };
    if (a.imag() != 0.0)
    {
+      // uniform_ml (abs(a) >= 250) is tried before mellin_barnes, as for real a below: lp_uniform_ml takes a complex a since
+      // 17 December 2026 (Python prototype against Arb at 800 bits: 235 of 235 answered, worst 6.2e-13).
       // direct generalizes to complex a with no change beyond its own signature (17 December 2026) - checked
       // clean against mpmath, 60/60, worst 7.3e-13.
       //
@@ -623,9 +647,21 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
       {
          return best;
       }
+      if (std::abs(a) >= 250.0 && std::abs(s) <= 0.25 * std::abs(a) && consider(lp_uniform_ml(z, s, a)))
+      {
+         return best;
+      }
       if (consider(lp_mellin_barnes(z, s, a)))
       {
          return best;
+      }
+      if (std::abs(z) > 1.0)
+      {
+         const lp_result invg = lp_inversion_general(z, s, a, tol);
+         if (invg.ok && consider(invg))
+         {
+            return best;
+         }
       }
       lp_result none = lp_fail();
       none.est = best.est;
@@ -645,7 +681,7 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
    // large_a domain, worst 6.66e-14), whereas mellin_barnes was never tested past a = 20 and was found wrong
    // there (17 December 2026: 9 of 388 large_a points above tol, worst 7.74e-8) - not just imprecise, outside
    // where its own kappa/nested-grid check can be trusted.
-   if (a.real() >= 250.0 && std::abs(s) <= 0.25 * a.real() && consider(lp_uniform_ml(z, s, a.real())))
+   if (a.real() >= 250.0 && std::abs(s) <= 0.25 * a.real() && consider(lp_uniform_ml(z, s, a)))
    {
       return best;
    }
@@ -668,7 +704,7 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
       }
       else
       {
-         const lp_result invg = lp_inversion_general(z, s, a.real(), tol);
+         const lp_result invg = lp_inversion_general(z, s, a, tol);
          if (invg.ok && consider(invg))
          {
             return best;

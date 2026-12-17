@@ -125,6 +125,22 @@ struct mb_result
    bool ok;
 };
 
+// log(cosh(x)) without overflow: |x| + log1p(exp(-2|x|)) - log(2).
+inline double mb_logcosh(double x)
+{
+   const double ax = std::fabs(x);
+   return ax + std::log1p(std::exp(-2.0 * ax)) - 0.6931471805599453;
+}
+
+// The integrand on the shifted contour c = N - 1/2 (the "lever at 2/3", below): there sin(pi (N - 1/2 + i y)) =
+// (-1)^(N-1) cosh(pi y) exactly, so 1/sin is (-1)^(N-1) exp(-log cosh(pi y)), formed in log space.
+inline cd mb_integrand_shifted(const cd& u, const cd& s, const cd& a, const cd& ln_neg_z, double sign)
+{
+   const cd e = u * ln_neg_z - s * std::log(a + u) - mb_logcosh(mb_pi * u.imag());
+   if (e.real() < -300.0 || e.real() > 650.0) return cd(0.0, 0.0);
+   return sign * std::exp(e);
+}
+
 inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
 {
    if (!(a.real() > 0.0))
@@ -140,7 +156,15 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    // confidently wrong (kappa as low as 3.4 - no cancellation flagged - yet 1.0e-10 to 2.5e-10 true error,
    // undetected by both kappa and the nested-grid check). Refuse past the calibrated range rather than guess;
    // extending the calibration there is a separate piece of work, not done here.
-   if (std::abs(s) > 15.0)
+   //
+   // The lever at 2/3 (17 December 2026, found on Colab, reproduced here in Python against Arb before this code was
+   // written: 0 wrong on about 330 points with abs(s) in [15, 60], real and complex a, worst error 3.2e-12): where
+   // Re(s) > 0 and abs(z) <= 1.05, move the vertical contour to c = N - 1/2, N = min(60, round(2 abs(s) / 3)), and add
+   // the N residues passed on the way - the first N terms z^k (a+k)^(-s), k < N - to the integral on the new line.
+   // Used only for 15 < abs(s) <= 40 (where this function used to refuse); abs(s) <= 15 keeps the contour and the
+   // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60.
+   const bool lever = s.real() > 0.0 && std::abs(z) <= 1.05 && std::abs(s) > 15.0 && std::abs(s) <= 40.0;
+   if (std::abs(s) > 15.0 && !lever)
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
@@ -159,7 +183,17 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    // picks the standard branch of along the negative real axis of a+u - on the vertical contour u = c + iy, a+u
    // is real only at y = -Im(a), where Re(a+u) = Re(a)+c, which is positive exactly because c > -Re(a); so the
    // cut (on the negative reals) is never crossed, for any Im(a) (checked against mpmath, not re-derived here).
-   const double c = -0.5 * (std::min)(1.0, a.real());
+   const int lever_n = lever ? (std::min)(60, static_cast<int>(std::lround((2.0 / 3.0) * std::abs(s)))) : 0;
+   const double c = lever ? lever_n - 0.5 : -0.5 * (std::min)(1.0, a.real());
+   const double lever_sign = (lever_n % 2 == 1) ? 1.0 : -1.0; // (-1)^(N-1)
+   cd head(0.0, 0.0);
+   double head_abs = 0.0;
+   for (int k = 0; k < lever_n; ++k)
+   {
+      const cd term = std::pow(z, k) * std::exp(-s * std::log(a + static_cast<double>(k)));
+      head += term;
+      head_abs += std::abs(term);
+   }
 
    // y_lim: 45/margin alone (the tail of exp(-pi abs(Im u))) is not enough once Im(s) is large, because
    // (a+u)^(-s) also contributes exp(Im(s) arg(a+u)), roughly exp(Im(s) * pi/2) at worst along the ray; the extra
@@ -168,7 +202,7 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    const double poly_pow = (std::max)(0.0, -s.real());
    const double abs_a = std::abs(a);
    double y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag())) / margin;
-   for (int i = 0; i < 3; ++i)
+   for (int i = 0; i < (lever ? 0 : 3); ++i)
    {
       y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag()) + poly_pow * std::log((std::max)(2.0, y_lim + abs_a))) / margin;
    }
@@ -176,7 +210,10 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
 
    // the panel step: 4 units (not the coarser 10 that let the quadrature resonate with the integrand at some
    // panel counts and lose 7 to 8 digits with no warning - kappa unchanged, only the panel count different).
-   const int n_panels = (std::max)(16, (std::min)(256, static_cast<int>(std::ceil((2.0 * y_lim) / 4.0))));
+   // (with the lever the step grows as (abs(s)/10)^(2/3): the integrand is much gentler on the line c = N - 1/2; in the
+   // Python test the step 4, 4 (abs(s)/10)^(2/3) and 4 / (abs(s)/10)^(2/3) gave the same errors, so the cheapest is kept)
+   const double step = lever ? 4.0 * std::pow(std::abs(s) / 10.0, 2.0 / 3.0) : 4.0;
+   const int n_panels = (std::max)(16, (std::min)(256, static_cast<int>(std::ceil((2.0 * y_lim) / step))));
 
    const double* gx; const double* gw; int gn;
    gauss_legendre_64(gx, gw, gn);
@@ -192,7 +229,7 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
          for (int k = 0; k < gn; ++k)
          {
             const cd u(c, mid + half * gx[k]);
-            const cd f = mb_integrand(u, s, a, ln_neg_z, c);
+            const cd f = lever ? mb_integrand_shifted(u, s, a, ln_neg_z, lever_sign) : mb_integrand(u, s, a, ln_neg_z, c);
             const cd val = -0.5 * f * (gw[k] * half);
             if (std::isfinite(val.real()) && std::isfinite(val.imag()))
             {
@@ -204,15 +241,17 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
       return std::pair<cd, double>(total, abs_sum);
    };
 
-   const auto [total, abs_sum] = integrate(n_panels);
+   const auto [integral, integral_abs] = integrate(n_panels);
+   const cd total = head + integral;
+   const double abs_sum = head_abs + integral_abs;
    if (!std::isfinite(total.real()) || !std::isfinite(total.imag()) || total == cd(0.0, 0.0))
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
    const double kappa = abs_sum / std::abs(total);
 
-   const cd f_hi = mb_integrand(cd(c, y_lim), s, a, ln_neg_z, c);
-   const cd f_lo = mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
+   const cd f_hi = lever ? mb_integrand_shifted(cd(c, y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, y_lim), s, a, ln_neg_z, c);
+   const cd f_lo = lever ? mb_integrand_shifted(cd(c, -y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
    const double trunc_est = (std::abs(f_hi) + std::abs(f_lo)) * (2.0 * y_lim / n_panels) / std::abs(total);
 
    // the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
@@ -224,7 +263,8 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    double last_disagree = std::numeric_limits<double>::infinity();
    for (const int mult : {2, 4, 8})
    {
-      const auto [cur, abs_sum_cur] = integrate(mult * n_panels);
+      const auto [cur_integral, abs_sum_cur] = integrate(mult * n_panels);
+      const cd cur = head + cur_integral;
       if (!std::isfinite(cur.real()) || !std::isfinite(cur.imag()) || cur == cd(0.0, 0.0))
       {
          return {cd(0, 0), kappa, std::numeric_limits<double>::infinity(), false};

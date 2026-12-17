@@ -22,12 +22,14 @@ for name in ("lerch_phi_native.hpp", "lerch_mellin_barnes.hpp", "test_lerch_phi_
              "test_lerch_phi_native_complex_a.cpp", "lerch_mb_complex_a_corona_points.txt",
              "lerch_mb_complex_a_near_one_points.txt", "lerch_mb_complex_a_outside_points.txt",
              "direct_complex_a_points.txt", "erdelyi_complex_a_points.txt",
-             "test_lerch_phi_native_complex_methods.cpp"):
+             "test_lerch_phi_native_complex_methods.cpp", "test_lerch_phi_native_complex_a_large.cpp",
+             "complex_a_uniform_ml_points.txt", "complex_a_inversion_points.txt", "mb_lever_points.txt"):
     (work / name).write_bytes((src / name).read_bytes())
 
 for exe, cpp in (("test_blind", "test_lerch_phi_native_blind.cpp"), ("test_near_one", "test_lerch_phi_native_near_one.cpp"),
                   ("test_complex_a", "test_lerch_phi_native_complex_a.cpp"),
-                  ("test_complex_methods", "test_lerch_phi_native_complex_methods.cpp")):
+                  ("test_complex_methods", "test_lerch_phi_native_complex_methods.cpp"),
+                  ("test_complex_large", "test_lerch_phi_native_complex_a_large.cpp")):
     r = subprocess.run(
         ["g++", "-std=c++17", "-Wall", "-Wextra", "-O2", "-DLERCH_PHI_NATIVE_USE_BOOST",
          "-I", str(work / "mathfork/include"), str(work / cpp), "-o", str(work / exe)],
@@ -74,3 +76,37 @@ for pts in ("erdelyi_complex_a_points.txt", "lerch_mb_complex_a_outside_points.t
     print(rr4.stdout)
     if rr4.returncode != 0:
         print("run stderr:", rr4.stderr)
+
+print("=== regression: near_one grid, answered points (before this change: 17128 of 18648) ===")
+rows = [ln.split() for ln in rr2.stdout.splitlines() if ln.strip()]
+print("answered:", sum(1 for r in rows if len(r) >= 10 and r[9] != "none"), "of", len(rows))
+by_s = {}
+for r in rows:
+    if len(r) >= 10:
+        k = (r[1], r[2])
+        by_s.setdefault(k, [0, 0])
+        by_s[k][1] += 1
+        if r[9] != "none":
+            by_s[k][0] += 1
+print("near_one answered per s (s_re, s_im): answered / points")
+for k in sorted(by_s, key=lambda x: (float(x[0]), float(x[1]))):
+    print("  s =", k, by_s[k][0], "/", by_s[k][1])
+branches = {}
+for r in rows:
+    if len(r) >= 10:
+        branches[r[9]] = branches.get(r[9], 0) + 1
+print("near_one branches:", branches)
+
+for name in ("complex_a_uniform_ml_points.txt", "complex_a_inversion_points.txt"):
+    t0 = time.time()
+    rl = subprocess.run([str(work / "test_complex_large"), str(work / name)], capture_output=True, text=True)
+    print("=== complex a, large:", name, "(", time.time() - t0, "s ) ===")
+    print(rl.stdout)
+
+lines = (work / "mb_lever_points.txt").read_text().splitlines()
+(work / "mb_lever_main.txt").write_text("\n".join(lines[:150]) + "\n")
+(work / "mb_lever_stress.txt").write_text("\n".join(lines[150:]) + "\n")
+for name in ("mb_lever_main.txt", "mb_lever_stress.txt"):
+    rl = subprocess.run([str(work / "test_complex_methods"), str(work / name)], capture_output=True, text=True)
+    print("=== 2/3 lever (|s| in (15, 40]):", name, "===")
+    print(rl.stdout)

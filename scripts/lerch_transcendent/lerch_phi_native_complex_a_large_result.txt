@@ -1,0 +1,17 @@
+Kaggle kernel tatopenn/lerch-phi-native-bench, version 10, 17 December 2026 (g++ -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, branch hurwitz-zeta of tatopenn-cell/math at d41a376). Log pasted by hand from the kernel page.
+Header: lerch_phi_native.hpp with uniform_ml and inversion_general taking a complex a (before the 2/3 lever of lerch_mellin_barnes.hpp).
+Reference: Arb (python-flint), 800 bits for uniform_ml, 300 bits for inversion; points from gen_complex_a_large_points.py (seeds 8701, 8702).
+
+Regression, real a (unchanged):
+  blind benchmark: large_a 859 answered / 0 wrong; large_s 631 / 1 wrong (z=(0.454393,-1.15527) s=(2.41629,-12.2759) a=1.43624, err 1.109e-10, |s|=12.5);
+                   moderate 1185 / 0 wrong; polylog 1189 / 0 wrong   (3,864 of 4,523 answered)
+  near_one grid: answered 17128 of 18648
+  complex a files (lp_phi): corona 59/60, near_one 58/60, outside 52/60, direct 60/60, erdelyi 58/60, 0 wrong in all (worst 9.855e-11)
+
+New:
+  complex_a_uniform_ml_points.txt (150 points, abs(a) >= 250, seed 8701):
+    uniform_ml    answered=149 refused=1 above_1e-10=0 above_1e-9=0 worst_err=1.052e-13
+    lp_phi        answered=149 refused=1 above_1e-10=0 above_1e-9=0 worst_err=1.331e-13   (branches: direct=58 uniform_ml=91)
+  complex_a_inversion_points.txt (200 points, abs(z) in [1.15, 6], Re(a) in [0.15, 12], Im(a) in [-3, 3], seed 8702):
+    inversion_gen answered=99 refused=101 above_1e-10=0 above_1e-9=0 worst_err=3.388e-12
+    lp_phi        answered=200 refused=0 above_1e-10=0 above_1e-9=0 worst_err=6.588e-13   (all 200 by mellin_barnes; inversion_general not reached)
