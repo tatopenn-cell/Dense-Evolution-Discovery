@@ -1,0 +1,18 @@
+REFUSED z=(0.779,0.0262) s=(-11.3,-7.23) a=3.99  kappa=0.00e+00 trunc/disagree=0.00e+00
+REFUSED z=(-0.16,-0.852) s=(3.91,7.43) a=0.206  kappa=3.24e+00 trunc/disagree=1.03e+02
+REFUSED z=(-0.421,-0.778) s=(7.69,-8.08) a=1.15  kappa=6.84e+02 trunc/disagree=2.27e-07
+REFUSED z=(-0.779,0.0121) s=(1.76,-9.82) a=0.248  kappa=1.77e+04 trunc/disagree=2.58e-07
+REFUSED z=(0.522,0.538) s=(9.39,-1.87) a=0.268  kappa=1.09e+00 trunc/disagree=9.65e+01
+REFUSED z=(0.132,0.711) s=(6.41,0.887) a=0.683  kappa=2.15e+01 trunc/disagree=1.54e-03
+REFUSED z=(0.898,0.227) s=(9.02,0.728) a=0.201  kappa=7.72e+01 trunc/disagree=2.15e-04
+REFUSED z=(-0.75,-0.286) s=(11.7,10.7) a=0.297  kappa=2.71e+04 trunc/disagree=1.91e-01
+REFUSED z=(-0.772,-0.359) s=(8.54,6.38) a=0.361  kappa=4.53e+02 trunc/disagree=1.37e-07
+REFUSED z=(0.807,0.261) s=(-4.84,8.94) a=1.4  kappa=2.34e+04 trunc/disagree=1.24e-10
+REFUSED z=(0.754,0.19) s=(7.71,-7.17) a=0.84  kappa=2.41e+02 trunc/disagree=1.51e-02
+REFUSED z=(0.41,-0.664) s=(3.88,-6.48) a=0.551  kappa=3.97e+02 trunc/disagree=1.35e-02
+REFUSED z=(-0.0557,-0.737) s=(6.06,-6.86) a=0.368  kappa=4.32e+02 trunc/disagree=2.06e-07
+REFUSED z=(0.425,0.813) s=(14.6,-9.64) a=1.28  kappa=1.62e+03 trunc/disagree=8.72e-05
+REFUSED z=(0.863,0.468) s=(2.64,5.95) a=0.26  kappa=8.35e+01 trunc/disagree=3.09e+00
+REFUSED z=(0.878,0.0157) s=(11,-8.22) a=16.7  kappa=0.00e+00 trunc/disagree=0.00e+00
+REFUSED z=(0.721,0.418) s=(2.12,10.4) a=0.512  kappa=2.54e+05 trunc/disagree=2.83e-10
+points=50 answered=33 refused=17 wrong=0 worst_err=3.890e-12
