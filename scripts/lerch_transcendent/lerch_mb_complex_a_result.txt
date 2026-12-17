@@ -1,12 +1,15 @@
 python check_lerch_mb_complex_a.py lerch_mb_complex_a_corona_points.txt
 points=60 answered=44 refused=16 wrong=0 median=4.468e-15 worst=6.435e-12
+(after also adding the nested-grid refinement loop below: answered=53 refused=7 wrong=0 worst=1.051e-11)
 
 python check_lerch_mb_complex_a.py lerch_mb_complex_a_near_one_points.txt
 points=60 answered=43 refused=17 wrong=0 median=2.823e-15 worst=1.059e-11
+(after the refinement loop: answered=53 refused=7 wrong=0 worst=1.059e-11)
 
 python check_lerch_mb_complex_a.py lerch_mb_complex_a_outside_points.txt (abs(z) in [1.01, 3.0]; after adding the
 abs(z) > 1.05 + a.imag() != 0 guard below)
 points=60 answered=3 refused=57 wrong=0 median=4.678e-15 worst=1.180e-14
+(after the refinement loop: answered=4 refused=56 wrong=0 - the guard, not the loop, is what limits this set)
 
 OPEN PROBLEM found while testing the outside set before the guard: 6 of 44 answered points were wrong (not just
 imprecise - up to 2.5 relative error), all with a.imag() != 0 and abs(z) > 1 (smallest failing abs(z) = 1.3).

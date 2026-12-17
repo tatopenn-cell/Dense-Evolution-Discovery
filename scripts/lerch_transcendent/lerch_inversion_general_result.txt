@@ -9,6 +9,14 @@ Coverage (12/40, far below lerch_inversion_check.py's 39/40 with Arb) is limited
 resolution, not by the formula: traced one refused case (z_p on the unit circle, s one_minus_s=(1.43,-1.50),
 a=w2=(0.350,0.234)) and found margin=0.99 (fine) and kappa=1.72 (fine, no cancellation), but the nested-grid
 disagreement was 4.2e-9 at the default panel budget (y_lim=58, 30 panels) - just above the 1e-10 tolerance, so it
-is correctly refused rather than returning a slightly-off answer, not a bug. Raising the panel budget before
-giving up (lerch_mellin_barnes currently tries n_panels and 2*n_panels only) would likely recover a good part of
-the 28 refused points; not tried yet.
+was correctly refused rather than returning a slightly-off answer, not a bug.
+
+After adding the nested-grid refinement loop to lerch_mellin_barnes (n_panels -> 2x -> 4x -> 8x instead of just
+n_panels -> 2x, 17 December 2026 - this is exactly the case that motivated adding it):
+
+points=40 answered=31 refused=9 wrong=0 median=3.418e-14 worst=4.965e-10
+
+Coverage 12/40 -> 31/40 (77.5%), still 0 wrong, same worst case (so the extra refinement recovered previously
+under-resolved points without making any answer less accurate). Time: 12.4s for the 40 points end to end
+(including the mpmath reference for each, same order of magnitude as before the loop) - the extra panel doublings
+only cost time on points that were already being refused, not on the ones that passed at the first doubling.

@@ -94,13 +94,20 @@ def lerch_mellin_barnes(z, s, a):
     f_lo = mb_integrand(complex(c, -y_lim), s, a, ln_neg_z, c)
     trunc_est = (abs(f_hi) + abs(f_lo)) * (2.0 * y_lim / n_panels) / abs(total)
 
-    total2, _ = _integrate(z, s, a, c, ln_neg_z, y_lim, 2 * n_panels)
-    if not cmath.isfinite(total2) or total2 == 0j:
-        return complex("nan"), kappa, float("inf")
-    disagree = abs(total - total2) / abs(total2)
-    if disagree > 1e-10:
-        return complex("nan"), kappa, disagree
-    return total2, kappa, trunc_est
+    # the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
+    # points need just the first doubling; a few that are merely under-resolved, not wrong, pass on the second or
+    # third - found 17 December 2026 while using this on the general Lerch inversion formula's own abs(z) = 1
+    # evaluations, where the default single doubling was refusing points only a little short of the tolerance).
+    prev = total
+    for mult in (2, 4, 8):
+        cur, _ = _integrate(z, s, a, c, ln_neg_z, y_lim, mult * n_panels)
+        if not cmath.isfinite(cur) or cur == 0j:
+            return complex("nan"), kappa, float("inf")
+        disagree = abs(prev - cur) / abs(cur)
+        if disagree <= 1e-10:
+            return cur, kappa, trunc_est
+        prev = cur
+    return complex("nan"), kappa, disagree
 
 
 if __name__ == "__main__":

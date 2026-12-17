@@ -3,11 +3,12 @@
 //  Boost Software License, Version 1.0. (See accompanying file
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-// Phi(z, s, a) = sum_{k>=0} z^k (a+k)^(-s), for complex z with z not a real number >= 1 (the branch cut), real
-// a > 0, complex s, in plain double. Written and tuned for the corona abs(z) in [0.72, 0.99] (where the direct
-// series needs too many terms and Hasse's series has not yet taken over); also checked on abs(z) in [1.01, 3.0]
-// (outside the unit circle, up to the branch cut) with the same formula and the same code, no change needed beyond
-// the exponent cutoff below.
+// Phi(z, s, a) = sum_{k>=0} z^k (a+k)^(-s), for complex z with z not a real number >= 1 (the branch cut), complex
+// a with Re(a) > 0, complex s, in plain double. Written and tuned for the corona abs(z) in [0.72, 0.99] (where
+// the direct series needs too many terms and Hasse's series has not yet taken over); also checked on abs(z) in
+// [1.01, 3.0] (outside the unit circle, up to the branch cut) and right around abs(z) = 1 itself, with the same
+// formula and the same code, no change needed beyond the exponent cutoff below and (for complex a, 17 December
+// 2026) using Re(a) for the contour abscissa c and abs(a) in the tail-cutoff formula, in place of a itself.
 //
 // A Mellin-Barnes contour integral representation (kernel 1/sin(pi u)), inspired by the residue device Hardy uses
 // in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and not previously
@@ -57,7 +58,7 @@ namespace lerch_detail {
 using cd = std::complex<double>;
 constexpr double mb_pi = 3.14159265358979323846264338327950288;
 
-inline cd mb_integrand(const cd& u, const cd& s, double a, const cd& ln_neg_z, double c)
+inline cd mb_integrand(const cd& u, const cd& s, const cd& a, const cd& ln_neg_z, double c)
 {
    const double pi_y = mb_pi * u.imag();
    if (pi_y > 35.0)
@@ -124,9 +125,17 @@ struct mb_result
    bool ok;
 };
 
-inline mb_result lerch_mellin_barnes(cd z, cd s, double a)
+inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
 {
-   if (!(a > 0.0))
+   if (!(a.real() > 0.0))
+   {
+      return {cd(0, 0), 0.0, 0.0, false};
+   }
+   // OPEN PROBLEM (17 December 2026): abs(z) > 1.05 with a.imag() != 0 was found to give a confidently wrong
+   // answer for some points (not a precision issue - the integral converges to a stable value that disagrees
+   // with mpmath by percent-level errors, with no warning from kappa or the nested-grid check; the smallest
+   // failing abs(z) found so far is 1.3). Root cause not found yet. Refuse rather than guess until it is.
+   if (a.imag() != 0.0 && std::abs(z) > 1.05)
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
@@ -141,16 +150,22 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, double a)
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
-   const double c = -0.5 * (std::min)(1.0, a);
+   // the contour c must stay in (-Re(a), 0): this also keeps it off the branch cut of (a+u)^(-s), which (-z)^u
+   // picks the standard branch of along the negative real axis of a+u - on the vertical contour u = c + iy, a+u
+   // is real only at y = -Im(a), where Re(a+u) = Re(a)+c, which is positive exactly because c > -Re(a); so the
+   // cut (on the negative reals) is never crossed, for any Im(a) (checked against mpmath, not re-derived here).
+   const double c = -0.5 * (std::min)(1.0, a.real());
 
    // y_lim: 45/margin alone (the tail of exp(-pi abs(Im u))) is not enough once Im(s) is large, because
    // (a+u)^(-s) also contributes exp(Im(s) arg(a+u)), roughly exp(Im(s) * pi/2) at worst along the ray; the extra
-   // pi/2 abs(Im(s)) term compensates (found and checked on one line of points, 17 December 2026).
+   // pi/2 abs(Im(s)) term compensates (found and checked on one line of points, 17 December 2026). abs(a) (not
+   // Re(a)) bounds the magnitude of a+u for complex a too.
    const double poly_pow = (std::max)(0.0, -s.real());
+   const double abs_a = std::abs(a);
    double y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag())) / margin;
    for (int i = 0; i < 3; ++i)
    {
-      y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag()) + poly_pow * std::log((std::max)(2.0, y_lim + a))) / margin;
+      y_lim = (55.0 + 0.5 * mb_pi * std::fabs(s.imag()) + poly_pow * std::log((std::max)(2.0, y_lim + abs_a))) / margin;
    }
    y_lim = (std::min)(600.0, (std::max)(25.0, y_lim));
 
@@ -195,17 +210,28 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, double a)
    const cd f_lo = mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
    const double trunc_est = (std::abs(f_hi) + std::abs(f_lo)) * (2.0 * y_lim / n_panels) / std::abs(total);
 
-   // the nested-grid check: refuse if doubling the panel count moves the value by more than the tolerance this
-   // function is held to (1e-10), which is exactly what caught the resonant case above (8e-8 disagreement there).
-   const auto [total2, abs_sum2] = integrate(2 * n_panels);
-   const double disagree = std::isfinite(total2.real()) && std::isfinite(total2.imag()) && total2 != cd(0.0, 0.0)
-                                ? std::abs(total - total2) / std::abs(total2)
-                                : std::numeric_limits<double>::infinity();
-   if (disagree > 1e-10)
+   // the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
+   // points need just the first doubling, which is also what catches the resonant case above, 8e-8 disagreement
+   // there; a few that are merely under-resolved, not wrong, pass on the second or third - found 17 December
+   // 2026 while using this on the general Lerch inversion formula's own abs(z) = 1 evaluations, where the
+   // default single doubling was refusing points only a little short of the tolerance).
+   cd prev = total;
+   double last_disagree = std::numeric_limits<double>::infinity();
+   for (const int mult : {2, 4, 8})
    {
-      return {cd(0, 0), kappa, disagree, false};
+      const auto [cur, abs_sum_cur] = integrate(mult * n_panels);
+      if (!std::isfinite(cur.real()) || !std::isfinite(cur.imag()) || cur == cd(0.0, 0.0))
+      {
+         return {cd(0, 0), kappa, std::numeric_limits<double>::infinity(), false};
+      }
+      last_disagree = std::abs(prev - cur) / std::abs(cur);
+      if (last_disagree <= 1e-10)
+      {
+         return {cur, kappa, trunc_est, true};
+      }
+      prev = cur;
    }
-   return {total2, kappa, trunc_est, true};
+   return {cd(0, 0), kappa, last_disagree, false};
 }
 
 } // namespace lerch_detail

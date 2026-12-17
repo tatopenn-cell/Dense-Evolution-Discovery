@@ -210,17 +210,28 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    const cd f_lo = mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
    const double trunc_est = (std::abs(f_hi) + std::abs(f_lo)) * (2.0 * y_lim / n_panels) / std::abs(total);
 
-   // the nested-grid check: refuse if doubling the panel count moves the value by more than the tolerance this
-   // function is held to (1e-10), which is exactly what caught the resonant case above (8e-8 disagreement there).
-   const auto [total2, abs_sum2] = integrate(2 * n_panels);
-   const double disagree = std::isfinite(total2.real()) && std::isfinite(total2.imag()) && total2 != cd(0.0, 0.0)
-                                ? std::abs(total - total2) / std::abs(total2)
-                                : std::numeric_limits<double>::infinity();
-   if (disagree > 1e-10)
+   // the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
+   // points need just the first doubling, which is also what catches the resonant case above, 8e-8 disagreement
+   // there; a few that are merely under-resolved, not wrong, pass on the second or third - found 17 December
+   // 2026 while using this on the general Lerch inversion formula's own abs(z) = 1 evaluations, where the
+   // default single doubling was refusing points only a little short of the tolerance).
+   cd prev = total;
+   double last_disagree = std::numeric_limits<double>::infinity();
+   for (const int mult : {2, 4, 8})
    {
-      return {cd(0, 0), kappa, disagree, false};
+      const auto [cur, abs_sum_cur] = integrate(mult * n_panels);
+      if (!std::isfinite(cur.real()) || !std::isfinite(cur.imag()) || cur == cd(0.0, 0.0))
+      {
+         return {cd(0, 0), kappa, std::numeric_limits<double>::infinity(), false};
+      }
+      last_disagree = std::abs(prev - cur) / std::abs(cur);
+      if (last_disagree <= 1e-10)
+      {
+         return {cur, kappa, trunc_est, true};
+      }
+      prev = cur;
    }
-   return {total2, kappa, trunc_est, true};
+   return {cd(0, 0), kappa, last_disagree, false};
 }
 
 } // namespace lerch_detail
