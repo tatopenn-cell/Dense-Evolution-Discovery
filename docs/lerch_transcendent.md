@@ -14,6 +14,12 @@ The map of the Python version, for Φ(z, 2.5 + i, 1.5) and for Li_s(z), before t
 
 On uniform samples against arb at 800 bits (4,523 points with a reference) the method gave **no wrong answer** and no answer with an error above its own estimate. For Φ it answers 43 % to 94 % of the points, and about half of the disc abs(z) ≤ 3 is NaN. For the polylogarithm the inversion formula (Step 5) raises the share of answered points from 49 % to 84 % on the same 1,200 points (Results and Limits).
 
+**Newest result (17 December 2026):** three of the branches above (`hasse_dd`, `vepstas`, `euler_maclaurin`) depend on double-word arithmetic, which Boost.Math has since removed ([boostorg/math#1722](https://github.com/boostorg/math/pull/1722)). A new branch, `mellin_barnes`, computes the same region in plain `double`, no double-word anywhere:
+
+![The double-word selector (left) against mellin_barnes (right) on a slice of the near-abs(z)=1 grid, a = 1, s = 0.5: the grey NaN wedge on the left is where no double-word branch answers; mellin_barnes answers almost all of it, at 1e-14 to 1e-16 relative error](assets/lerch_transcendent/mellin_barnes_near_one.png)
+
+*On the full 18,648-point grid behind this slice (`a` in {0.3, 1, 5, 50}, 6 fixed `s`, `abs(z)` in [0.80, 1.20], `arg(z)` in [-180°, 180°]), the double-word selector answers 12,033 points and leaves 6,615 NaN. `mellin_barnes` alone, in plain double, answers 15,683 of the 18,648 (84 %): 5,190 of the 6,615 it could not answer before (checked against `mpmath.lerchphi`, 0 wrong, worst error 8.6e-13), and it agrees with the double-word branches on all 10,493 of the 12,033 points they both answer (worst difference 1.1e-11). It also works outside the unit circle, `abs(z)` in [1.01, 3.0] (0 wrong on 60 random points). Not yet wired into the selector - full explanation, formula and the numerical issues found and fixed are in [Details](#a-candidate-branch-in-plain-double-mellin_barnes-for-z-off-the-branch-cut-z-real-1).*
+
 ## Step 1: the series and where it fails
 
 For abs(z) < 1 the definition converges, and for abs(z) ≤ 0.72 it needs a few hundred terms at most. It can still lose digits: for z = -0.52 - 0.16i, s = -18 + 16i, a = 0.68 the terms are large and almost cancel.
