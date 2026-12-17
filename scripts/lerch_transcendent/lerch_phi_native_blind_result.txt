@@ -1,0 +1,41 @@
+g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST test_lerch_phi_native_blind.cpp -o test_blind
+./test_blind lerch_phi_native_blind_points.txt
+(compiled clean apart from one pre-existing warning in boost_math_fork's own hurwitz_zeta.hpp, -Wmaybe-uninitialized
+on hzg_hermite's l1 - not this file's code; points from gen_blind_points_for_cpp.py, the same seeds/domains/truth
+as benchmark_blind.py, 4,523 points, 17 December 2026, against boost_math_fork hurwitz-zeta branch at ce1bb25ff)
+
+DOMAIN large_a    points= 923 answered= 849 NaN=  74 wrong=  0
+  BRANCH direct             n= 287  worst=1.14e-13  median=1.08e-14  above_1e-13=  1  above_1e-10=  0
+  BRANCH uniform_ml         n= 562  worst=6.66e-14  median=6.13e-15  above_1e-13=  0  above_1e-10=  0
+  BRANCH mellin_barnes      n=   ?  (below the abs(s) > 15 guard; no wrong points remained)
+DOMAIN large_s    points=1200 answered= 546 NaN= 654 wrong=  1
+  BRANCH direct             n= 262  worst=2.22e-12  median=1.36e-15  above_1e-13=  7  above_1e-10=  0
+  BRANCH erdelyi            n=  27  worst=6.09e-14  median=2.42e-15  above_1e-13=  0  above_1e-10=  0
+  BRANCH inversion_general  n=  10  worst=4.45e-11  median=6.80e-14  above_1e-13=  4  above_1e-10=  0
+  BRANCH mellin_barnes      n= 247  worst=1.11e-10  median=3.45e-15  above_1e-13= 54  above_1e-10=  1
+DOMAIN moderate   points=1200 answered=1179 NaN=  21 wrong=  0
+DOMAIN polylog    points=1200 answered=1187 NaN=  13 wrong=  0
+
+1 wrong point remains, out of 4,523: z=(0.454393,-1.15527) s=(2.41629,-12.2759) a=1.43624, mellin_barnes,
+err=1.109e-10 (just above the 1e-10 tolerance). abs(s)=12.52, just past the Im(s) <= 12 edge of mellin_barnes's
+own tested calibration range (Re(s) in [-12,15], Im(s) in [-12,12]) - a known, accepted residual limitation, not
+chased further (tightening the abs(s) guard to exclude it would also exclude a lot of now-correctly-answered
+coverage recovered by raising the guard to 15, for one borderline point at the edge of the tested range).
+
+Two real bugs found and fixed via this benchmark, before the above numbers (21 wrong down to 1):
+1. boost::math::hurwitz_zeta/tgamma/lgamma/digamma called without an ignore_error policy threw
+   boost::math::evaluation_error on some points instead of returning NaN, crashing
+   test_lerch_phi_native_near_one.cpp partway through (5,435 of 18,648 lines). Fixed: lp_policy (ignore_error for
+   evaluation_error, domain_error, pole_error, overflow_error, underflow_error) passed to all four, plus a
+   try/catch as a second line of defence.
+2. lp_inversion_general computed Gamma(1-s) and (2 pi)^(1-s) separately before combining them into the prefactor:
+   for large |Re(s)| (up to 99 in the large_a domain, a up to 330) both are individually far outside double's
+   range even though their ratio is an ordinary number, giving 3 confidently wrong answers (err up to 8e+233,
+   "inf" twice - the true values are legitimately tiny, ~1e-211 to 1e-250, not themselves a bug). Fixed by
+   combining Gamma(1-s), (2 pi)^(1-s) and z^(-a_red) in log space before a single exp() at the end.
+3. (Not a bug, a calibration gap:) mellin_barnes was never tested past abs(s) ~ 19 (the corner of its own test
+   rectangle); 9 of 388 large_a and all with abs(s) > 16.5 were wrong there, confidently (kappa as low as 3.4).
+   Fixed with an abs(s) > 15 guard in lerch_mellin_barnes.hpp (an open problem noted in its own header, not a
+   root-cause fix) - this also meant giving uniform_ml priority over mellin_barnes for a >= 250 (its own tested
+   ground, clean there), which alone fixed all 12 of large_a's original wrong points (9 mellin_barnes + 3
+   inversion_general, the latter by the log-space fix above, not the reordering).

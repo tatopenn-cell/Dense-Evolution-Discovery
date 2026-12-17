@@ -1,0 +1,5 @@
+# moderate: 1200 points
+# large_s: 1200 points
+# large_a: 923 points
+# polylog: 1200 points
+# total: 4523 points

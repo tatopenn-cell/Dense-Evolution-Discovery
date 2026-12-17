@@ -1,0 +1,14 @@
+python lerch_phi_native_near_one_coverage.py near_one_native_result.txt
+(near_one_native_result.txt: test_lerch_phi_native_near_one.cpp run on map_near_one_confirmed.txt's 18,648-point
+grid, compiled against boost_math_fork hurwitz-zeta branch at ce1bb25ff, 17 December 2026)
+
+points=18648
+double-word selector: answered=12033 none(NaN)=6615
+new plain-double selector: answered=15544 refused=3104
+  of the 6615 points the double-word selector could not answer: the new selector answers 5413 of them
+    checked against mpmath: 5413, disagreeing (>1e-9) 0, worst relative error 3.538e-13
+  of the 12033 points the double-word selector did answer: the new selector also answers 10131, agreeing on 10131, disagreeing (>1e-9) on 0, worst relative difference 2.382e-13
+
+The new, plain-double selector (lerch_phi_native.hpp: direct, erdelyi, mellin_barnes, uniform_ml, inversion,
+inversion_general - no double-word arithmetic anywhere, leaning on boost::math::hurwitz_zeta and complex_gamma.hpp
+of PR #1722) matches or exceeds the old double-word selector's coverage on this map, with zero disagreements.

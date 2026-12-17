@@ -139,6 +139,16 @@ inline mb_result lerch_mellin_barnes(cd z, cd s, cd a)
    {
       return {cd(0, 0), 0.0, 0.0, false};
    }
+   // OPEN PROBLEM (17 December 2026): abs(s) > 15 was never part of this function's own calibration (its tuning
+   // and all its dedicated test points stayed within Re(s) in [-12, 15], Im(s) in [-12, 12]). The blind
+   // benchmark's large_s domain (Re(s) up to 40, Im(s) up to 20) found 9 points above abs(s) = 16.5, all
+   // confidently wrong (kappa as low as 3.4 - no cancellation flagged - yet 1.0e-10 to 2.5e-10 true error,
+   // undetected by both kappa and the nested-grid check). Refuse past the calibrated range rather than guess;
+   // extending the calibration there is a separate piece of work, not done here.
+   if (std::abs(s) > 15.0)
+   {
+      return {cd(0, 0), 0.0, 0.0, false};
+   }
    const cd neg_z = -z;
    if (neg_z == cd(0.0, 0.0))
    {
