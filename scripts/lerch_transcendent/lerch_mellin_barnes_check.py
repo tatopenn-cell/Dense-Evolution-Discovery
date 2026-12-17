@@ -59,21 +59,29 @@ def _integrate(z, s, a, c, ln_neg_z, y_lim, n_panels):
 
 
 def lerch_mellin_barnes(z, s, a):
-    """Returns (value, kappa, trunc_est) or (nan, inf, nan) if refused (including the nested-grid check)."""
-    if not a > 0.0:
+    """a is complex, Re(a) > 0 (real a is just a with zero imaginary part). Returns (value, kappa, trunc_est)
+    or (nan, inf, nan) if refused (including the nested-grid check)."""
+    a = complex(a)
+    if not a.real > 0.0:
+        return complex("nan"), float("inf"), float("nan")
+    # OPEN PROBLEM (17 December 2026): abs(z) > 1.05 with a.imag() != 0 was found to give a confidently wrong
+    # answer for some points (not a precision issue - the integral converges to a stable value that disagrees
+    # with mpmath by percent-level errors, with no warning from kappa or the nested-grid check; the smallest
+    # failing abs(z) found so far is 1.3). Root cause not found yet. Refuse rather than guess until it is.
+    if a.imag != 0.0 and abs(z) > 1.05:
         return complex("nan"), float("inf"), float("nan")
     neg_z = -z
     if neg_z == 0j:
-        return cmath.exp(-s * math.log(a)), 1.0, 0.0
+        return cmath.exp(-s * cmath.log(a)), 1.0, 0.0
     ln_neg_z = cmath.log(neg_z)
     margin = math.pi - abs(ln_neg_z.imag)
     if margin < 0.05:
         return complex("nan"), float("inf"), float("nan")
-    c = -0.5 * min(1.0, a)
+    c = -0.5 * min(1.0, a.real)
     poly_pow = max(0.0, -s.real)
     y_lim = (55.0 + 0.5 * math.pi * abs(s.imag)) / margin
     for _ in range(3):
-        y_lim = (55.0 + 0.5 * math.pi * abs(s.imag) + poly_pow * math.log(max(2.0, y_lim + a))) / margin
+        y_lim = (55.0 + 0.5 * math.pi * abs(s.imag) + poly_pow * math.log(max(2.0, y_lim + abs(a)))) / margin
     y_lim = min(600.0, max(25.0, y_lim))
     n_panels = max(16, min(256, int(math.ceil((2.0 * y_lim) / 4.0))))
 

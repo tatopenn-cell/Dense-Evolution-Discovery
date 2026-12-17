@@ -1,0 +1,14 @@
+python lerch_inversion_general.py (same 40-point seed-7001 set as lerch_inversion_check.py: abs(z) in [1.15, 6.0], a in [0.15, 4.5], real a)
+
+points=40 answered=12 refused=28 wrong=0 median=4.436e-14 worst=4.965e-10
+
+0 wrong where it answers - the formula (reused unchanged from lerch_inversion_check.py, which verified it against
+Arb) is correct with our own lerch_mellin_barnes doing the two abs(z)=1 evaluations in plain double, instead of Arb.
+
+Coverage (12/40, far below lerch_inversion_check.py's 39/40 with Arb) is limited by lerch_mellin_barnes's own
+resolution, not by the formula: traced one refused case (z_p on the unit circle, s one_minus_s=(1.43,-1.50),
+a=w2=(0.350,0.234)) and found margin=0.99 (fine) and kappa=1.72 (fine, no cancellation), but the nested-grid
+disagreement was 4.2e-9 at the default panel budget (y_lim=58, 30 panels) - just above the 1e-10 tolerance, so it
+is correctly refused rather than returning a slightly-off answer, not a bug. Raising the panel budget before
+giving up (lerch_mellin_barnes currently tries n_panels and 2*n_panels only) would likely recover a good part of
+the 28 refused points; not tried yet.

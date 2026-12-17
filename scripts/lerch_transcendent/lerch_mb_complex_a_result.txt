@@ -1,0 +1,21 @@
+python check_lerch_mb_complex_a.py lerch_mb_complex_a_corona_points.txt
+points=60 answered=44 refused=16 wrong=0 median=4.468e-15 worst=6.435e-12
+
+python check_lerch_mb_complex_a.py lerch_mb_complex_a_near_one_points.txt
+points=60 answered=43 refused=17 wrong=0 median=2.823e-15 worst=1.059e-11
+
+python check_lerch_mb_complex_a.py lerch_mb_complex_a_outside_points.txt (abs(z) in [1.01, 3.0]; after adding the
+abs(z) > 1.05 + a.imag() != 0 guard below)
+points=60 answered=3 refused=57 wrong=0 median=4.678e-15 worst=1.180e-14
+
+OPEN PROBLEM found while testing the outside set before the guard: 6 of 44 answered points were wrong (not just
+imprecise - up to 2.5 relative error), all with a.imag() != 0 and abs(z) > 1 (smallest failing abs(z) = 1.3).
+Confirmed not a precision issue: the integral converges to a stable value (unchanged from y_lim 319 up to 1800)
+that disagrees with mpmath.lerchphi; neither kappa nor the nested-grid check (both grids agree with each other)
+catches it. Confirmed specific to complex a: the same z, s with a real (even at the same modulus) gives 1e-13.
+Found a sharp threshold on Im(a) for one such point (z=(1.217,-0.455), s=(-7.619,9.743), a_re=0.262): err=1e-14 at
+Im(a)=1.5, err=1.1e-2 at Im(a)=2.0. Root cause not found (an identity-theorem argument suggests the integral
+should equal Phi everywhere off the cut regardless of a, so this looks more likely to be an implementation bug
+than a genuine domain limit, but this was not confirmed). lerch_mellin_barnes now refuses (NaN) rather than
+return a wrong answer: a.imag() != 0 and abs(z) > 1.05 together are refused unconditionally, in both the .py and
+the .hpp, until this is understood.
