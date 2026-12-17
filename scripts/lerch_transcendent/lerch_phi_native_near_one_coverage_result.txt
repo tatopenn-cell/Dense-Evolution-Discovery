@@ -1,14 +1,22 @@
 python lerch_phi_native_near_one_coverage.py near_one_native_result.txt
 (near_one_native_result.txt: test_lerch_phi_native_near_one.cpp run on map_near_one_confirmed.txt's 18,648-point
-grid, compiled against boost_math_fork hurwitz-zeta branch at ce1bb25ff, 17 December 2026)
+grid, compiled against boost_math_fork hurwitz-zeta branch at d41a376, 17 December 2026, after extending
+lp_direct to abs(z) < 1 with 5,000 terms instead of abs(z) <= 0.72 with 600)
 
 points=18648
 double-word selector: answered=12033 none(NaN)=6615
-new plain-double selector: answered=15544 refused=3104
-  of the 6615 points the double-word selector could not answer: the new selector answers 5413 of them
-    checked against mpmath: 5413, disagreeing (>1e-9) 0, worst relative error 3.538e-13
-  of the 12033 points the double-word selector did answer: the new selector also answers 10131, agreeing on 10131, disagreeing (>1e-9) on 0, worst relative difference 2.382e-13
+new plain-double selector: answered=17128 refused=1520
+  of the 6615 points the double-word selector could not answer: the new selector answers 5863 of them
+    checked against mpmath: 5863, disagreeing (>1e-9) 0, worst relative error 5.609e-13
+  of the 12033 points the double-word selector did answer: the new selector also answers 11265, agreeing on 11265, disagreeing (>1e-9) on 0, worst relative difference 2.750e-13
 
-The new, plain-double selector (lerch_phi_native.hpp: direct, erdelyi, mellin_barnes, uniform_ml, inversion,
-inversion_general - no double-word arithmetic anywhere, leaning on boost::math::hurwitz_zeta and complex_gamma.hpp
-of PR #1722) matches or exceeds the old double-word selector's coverage on this map, with zero disagreements.
+Before extending lp_direct (abs(z) <= 0.72, 600 terms): answered=15544, refused=3104. The direct series itself
+has no convergence-radius limit besides abs(z) < 1 (any s, a) - the 0.72 cutoff was an engineering choice, not a
+true limit; checked on the hardest points of this map (real z just below 1, where mellin_barnes refuses outright
+because arg(-z) = pi exactly for any positive real z, not only the true branch cut z >= 1): all converge, at
+machine precision, in at most ~1,650 terms. Found while looking at where the new selector still refuses near the
+cut: 108 of 416 such points had abs(z) < 1 (fixed by this), the rest (abs(z) >= 1, near the cut) still need a
+different method (an open problem - see the "what remains" notes elsewhere in this project).
+
+The blind benchmark (4,523 points) also improved: answered 3,761 -> 3,864, still only 1 wrong (same point as
+before, unaffected by this fix).

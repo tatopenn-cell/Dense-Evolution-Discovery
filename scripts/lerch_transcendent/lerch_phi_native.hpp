@@ -7,7 +7,8 @@
 // polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain double throughout - no double-word arithmetic anywhere,
 // following Boost.Math PR #1722 removing it from hurwitz_zeta. A selector chooses between:
 //
-//   direct             the defining series, abs(z) <= 0.72                                          (plain double)
+//   direct             the defining series, abs(z) < 1 (17 December 2026: raised from 0.72, an engineering       (plain double)
+//                      limit, not this series's true convergence radius - see lp_direct below)
 //   erdelyi            an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2, with the        (plain double,
 //                      native complex hurwitz_zeta, lgamma and digamma of #1722 for its coefficients   #1722's native
 //                      (replacing this file's own double-word complex gamma and the old hz_zeta)       hurwitz_zeta)
@@ -206,11 +207,17 @@ inline cd lp_hzeta(cd s, cd a)
 #endif
 
 // ---------------------------------------------------------------------------
-// direct: the defining series, abs(z) <= 0.72. Unchanged from lerch_phi.hpp's lp_direct (already plain double).
+// direct: the defining series. lerch_phi.hpp tried this only for abs(z) <= 0.72 and 600 terms; the series itself
+// converges for any abs(z) < 1 (any s, a), just more slowly as abs(z) -> 1, so the limit was an engineering
+// choice, not a convergence radius. Checked (17 December 2026) on the near-|z|=1 map's hardest points, real z
+// close to 1 (where mellin_barnes refuses outright: arg(-z) = pi exactly there, margin = 0, for any real z > 0,
+// not just the true branch cut z >= 1): all converge, at machine precision, in at most ~1,650 terms (a
+// millisecond or less). The real branch cut (z real, z >= 1) is excluded earlier in lp_phi, unconditionally -
+// this does not change the convergence domain, only how many terms it costs to reach it.
 // ---------------------------------------------------------------------------
 inline lp_result lp_direct(cd z, cd s, double a)
 {
-   constexpr int max_k = 600;
+   constexpr int max_k = 5000;
    cd total(0.0, 0.0), zk(1.0, 0.0);
    double abs_sum = 0, big = 0;
    int streak = 0, k = 0;
@@ -591,7 +598,7 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
       }
       return r.ok && r.est <= tol;
    };
-   if (std::abs(z) <= 0.72 && consider(lp_direct(z, s, a.real())))
+   if (std::abs(z) < 1.0 && consider(lp_direct(z, s, a.real())))
    {
       return best;
    }
