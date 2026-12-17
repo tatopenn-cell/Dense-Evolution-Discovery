@@ -18,10 +18,13 @@ run(["bash", "-c", "apt-get update -qq && apt-get install -y -qq libboost-dev"])
 
 src = next(p for p in Path("/kaggle/input").rglob("lerch_phi_native.hpp")).parent
 for name in ("lerch_phi_native.hpp", "lerch_mellin_barnes.hpp", "test_lerch_phi_native_blind.cpp",
-             "test_lerch_phi_native_near_one.cpp", "lerch_phi_native_blind_points.txt", "map_near_one_confirmed.txt"):
+             "test_lerch_phi_native_near_one.cpp", "lerch_phi_native_blind_points.txt", "map_near_one_confirmed.txt",
+             "test_lerch_phi_native_complex_a.cpp", "lerch_mb_complex_a_corona_points.txt",
+             "lerch_mb_complex_a_near_one_points.txt", "lerch_mb_complex_a_outside_points.txt"):
     (work / name).write_bytes((src / name).read_bytes())
 
-for exe, cpp in (("test_blind", "test_lerch_phi_native_blind.cpp"), ("test_near_one", "test_lerch_phi_native_near_one.cpp")):
+for exe, cpp in (("test_blind", "test_lerch_phi_native_blind.cpp"), ("test_near_one", "test_lerch_phi_native_near_one.cpp"),
+                  ("test_complex_a", "test_lerch_phi_native_complex_a.cpp")):
     r = subprocess.run(
         ["g++", "-std=c++17", "-Wall", "-Wextra", "-O2", "-DLERCH_PHI_NATIVE_USE_BOOST",
          "-I", str(work / "mathfork/include"), str(work / cpp), "-o", str(work / exe)],
@@ -51,3 +54,10 @@ print("\n".join(rr2.stdout.splitlines()[:5]))
 print("total output lines:", len(rr2.stdout.splitlines()))
 if rr2.returncode != 0:
     print("run stderr:", rr2.stderr)
+
+print("=== complex a (lp_phi wiring) ===")
+for pts in ("lerch_mb_complex_a_corona_points.txt", "lerch_mb_complex_a_near_one_points.txt", "lerch_mb_complex_a_outside_points.txt"):
+    rr3 = subprocess.run([str(work / "test_complex_a"), str(work / pts)], capture_output=True, text=True)
+    print(pts, ":", rr3.stdout)
+    if rr3.returncode != 0:
+        print("run stderr:", rr3.stderr)

@@ -3,7 +3,8 @@
 //  Boost Software License, Version 1.0. (See accompanying file
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
-// The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and real a > 0, and the
+// The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and Re(a) > 0 (complex
+// a, 17 December 2026, is answered only by mellin_barnes - the other branches are built for real a only), and the
 // polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, plain double throughout - no double-word arithmetic anywhere,
 // following Boost.Math PR #1722 removing it from hurwitz_zeta. A selector chooses between:
 //
@@ -574,11 +575,16 @@ inline lp_result lp_inversion_general(cd z, cd s, double a, double tol)
 }
 
 // ---------------------------------------------------------------------------
-// the selector: Phi(z, s, a), a real, a > 0.
+// the selector: Phi(z, s, a), Re(a) > 0. a complex (17 December 2026): direct, erdelyi, uniform_ml, inversion and
+// inversion_general below are all written in terms of a.real() (a real, their own domain condition rounds out
+// the complex case already since a.imag() != 0 makes them inapplicable, not just imprecise - they were never
+// built to use Im(a) and must not be called as though it were real-valued). mellin_barnes is the only branch
+// that genuinely supports complex a (lerch_mellin_barnes.hpp, since its own abs(z) <= 1.05 extension), so for
+// complex a that is the only branch tried; this is wiring that branch in, not a new mathematical result.
 // ---------------------------------------------------------------------------
 inline lp_result lp_phi(cd z, cd s, cd a, double tol)
 {
-   if (!(a.real() > 0.0) || a.imag() != 0.0 || !std::isfinite(z.real()) || !std::isfinite(z.imag()) || !std::isfinite(s.real()) || !std::isfinite(s.imag()))
+   if (!(a.real() > 0.0) || !std::isfinite(a.imag()) || !std::isfinite(z.real()) || !std::isfinite(z.imag()) || !std::isfinite(s.real()) || !std::isfinite(s.imag()))
    {
       return lp_fail();
    }
@@ -588,7 +594,7 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
    }
    if (z == cd(0.0, 0.0))
    {
-      return {std::exp(-s * std::log(a.real())), lp_eps, 1.0, 1, 1, true};
+      return {std::exp(-s * std::log(a)), lp_eps, 1.0, 1, 1, true};
    }
    lp_result best = lp_fail();
    const auto consider = [&](const lp_result& r) {
@@ -598,6 +604,18 @@ inline lp_result lp_phi(cd z, cd s, cd a, double tol)
       }
       return r.ok && r.est <= tol;
    };
+   if (a.imag() != 0.0)
+   {
+      if (consider(lp_mellin_barnes(z, s, a)))
+      {
+         return best;
+      }
+      lp_result none = lp_fail();
+      none.est = best.est;
+      none.kappa = best.kappa;
+      none.terms = best.terms;
+      return none;
+   }
    if (std::abs(z) < 1.0 && consider(lp_direct(z, s, a.real())))
    {
       return best;

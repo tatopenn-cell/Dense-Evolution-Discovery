@@ -1,0 +1,14 @@
+g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST test_lerch_phi_native_complex_a.cpp -o test_complex_a
+./test_complex_a lerch_mb_complex_a_corona_points.txt / _near_one_points.txt / _outside_points.txt
+(compiled clean, against boost_math_fork hurwitz-zeta branch at d41a376, 17 December 2026)
+
+lerch_mb_complex_a_corona_points.txt   : points=60 answered=51 refused=9 wrong=0 worst_err=1.038e-11
+lerch_mb_complex_a_near_one_points.txt : points=60 answered=51 refused=9 wrong=0 worst_err=1.013e-11
+lerch_mb_complex_a_outside_points.txt  : points=60 answered=4  refused=56 wrong=0 worst_err=1.143e-14
+
+Wiring lp_phi(z, s, a) to accept complex a (17 December 2026): for a.imag() != 0, lp_phi now tries only
+lerch_mellin_barnes (the only branch of the six that genuinely supports complex a - direct, erdelyi, uniform_ml,
+inversion and inversion_general are all written in terms of a.real() and must not be called with a complex a).
+The numbers above match exactly what lerch_mellin_barnes gave when tested directly (lerch_mb_complex_a_result.txt)
+- this is wiring an already-verified branch into the selector, not a new result. The blind benchmark and the
+near-|z|=1 map (both real a only) are unaffected: same numbers as before this change.
