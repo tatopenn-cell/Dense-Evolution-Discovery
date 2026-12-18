@@ -103,6 +103,10 @@ The question of Kormanyos is open. What the experiment shows is that, in exact i
 - The memory of the congruence method does not stay constant: it holds the product of the primes and a sum of that size, about 6,000 bits at m = 500; it grows from 5.2 to 55.6 KB between m = 100 and m = 1000.
 - The comparison is with exact integers on both sides on purpose: that is the only comparison in which the two methods give the same answer. It says nothing on Boost.Math, which is the reason of the section on Boost.Math itself.
 
+### Origin of the note
+
+This experiment grew out of looking at modular projections before decimal carry propagation — inspired by the structure-vs.-randomness decomposition (T. Tao, [arXiv:math/0512114](https://arxiv.org/abs/math/0512114)) — and specializing it to exact arithmetic via Voronoi's congruence and the Chinese remainder theorem.
+
 ### Files
 
 `scripts/bernoulli_crt/`: `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
