@@ -1,30 +1,27 @@
-Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, Boost.Math of develop (the fork, branch hurwitz-fix-1732 at the time) and the other Boost headers of 1.86.0. The threshold of the lever of lerch_mellin_barnes.hpp on abs(z) is 1.2 (it was 1.05); every output below is with 1.2 unless it says 1.05.
+Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, Boost.Math of develop (the fork, branch hurwitz-fix-1732 at the time) and the other Boost headers of 1.86.0. The limit of the lever of lerch_mellin_barnes.hpp on abs(z) is 1.2 + 8 epsilon (it was 1.05; with exactly 1.2, 16 points of the grid at abs(z) = 1.2 whose computed modulus is one digit above were refused: the outputs of that run are in the commit before this one).
 
-=== 300 blind points, abs(z) in (1.05, 1.2], 15 < abs(s) <= 40, complex a 40 %, real a (small ones included) 60 %: gen_mb_lever_wide_points.py (seed 9701), Arb at 300 bits; test_lerch_phi_native_complex_methods.cpp (wrong = relative error above 1e-9; worst_err shows whether anything is above 1e-10)
--- threshold 1.05
-mellin_barnes points=300 answered=0 refused=300 wrong=0 worst_err=0.000e+00
-lp_phi        points=300 answered=47 refused=253 wrong=0 worst_err=1.494e-14
--- threshold 1.2
+=== 300 blind points, abs(z) in (1.05, 1.2], 15 < abs(s) <= 40, complex a 40 %, real a (small ones included) 60 %: gen_mb_lever_wide_points.py (seed 9701), Arb at 300 bits; test_lerch_phi_native_complex_methods.cpp (wrong = relative error above 1e-9; worst_err shows whether anything is above 1e-10). With the limit 1.05 the lever did not apply here: mellin_barnes answered 0 of the 300 and the selector 47.
 mellin_barnes points=300 answered=294 refused=6 wrong=0 worst_err=4.285e-11
 lp_phi        points=300 answered=300 refused=0 wrong=0 worst_err=1.582e-13
 
-=== the grid of 18,648 points, threshold 1.2: lerch_phi_native_near_one_arb_check.py (every answered point against Arb at 300 bits; the double-word selector is the one with all its branches, euler_maclaurin included, map_near_one_full.txt)
+=== the grid of 18,648 points: lerch_phi_native_near_one_arb_check.py (every answered point against Arb at 300 bits; the double-word selector is the one with all its branches, euler_maclaurin included, map_near_one_full.txt)
 points 18648
-answered: plain double 18368 double-word 18384
+answered: plain double 18384 double-word 18384
 answered points without a usable Arb reference: 0
   s = -3.2 + 0i: 3064 checked, above 1e-10: 0, worst 1.77e-13
   s = -3.2 + 5i: 3064 checked, above 1e-10: 0, worst 5.55e-13
   s = 0.5 + 0i: 3064 checked, above 1e-10: 0, worst 1.19e-14
   s = 1.5 + -0.3i: 3064 checked, above 1e-10: 0, worst 1.16e-14
   s = 2.5 + 1i: 3064 checked, above 1e-10: 0, worst 1.38e-14
-  s = 20 + 2i: 3048 checked, above 1e-10: 0, worst 2.11e-14
+  s = 20 + 2i: 3064 checked, above 1e-10: 0, worst 2.11e-14
 worst error by branch: {'direct': '5.55e-13', 'erdelyi': '1.80e-14', 'mellin_barnes': '2.11e-14'}
-both answer: 18368  worst relative difference between the two selectors: 1.73e-11
-answered by the double-word selector only: 16  in s = 20 + 2i: 16  abs(z) > 1.05: 16
+both answer: 18384  worst relative difference between the two selectors: 1.73e-11
+answered by the double-word selector only: 0  in s = 20 + 2i: 0  abs(z) > 1.05: 0
 answered by the plain-double selector only: 0 of the 264 the double-word one leaves NaN
-branches of the plain-double selector on the grid: {'direct': 7417, 'mellin_barnes': 10138, 'erdelyi': 813, 'none': 280}
+branches of the plain-double selector on the grid: {'direct': 7417, 'mellin_barnes': 10154, 'erdelyi': 813, 'none': 264}
 branches of the double-word selector on the grid: {'hasse_dd': 9647, 'vepstas': 849, 'euler_maclaurin': 6105, 'none': 264, 'inversion': 913, 'erdelyi': 870}
-refused by the plain-double selector: 280 = on the cut 264 + at abs(z) = 1.2 off the cut 16 (s = [('20', '2')] , abs(z) = ['1.2'] )
+refused by the plain-double selector: 264 of them on the cut: 264
+points of the double-word branches that the plain-double selector answers: euler_maclaurin 6105 of 6105 by {'direct': 2472, 'mellin_barnes': 3441, 'erdelyi': 192} ; vepstas 849 of 849 ; hasse_dd 9647 of 9647
 
 === the blind benchmark (4,523 points, Arb at 800 bits)
 DOMAIN large_a    points= 923 answered= 860 NaN=  63 wrong=  0
@@ -41,3 +38,5 @@ direct_complex_a_points: lp_phi        points=60 answered=60 refused=0 wrong=0 w
 erdelyi_complex_a_points: lp_phi        points=60 answered=59 refused=1 wrong=0 worst_err=9.855e-11
 mb_lever_points.txt, first 150: lp_phi        points=150 answered=150 refused=0 wrong=0 worst_err=5.072e-14
 mb_lever_points.txt, last 60: lp_phi        points=60 answered=60 refused=0 wrong=0 worst_err=2.518e-14
+
+=== the branch lerch-phi of the Boost fork (include/boost/math/special_functions/lerch_phi.hpp), same limit: the grid is byte for byte the same; float, double and long double on 360 points (typed_points.txt): answered 296, 334 and 324, none above the tolerance

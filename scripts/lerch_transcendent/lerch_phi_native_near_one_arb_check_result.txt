@@ -1,13 +1,13 @@
 points 18648
-answered: plain double 18368 double-word 18384
+answered: plain double 18384 double-word 18384
 answered points without a usable Arb reference: 0
   s = -3.2 + 0i: 3064 checked, above 1e-10: 0, worst 1.77e-13
   s = -3.2 + 5i: 3064 checked, above 1e-10: 0, worst 5.55e-13
   s = 0.5 + 0i: 3064 checked, above 1e-10: 0, worst 1.19e-14
   s = 1.5 + -0.3i: 3064 checked, above 1e-10: 0, worst 1.16e-14
   s = 2.5 + 1i: 3064 checked, above 1e-10: 0, worst 1.38e-14
-  s = 20 + 2i: 3048 checked, above 1e-10: 0, worst 2.11e-14
+  s = 20 + 2i: 3064 checked, above 1e-10: 0, worst 2.11e-14
 worst error by branch: {'direct': '5.55e-13', 'erdelyi': '1.80e-14', 'mellin_barnes': '2.11e-14'}
-both answer: 18368  worst relative difference between the two selectors: 1.73e-11
-answered by the double-word selector only: 16  in s = 20 + 2i: 16  abs(z) > 1.05: 16
+both answer: 18384  worst relative difference between the two selectors: 1.73e-11
+answered by the double-word selector only: 0  in s = 20 + 2i: 0  abs(z) > 1.05: 0
 answered by the plain-double selector only: 0 of the 264 the double-word one leaves NaN
