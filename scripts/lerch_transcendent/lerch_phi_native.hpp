@@ -833,6 +833,16 @@ inline bool lerch_in_range(const std::complex<T>& v)
    return m == 0 || (m >= (std::numeric_limits<T>::min)() && m <= (std::numeric_limits<T>::max)());
 }
 
+// The same check on the value in the working type E, before it is rounded to T: a value of 1e-60 is not zero in double, and cast to float it is, so
+// it would pass the check above as a zero (a wrong answer that looks like an answer, 36 of the answers of float on 360 points before this).
+template <class T, class CE>
+inline bool lerch_in_range_of_working(const CE& r)
+{
+   using E = typename CE::value_type;
+   const E m = abs(r);
+   return !(m != E(0) && (m < static_cast<E>((std::numeric_limits<T>::min)()) || m > static_cast<E>((std::numeric_limits<T>::max)())));
+}
+
 template <class T>
 inline std::complex<T> lerch_phi(std::complex<T> z, std::complex<T> s, std::complex<T> a, T tol = lerch_detail::lerch_default_tol<T>())
 {
@@ -843,7 +853,7 @@ inline std::complex<T> lerch_phi(std::complex<T> z, std::complex<T> s, std::comp
    const typename lerch_impl<CE>::lp_result r = lerch_impl<CE>::lp_phi(CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), CE(static_cast<E>(s.real()), static_cast<E>(s.imag())),
                                                                       CE(static_cast<E>(a.real()), static_cast<E>(a.imag())), (std::min)(static_cast<E>(tol), lerch_detail::lerch_default_tol<E>()));
    const std::complex<T> v(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag()));
-   if (!r.ok || !lerch_in_range<T>(v))
+   if (!r.ok || !lerch_in_range_of_working<T>(r.value) || !lerch_in_range<T>(v))
    {
       return std::complex<T>((std::numeric_limits<T>::quiet_NaN)(), (std::numeric_limits<T>::quiet_NaN)());
    }
@@ -860,7 +870,7 @@ inline std::complex<T> lerch_polylog(std::complex<T> s, std::complex<T> z, T tol
    const typename lerch_impl<CE>::lp_result r = lerch_impl<CE>::lp_polylog(CE(static_cast<E>(s.real()), static_cast<E>(s.imag())), CE(static_cast<E>(z.real()), static_cast<E>(z.imag())),
                                                                           (std::min)(static_cast<E>(tol), lerch_detail::lerch_default_tol<E>()));
    const std::complex<T> v(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag()));
-   if (!r.ok || !lerch_in_range<T>(v))
+   if (!r.ok || !lerch_in_range_of_working<T>(r.value) || !lerch_in_range<T>(v))
    {
       return std::complex<T>((std::numeric_limits<T>::quiet_NaN)(), (std::numeric_limits<T>::quiet_NaN)());
    }

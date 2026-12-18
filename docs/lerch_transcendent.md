@@ -394,11 +394,13 @@ Since 18 December 2026 the header is not `double` only. `lerch_impl<C>` is gener
 
 | Type | Tolerance | Points | Answered | Above the tolerance | Worst error |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| `float` (in `double`, rounded) | 1.8e-5 | 360 | 330 | **0** | 0 (the rounded reference, on every answered point) |
-| `double` | 1.0e-10 | 360 | 332 | **0** | 2.9e-12 |
-| `long double` (x87) | 1.0e-12 | 360 | 321 | **0** | 1.4e-13 |
+| `float` (in `double`, rounded) | 1.8e-5 | 360 | **296** | **0** | 0 (the rounded reference, on every answered point) |
+| `double` | 1.0e-10 | 360 | **334** | **0** | 2.9e-12 |
+| `long double` (x87) | 1.0e-12 | 360 | **324** | **0** | 1.4e-13 |
 | `cpp_complex_50` | 1.7e-31 | 36 | 30 | **0** | 8.2e-45 |
 | `cpp_complex_100` | 1.8e-61 | 18 | 8 | **0** | 1.0e-98 |
+
+The three first rows are the run of 18 December with the lever up to abs(z) ≤ 1.2 + 8 ε (`double` and `long double` answered 332 and 321 with the limit 1.05), and with the range of the type checked in the working type before the value is rounded. For `float` that is the difference between 330, which an earlier version of this page gave, and 296: the check was made after the rounding to `float`, so 36 values below its smallest number (1.2e-38; below 1.4e-45 they round to 0) were rounded to 0 and counted as answered, with an error of 0 against a reference rounded the same way; they are now refused (an underflow error in the header of the Boost tree, where the default policy gives 0 for it, as everywhere in Boost.Math). The two multiprecision rows are from the earlier run, with the limit 1.05.
 
 For the two multiprecision types the samples are the first 6 and the first 3 points of each domain: a point takes 5 to 35 seconds at 50 digits wherever `mellin_barnes` answers it, and about 70 seconds at 100 digits, which is why they are small and why 0 above the tolerance on 30 and on 8 answers is a weaker statement than the same on 330. What they show:
 

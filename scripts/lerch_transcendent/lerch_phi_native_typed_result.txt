@@ -1,33 +1,35 @@
+RERUN of 18 December 2026 (late) for float, double and long double, with the prototype header lerch_phi_native.hpp as it is now: the limit of the lever on abs(z) is 1.2 + 8 epsilon, and the range of the type is checked in the working type before the value is rounded (float: 330 answered before, 296 now: 36 values below the smallest number of float, which were rounded to 0 and counted as answered, are refused). The sections of cpp_complex_50 and cpp_complex_100 below are from the earlier run (limit 1.05).
+
 Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, target x86_64-windows-gnu (x87 long double), Boost.Math of the develop branch at e0fff2644 (after #1722) and the other Boost headers of 1.86.0.
 Driver test_lerch_phi_native_typed_generic.cpp, points typed_points.txt (gen_typed_points.py, seeds 9301 to 9306, Arb at 900 bits, references with 130 digits, 60 points per domain). A point is wrong when its relative error is above tol(T) = 0.25 eps^0.6.
 'worst err = x tol = y eps': the worst relative error in units of the tolerance and of the epsilon of T. For float the interface evaluates in double and rounds (the error is then exactly 0 on every answered point: the result is the correctly rounded reference).
 
 === TYPE_FLOAT (360 points)
 complex_a  n= 60 answered= 54 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.05s  branches: none=54
-large_a    n= 60 answered= 59 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.00s  branches: none=59
-large_s    n= 60 answered= 37 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.02s  branches: none=37
+large_a    n= 60 answered= 24 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.00s  branches: none=24
+large_s    n= 60 answered= 38 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.02s  branches: none=38
 lever      n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.01s  branches: none=60
 moderate   n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.06s  branches: none=60
 near_one   n= 60 answered= 60 wrong=0 worst err = 0.00e+00 tol = 0.00e+00 eps  time 0.04s  branches: none=60
-TOTAL n=360 answered=330 wrong=0 (tol 1.753e-05, eps 1.192e-07)
+TOTAL n=360 answered=296 wrong=0 (tol 1.753e-05, eps 1.192e-07)
 
 === TYPE_DOUBLE (360 points)
 complex_a  n= 60 answered= 54 wrong=0 worst err = 2.88e-02 tol = 1.31e+04 eps  time 0.05s  branches: direct=13 erdelyi=3 inversion_general=1 mellin_barnes=37
 large_a    n= 60 answered= 60 wrong=0 worst err = 1.10e-03 tol = 5.02e+02 eps  time 0.00s  branches: direct=37 uniform_ml=23
-large_s    n= 60 answered= 38 wrong=0 worst err = 1.02e-03 tol = 4.68e+02 eps  time 0.02s  branches: direct=22 inversion_general=8 mellin_barnes=8
+large_s    n= 60 answered= 40 wrong=0 worst err = 1.02e-03 tol = 4.68e+02 eps  time 0.02s  branches: direct=22 inversion_general=8 mellin_barnes=10
 lever      n= 60 answered= 60 wrong=0 worst err = 6.15e-05 tol = 2.81e+01 eps  time 0.01s  branches: direct=43 erdelyi=2 mellin_barnes=15
 moderate   n= 60 answered= 60 wrong=0 worst err = 5.64e-04 tol = 2.57e+02 eps  time 0.06s  branches: direct=17 inversion_general=2 mellin_barnes=41
 near_one   n= 60 answered= 60 wrong=0 worst err = 2.12e-02 tol = 9.68e+03 eps  time 0.04s  branches: direct=25 erdelyi=3 inversion_general=1 mellin_barnes=31
-TOTAL n=360 answered=332 wrong=0 (tol 1.013e-10, eps 2.220e-16)
+TOTAL n=360 answered=334 wrong=0 (tol 1.013e-10, eps 2.220e-16)
 
 === TYPE_LONGDOUBLE (360 points)
 complex_a  n= 60 answered= 55 wrong=0 worst err = 1.30e-01 tol = 1.25e+06 eps  time 0.34s  branches: direct=13 erdelyi=3 inversion_general=1 mellin_barnes=38
-large_a    n= 60 answered= 48 wrong=0 worst err = 4.23e-05 tol = 4.07e+02 eps  time 0.10s  branches: direct=37 mellin_barnes=11
-large_s    n= 60 answered= 38 wrong=0 worst err = 4.93e-05 tol = 4.76e+02 eps  time 0.13s  branches: direct=22 inversion_general=8 mellin_barnes=8
+large_a    n= 60 answered= 49 wrong=0 worst err = 4.23e-05 tol = 4.07e+02 eps  time 0.10s  branches: direct=37 mellin_barnes=12
+large_s    n= 60 answered= 40 wrong=0 worst err = 4.93e-05 tol = 4.76e+02 eps  time 0.13s  branches: direct=22 inversion_general=8 mellin_barnes=10
 lever      n= 60 answered= 60 wrong=0 worst err = 1.76e-06 tol = 1.70e+01 eps  time 0.07s  branches: direct=43 erdelyi=2 mellin_barnes=15
-moderate   n= 60 answered= 60 wrong=0 worst err = 5.21e-04 tol = 5.02e+03 eps  time 0.52s  branches: direct=17 inversion_general=3 mellin_barnes=40
+moderate   n= 60 answered= 60 wrong=0 worst err = 5.21e-04 tol = 5.02e+03 eps  time 0.53s  branches: direct=17 inversion_general=3 mellin_barnes=40
 near_one   n= 60 answered= 60 wrong=0 worst err = 1.70e-02 tol = 1.64e+05 eps  time 0.35s  branches: direct=26 erdelyi=2 inversion_general=1 mellin_barnes=31
-TOTAL n=360 answered=321 wrong=0 (tol 1.045e-12, eps 1.084e-19)
+TOTAL n=360 answered=324 wrong=0 (tol 1.045e-12, eps 1.084e-19)
 
 === TYPE_MP50 (cpp_complex_50, the first 6 points of each domain = 36 points)
 complex_a  n=  6 answered=  5 wrong=0 worst err = 1.44e-18 tol = 4.63e+01 eps  time 70.37s  branches: mellin_barnes=5
