@@ -1,0 +1,43 @@
+Local build, 18 December 2026: zig c++ (clang, libc++), -std=c++17 -O2 -DLERCH_PHI_NATIVE_USE_BOOST, Boost.Math of develop (the fork, branch hurwitz-fix-1732 at the time) and the other Boost headers of 1.86.0. The threshold of the lever of lerch_mellin_barnes.hpp on abs(z) is 1.2 (it was 1.05); every output below is with 1.2 unless it says 1.05.
+
+=== 300 blind points, abs(z) in (1.05, 1.2], 15 < abs(s) <= 40, complex a 40 %, real a (small ones included) 60 %: gen_mb_lever_wide_points.py (seed 9701), Arb at 300 bits; test_lerch_phi_native_complex_methods.cpp (wrong = relative error above 1e-9; worst_err shows whether anything is above 1e-10)
+-- threshold 1.05
+mellin_barnes points=300 answered=0 refused=300 wrong=0 worst_err=0.000e+00
+lp_phi        points=300 answered=47 refused=253 wrong=0 worst_err=1.494e-14
+-- threshold 1.2
+mellin_barnes points=300 answered=294 refused=6 wrong=0 worst_err=4.285e-11
+lp_phi        points=300 answered=300 refused=0 wrong=0 worst_err=1.582e-13
+
+=== the grid of 18,648 points, threshold 1.2: lerch_phi_native_near_one_arb_check.py (every answered point against Arb at 300 bits; the double-word selector is the one with all its branches, euler_maclaurin included, map_near_one_full.txt)
+points 18648
+answered: plain double 18368 double-word 18384
+answered points without a usable Arb reference: 0
+  s = -3.2 + 0i: 3064 checked, above 1e-10: 0, worst 1.77e-13
+  s = -3.2 + 5i: 3064 checked, above 1e-10: 0, worst 5.55e-13
+  s = 0.5 + 0i: 3064 checked, above 1e-10: 0, worst 1.19e-14
+  s = 1.5 + -0.3i: 3064 checked, above 1e-10: 0, worst 1.16e-14
+  s = 2.5 + 1i: 3064 checked, above 1e-10: 0, worst 1.38e-14
+  s = 20 + 2i: 3048 checked, above 1e-10: 0, worst 2.11e-14
+worst error by branch: {'direct': '5.55e-13', 'erdelyi': '1.80e-14', 'mellin_barnes': '2.11e-14'}
+both answer: 18368  worst relative difference between the two selectors: 1.73e-11
+answered by the double-word selector only: 16  in s = 20 + 2i: 16  abs(z) > 1.05: 16
+answered by the plain-double selector only: 0 of the 264 the double-word one leaves NaN
+branches of the plain-double selector on the grid: {'direct': 7417, 'mellin_barnes': 10138, 'erdelyi': 813, 'none': 280}
+branches of the double-word selector on the grid: {'hasse_dd': 9647, 'vepstas': 849, 'euler_maclaurin': 6105, 'none': 264, 'inversion': 913, 'erdelyi': 870}
+refused by the plain-double selector: 280 = on the cut 264 + at abs(z) = 1.2 off the cut 16 (s = [('20', '2')] , abs(z) = ['1.2'] )
+
+=== the blind benchmark (4,523 points, Arb at 800 bits)
+DOMAIN large_a    points= 923 answered= 860 NaN=  63 wrong=  0
+  WRONG branch=mellin_barnes      z=(2.86324,-0.530242) s=(-9.09087,-7.34649) a=2.74417 ref=(2.29455e+12,-6.74487e+11) |ref|=2.392e+12 kappa=2.251e+05 est=4.998e-11 err=1.110e-10
+DOMAIN large_s    points=1200 answered= 809 NaN= 391 wrong=  1
+DOMAIN moderate   points=1200 answered=1185 NaN=  15 wrong=  0
+DOMAIN polylog    points=1200 answered=1190 NaN=  10 wrong=  0
+
+=== the complex-a files, selector lp_phi
+lerch_mb_complex_a_corona_points: lp_phi        points=60 answered=59 refused=1 wrong=0 worst_err=3.686e-13
+lerch_mb_complex_a_outside_points: lp_phi        points=60 answered=53 refused=7 wrong=0 worst_err=5.593e-12
+lerch_mb_complex_a_near_one_points: lp_phi        points=60 answered=59 refused=1 wrong=0 worst_err=1.728e-12
+direct_complex_a_points: lp_phi        points=60 answered=60 refused=0 wrong=0 worst_err=8.289e-13
+erdelyi_complex_a_points: lp_phi        points=60 answered=59 refused=1 wrong=0 worst_err=9.855e-11
+mb_lever_points.txt, first 150: lp_phi        points=150 answered=150 refused=0 wrong=0 worst_err=5.072e-14
+mb_lever_points.txt, last 60: lp_phi        points=60 answered=60 refused=0 wrong=0 worst_err=2.518e-14

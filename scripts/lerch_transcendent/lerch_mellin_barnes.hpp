@@ -244,11 +244,13 @@ inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a)
    //
    // The lever at 2/3 (17 December 2026, found on Colab, reproduced here in Python against Arb before this code was
    // written: 0 wrong on about 280 answered points with abs(s) in [15, 60], real and complex a, worst error 3.2e-12): where
-   // Re(s) > 0 and abs(z) <= 1.05, move the vertical contour to c = N - 1/2, N = min(60, round(2 abs(s) / 3)), and add
+   // Re(s) > 0 and abs(z) <= 1.2, move the vertical contour to c = N - 1/2, N = min(60, round(2 abs(s) / 3)), and add
    // the N residues passed on the way - the first N terms z^k (a+k)^(-s), k < N - to the integral on the new line.
    // Used only for 15 < abs(s) <= 40 (where this function used to refuse); abs(s) <= 15 keeps the contour and the
-   // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60.
-   const bool lever = s.real() > T(0.0) && abs(z) <= T(1.05) && abs(s) > T(15.0) && abs(s) <= T(40.0);
+   // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60. The limit 1.2 on
+   // abs(z) was 1.05 until 18 December 2026; raised after 300 blind points with 1.05 < abs(z) <= 1.2 (complex a 40 %, small and
+   // real a 60 %, seed 9701) gave 0 above 1e-10 against Arb, and the whole grid of 18,648 points the same (lerch_phi_native_mb_lever_wide_result.txt).
+   const bool lever = s.real() > T(0.0) && abs(z) <= T(1.2) && abs(s) > T(15.0) && abs(s) <= T(40.0);
    if (abs(s) > T(15.0) && !lever)
    {
       return {cd(0, 0), T(0.0), T(0.0), false};

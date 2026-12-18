@@ -1,13 +1,13 @@
 points 18648
-answered: plain double 17472 double-word 12033
+answered: plain double 18368 double-word 18384
 answered points without a usable Arb reference: 0
-  s = -3.2 + 0i: 3064 checked, above 1e-10: 0, worst 1.56e-13
-  s = -3.2 + 5i: 3064 checked, above 1e-10: 0, worst 3.97e-12
-  s = 0.5 + 0i: 3064 checked, above 1e-10: 0, worst 9.73e-13
-  s = 1.5 + -0.3i: 3064 checked, above 1e-10: 0, worst 1.56e-12
-  s = 2.5 + 1i: 3064 checked, above 1e-10: 0, worst 2.52e-12
-  s = 20 + 2i: 2152 checked, above 1e-10: 0, worst 7.84e-14
-worst error by branch: {'direct': '9.73e-13', 'erdelyi': '1.06e-14', 'inversion': '1.13e-14', 'mellin_barnes': '3.97e-12'}
-both answer: 11489  worst relative difference between the two selectors: 8.77e-09
-answered by the double-word selector only: 544  in s = 20 + 2i: 544  abs(z) > 1.05: 544
-answered by the plain-double selector only: 5983 of the 6615 the double-word one leaves NaN
+  s = -3.2 + 0i: 3064 checked, above 1e-10: 0, worst 1.77e-13
+  s = -3.2 + 5i: 3064 checked, above 1e-10: 0, worst 5.55e-13
+  s = 0.5 + 0i: 3064 checked, above 1e-10: 0, worst 1.19e-14
+  s = 1.5 + -0.3i: 3064 checked, above 1e-10: 0, worst 1.16e-14
+  s = 2.5 + 1i: 3064 checked, above 1e-10: 0, worst 1.38e-14
+  s = 20 + 2i: 3048 checked, above 1e-10: 0, worst 2.11e-14
+worst error by branch: {'direct': '5.55e-13', 'erdelyi': '1.80e-14', 'mellin_barnes': '2.11e-14'}
+both answer: 18368  worst relative difference between the two selectors: 1.73e-11
+answered by the double-word selector only: 16  in s = 20 + 2i: 16  abs(z) > 1.05: 16
+answered by the plain-double selector only: 0 of the 264 the double-word one leaves NaN
