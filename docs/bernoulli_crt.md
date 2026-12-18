@@ -103,10 +103,6 @@ The question of Kormanyos is open. What the experiment shows is that, in exact i
 - The memory of the congruence method does not stay constant: it holds the product of the primes and a sum of that size, about 6,000 bits at m = 500; it grows from 5.2 to 55.6 KB between m = 100 and m = 1000.
 - The comparison is with exact integers on both sides on purpose: that is the only comparison in which the two methods give the same answer. It says nothing on Boost.Math, which is the reason of the section on Boost.Math itself.
 
-### What an earlier draft of this note said, and what was changed
-
-An earlier draft of this page called the Python tangent method "Boost.Math's algorithm" and reported its memory, 16.2 times that of the congruence at m = 500, as Boost's memory; it also quoted a ratio of 160 at m = 5000, a gain of tens of times for a C++ version, and a speed-up from a number-theoretic transform. The first is not so (see the section on Boost.Math itself: Boost does not keep exact integers), the others were never measured, and they are not on this page. Voronoi's congruence was also first cited as DLMF 24.10.2, which is a congruence of a different kind (p B_2n modulo a power of p, in the section on the Von Staudt-Clausen theorem); Voronoi's is 24.10.7, in §24.10(iii).
-
 ### Files
 
 `scripts/bernoulli_crt/`: `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
