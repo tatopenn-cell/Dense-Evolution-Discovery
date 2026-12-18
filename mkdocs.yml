@@ -77,6 +77,7 @@ nav:
       - "The Lerch transcendent and polylogarithms": lerch_transcendent.md
       - "Complex Hurwitz zeta in double-double C++17": hurwitz_zeta.md
       - "Hurwitz zeta for Re s < 0: the methods of the literature, checked": hurwitz_negative_re_s.md
+      - "Exact B_2m for a single m: Voronoi congruence and CRT against the tangent numbers": bernoulli_crt.md
       - "Parseval shearlets in 3D, cropped to 5-smooth boxes": shearlets_3d.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md

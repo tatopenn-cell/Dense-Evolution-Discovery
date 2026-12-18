@@ -1,0 +1,21 @@
+Local run, 18 December 2026, Windows, Python 3.12 (sympy for the check), one run of each; times of one run vary (the same call of Boost.Math took 19.05 and 34.98 ms at n = 500 and 100 digits in two runs).
+
+=== check_exact.py
+m checked: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 60, 100, 150, 250]
+B_2m of sympy equal to both methods for every m: True ; wrong: []
+
+=== benchmark.py 100 250 500 1000 (exact integers in Python; KB = peak of tracemalloc, the allocations of Python objects)
+m=100 B_200 numerator digits=222 primes=110 equal=True crt_s=0.53 crt_KB=5.2 tangent_s=0.01 tangent_KB=15.8 memory_tangent_over_crt=3.0 time_crt_over_tangent=39.9
+m=250 B_500 numerator digits=743 primes=250 equal=True crt_s=4.51 crt_KB=12.5 tangent_s=0.09 tangent_KB=98.3 memory_tangent_over_crt=7.9 time_crt_over_tangent=51.7
+m=500 B_1000 numerator digits=1779 primes=530 equal=True crt_s=24.50 crt_KB=25.9 tangent_s=0.51 tangent_KB=420.3 memory_tangent_over_crt=16.2 time_crt_over_tangent=47.9
+m=1000 B_2000 numerator digits=4152 primes=1110 equal=True crt_s=128.04 crt_KB=55.6 tangent_s=3.18 tangent_KB=1832.5 memory_tangent_over_crt=32.9 time_crt_over_tangent=40.3
+
+=== boost_bernoulli_b2n.cpp: boost::math::bernoulli_b2n<T>(n) of Boost.Math develop at 19936002e, zig c++ (clang, libc++) -O2, one type per process; 'grew by' = growth of the peak working set of the process (coarse: pages), the value is B_2n to the precision of the type
+cpp_bin_float_50   sizeof(T)= 64  B_200 = -3.647077264519e+215   time 0.75 ms   peak working set grew by 120 KB
+cpp_bin_float_100  sizeof(T)= 80  B_200 = -3.647077264519e+215   time 0.84 ms   peak working set grew by 120 KB
+cpp_bin_float_50   sizeof(T)= 64  B_500 = -1.983829535213e+735   time 4.31 ms   peak working set grew by 144 KB
+cpp_bin_float_100  sizeof(T)= 80  B_500 = -1.983829535213e+735   time 4.76 ms   peak working set grew by 156 KB
+cpp_bin_float_50   sizeof(T)= 64  B_1000 = -5.318704469416e+1769   time 16.88 ms   peak working set grew by 192 KB
+cpp_bin_float_100  sizeof(T)= 80  B_1000 = -5.318704469416e+1769   time 20.04 ms   peak working set grew by 216 KB
+cpp_bin_float_50   sizeof(T)= 64  B_2000 = -2.896968870551e+4139   time 68.58 ms   peak working set grew by 288 KB
+cpp_bin_float_100  sizeof(T)= 80  B_2000 = -2.896968870551e+4139   time 72.18 ms   peak working set grew by 392 KB
