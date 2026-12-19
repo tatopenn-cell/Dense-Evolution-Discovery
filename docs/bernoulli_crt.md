@@ -363,7 +363,8 @@ These numbers cannot be set beside the table above:
 
 ## For #303
 
-The question of Kormanyos is open. What the experiment shows is that, in exact integers and in Python, one B_2m can be had with much less memory than the tangent triangle needs, at a cost of 40 to 52 times in time. Whether that is a gain for Boost.Math depends on a C++ implementation of the congruence method with 64-bit modular arithmetic, measured against the call of Boost.Math above; none was written, and no time or memory is claimed for it.
+In exact integers, a single $B_{2m}$ can be computed with significantly less peak memory than the tangent triangle needs (up to 32.9x less at $m = 1000$). Moving the congruence and CRT steps to 64/128-bit modular arithmetic in C++ (`bernoulli_crt_64.cpp`, shown in Step 3) brings the exact computation down from 128.04 s in Python to 1.07 s at $m = 1000$ (4.73 ms at $m = 100$), without any external multiprecision library. For fixed-precision floating-point evaluation (50–100 digits), Boost.Math's cached tangent recurrence remains faster, while the multimodular approach offers a low-memory path when a single high-index exact value is needed.
+
 
 ## Details
 
