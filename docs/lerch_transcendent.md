@@ -1012,5 +1012,9 @@ The accuracy of the double-double functions is checked by `check_dd.py` (needs `
 Evaluating **Φ(r e^(iθ), s, a)** around the circle **|z| = r < 1** produces an infinitely differentiable (**C^∞**) band-limited wavetable without aliasing: the real part **Re Φ** (left channel) and imaginary part **Im Φ** (right channel) form a stereo Hilbert quadrature pair, while a non-zero imaginary exponent **Im(s) = τ ≠ 0** introduces logarithmic harmonic dispersion **(a + k)^(-iτ)**.
 
 
-[lerch_arp_dm_hq.wav](https://github.com/user-attachments/files/36588063/lerch_arp_dm_hq.wav)
+[lerch_arp_dm_hq.wav](https://[lerch_arp_dm_hq.wav](https://github.com/user-attachments/files/36588063/lerch_arp_dm_hq.wav))
+
+<audio controls preload="metadata" style="width: 100%; max-width: 540px;">
+  <source src="https://github.com/user-attachments/files/36588063/lerch_arp_dm_hq.wav" type="audio/wav">
+</audio>
 
