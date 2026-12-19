@@ -52,7 +52,7 @@ A standalone C++17 prototype using 64/128-bit modular arithmetic (`bernoulli_crt
 - $m = 1000$ ($B_{2000}$, 4,152 digits): **1,065.30 ms** (1,104 primes)
 
 This reduces the runtime by roughly 85x–120x compared to the plain Python prototype while keeping the same low memory footprint, though for fixed-precision floating-point evaluation (50–100 digits) Boost.Math's cached tangent recurrence remains faster.
-
+in colab_ 
 ```python
 %%bash
 set -e
