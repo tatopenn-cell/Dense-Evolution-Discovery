@@ -1014,6 +1014,9 @@ Evaluating **Φ(r e^(iθ), s, a)** around the circle **|z| = r < 1** produces an
 
 [lerch_arp_dm_hq (1).wav](https://github.com/user-attachments/files/36588350/lerch_arp_dm_hq.1.wav)
 
+let's play more 
+
+[lerch_tekno_acid_fade (2).mp3](https://github.com/user-attachments/files/36589582/lerch_tekno_acid_fade.2.mp3)
 
 
 
