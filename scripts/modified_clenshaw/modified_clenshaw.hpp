@@ -81,5 +81,29 @@ T modified_clenshaw(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, 
     return (static_cast<T>(c[0]) * inv_global_scale * p0 + b1 * p1 + beta(1) * b2 * p0) * global_scale;
 }
 
+
+// Minimal-solution Modified Clenshaw (Miller/Gautschi dual-backward recurrence)
+// For recurrences whose target sequence P_k is minimal (e.g. Bessel J_k(x) for k > x):
+// propagates homogeneous minimal state q_k alongside the partial sum in a single backward pass,
+// normalizing by p0 / q_0 at k = 0 so the dominant Neumann mode Y_k never corrupts the sum.
+template <typename T, typename RandomAccessContainer, typename AlphaFn, typename BetaFn>
+T modified_clenshaw_minimal(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, T p0, int guard_steps = 24) {
+    const int n = static_cast<int>(c.size()) - 1;
+    if (n < 0) return T(0);
+    if (n == 0) return static_cast<T>(c[0]) * p0;
+    const int M = n + guard_steps;
+    T q1(0), q2(0), acc(0);
+    for (int k = M; k >= 0; --k) {
+        T q0 = (k == M) ? T(1) : ((q2 - alpha(k + 1) * q1) / beta(k + 1));
+        if (k <= n) acc += static_cast<T>(c[k]) * q0;
+        const double mag = detail::scalar_abs(q0);
+        if (mag > 65536.0) {
+            const T s = T(1.0 / 65536.0);
+            q0 *= s; q1 *= s; acc *= s;
+        }
+        q2 = q1; q1 = q0;
+    }
+    return acc * (p0 / q1);
+}
 }} // namespace boost::math
 #endif

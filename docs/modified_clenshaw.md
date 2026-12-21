@@ -17,7 +17,7 @@ Inspired by the structure-vs.-randomness dichotomy (T. Tao, `arXiv:math/0512114`
 
 ![Modified Clenshaw precision and overflow stability](assets/modified_clenshaw_precision.png)
 
-## Measured Results (`double` vs. `long double` reference, $N = 60$, $c_k = \frac{1}{k+1}$)
+## Measured Results (`double` vs. 256-bit certified `Arb` ground truth, $N = 60$, $c_k = \frac{1}{k+1}$)
 
 Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_clenshaw.cpp`):
 
@@ -35,4 +35,4 @@ Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_cl
 
 - **Scope:** Standalone header-only C++17 (`scripts/modified_clenshaw/modified_clenshaw.hpp`, Boost Software License 1.0) templated over real, complex, and multiprecision types with $O(1)$ auxiliary memory.
 - **Limits:** Regime switching between $+1$ Reinsch, $-1$ Reinsch, and dynamic power-of-2 renormalization currently inspects midpoint recurrence coefficients $(\alpha_{N/2}, \beta_{N/2+1})$; recurrences with turning points inside $[1, N]$ (such as oscillatory-to-evanescent Bessel transitions at large order) benefit from per-step local regime selection.
-- **Files:** `scripts/modified_clenshaw/modified_clenshaw.hpp`, `scripts/modified_clenshaw/test_universal_clenshaw.cpp`.
+- **Files:** `scripts/modified_clenshaw/modified_clenshaw.hpp`, `scripts/modified_clenshaw/test_universal_clenshaw.cpp`, `arb_reference.hpp`, `test_arb_suite.cpp`.
