@@ -1,0 +1,85 @@
+// Copyright Salvatore Pennacchio 2026.
+// Use, modification and distribution are subject to the
+// Boost Software License, Version 1.0. (See accompanying file
+// LICENSE_1_0.txt or copy at http://boost.org)
+
+#ifndef BOOST_MATH_SPECIAL_MODIFIED_CLENSHAW_HPP
+#define BOOST_MATH_SPECIAL_MODIFIED_CLENSHAW_HPP
+
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <type_traits>
+
+namespace boost { namespace math {
+
+namespace detail {
+template <typename T>
+inline double scalar_abs(const T& x) {
+    using std::abs;
+    return static_cast<double>(abs(x));
+}
+} // namespace detail
+
+// Universal Modified Clenshaw recurrence for P_{k+1} = alpha(k)*P_k + beta(k)*P_{k-1}
+// Combines:
+//  1) Reinsch/Abel +1 difference splitting near alpha_k + beta_{k+1} ~ +1
+//  2) Reinsch/Abel -1 sum splitting near alpha_k - beta_{k+1} ~ -1
+//  3) Co-rotating dynamic renormalization (structure/residual splitting)
+//     preventing overflow/underflow and mantissa loss on variable-growth recurrences.
+template <typename T, typename RandomAccessContainer, typename AlphaFn, typename BetaFn>
+T modified_clenshaw(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, T p0, T p1) {
+    const std::ptrdiff_t n = static_cast<std::ptrdiff_t>(c.size()) - 1;
+    if (n < 0) return T(0);
+    if (n == 0) return static_cast<T>(c[0]) * p0;
+
+    const T a_mid = alpha(static_cast<int>(n / 2 + 1));
+    const T b_mid = beta(static_cast<int>(n / 2 + 2));
+    const double near_pos1 = detail::scalar_abs(a_mid + b_mid - T(1));
+    const double near_neg1 = detail::scalar_abs(a_mid - b_mid + T(1));
+
+    // Regime A: Boundary alpha_k + beta_{k+1} ~ +1 (e.g., x -> +1)
+    if (near_pos1 < 0.05 && detail::scalar_abs(a_mid - T(2)) < 0.1) {
+        T d1(0), b1(0);
+        for (std::ptrdiff_t k = n; k >= 1; --k) {
+            const int ik = static_cast<int>(k);
+            const T d0 = static_cast<T>(c[k]) + (alpha(ik) - T(1)) * b1 + beta(ik + 1) * (b1 - d1);
+            b1 += d0;
+            d1 = d0;
+        }
+        return static_cast<T>(c[0]) * p0 + b1 * p1 + beta(1) * (b1 - d1) * p0;
+    }
+
+    // Regime B: Alternating boundary alpha_k - beta_{k+1} ~ -1 (e.g., x -> -1)
+    if (near_neg1 < 0.05 && detail::scalar_abs(a_mid + T(2)) < 0.1) {
+        T s1(0), b1(0);
+        for (std::ptrdiff_t k = n; k >= 1; --k) {
+            const int ik = static_cast<int>(k);
+            const T s0 = static_cast<T>(c[k]) + (alpha(ik) + T(1)) * b1 + beta(ik + 1) * (s1 - b1);
+            b1 = s0 - b1;
+            s1 = s0;
+        }
+        return static_cast<T>(c[0]) * p0 + b1 * p1 + beta(1) * (s1 - b1) * p0;
+    }
+
+    // Regime C: Variable-coefficient recurrence with power-of-2 dynamic renormalization
+    T b1(0), b2(0), global_scale(1), inv_global_scale(1);
+    for (std::ptrdiff_t k = n; k >= 1; --k) {
+        const int ik = static_cast<int>(k);
+        T b0 = static_cast<T>(c[k]) * inv_global_scale + alpha(ik) * b1 + beta(ik + 1) * b2;
+        b2 = b1;
+        b1 = b0;
+        const double mag = detail::scalar_abs(b1);
+        if (mag > 65536.0) {
+            b1 *= T(1.0 / 65536.0); b2 *= T(1.0 / 65536.0);
+            global_scale *= T(65536.0); inv_global_scale *= T(1.0 / 65536.0);
+        } else if (mag > 0.0 && mag < (1.0 / 65536.0)) {
+            b1 *= T(65536.0); b2 *= T(65536.0);
+            global_scale *= T(1.0 / 65536.0); inv_global_scale *= T(65536.0);
+        }
+    }
+    return (static_cast<T>(c[0]) * inv_global_scale * p0 + b1 * p1 + beta(1) * b2 * p0) * global_scale;
+}
+
+}} // namespace boost::math
+#endif
