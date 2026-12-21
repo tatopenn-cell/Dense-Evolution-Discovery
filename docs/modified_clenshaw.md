@@ -21,7 +21,7 @@ Inspired by the structure-vs.-randomness dichotomy (T. Tao, `arXiv:math/0512114`
 
 Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_clenshaw.cpp`):
 
-| Family / Regime | Argument | Relative Error (`double` vs `long double`) | Notes |
+| Family / Regime | Argument | Relative Error (`double` vs `Arb-256`) | Notes |
 | :--- | :--- | :---: | :--- |
 | **Legendre $P_k(x)$** (Classic Clenshaw) | $x = -1 + 10^{-14}$ | $2.00 \times 10^{-16}$ | Standard backward recurrence |
 | **Legendre $P_k(x)$** (Modified Clenshaw) | $x = -1 + 10^{-14}$ | $5.17 \times 10^{-16}$ | Conjugate $-1$ boundary regime |
@@ -29,7 +29,8 @@ Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_cl
 | **Chebyshev $T_k(x)$** (Modified, $-1$ Reinsch) | $x = -1 + 10^{-14}$ | $1.23 \times 10^{-16}$ | Sum splitting $s_k = b_k + b_{k+1}$ |
 | **Hermite $H_k(x)$** (Modified, renormalized) | $x = 3.5$ | $4.26 \times 10^{-16}$ | Variable $\beta_k = -2k$, factorial growth |
 | **Laguerre $L_k(x)$** (Modified, renormalized) | $x = 2.2$ | $1.35 \times 10^{-15}$ | Variable $\alpha_k, \beta_k$ |
-| **Chebyshev $T_k(z)$** (Complex plane) | $z = 0.8 + 0.4i$ | $1.76 \times 10^{-15}$ | $|S(z)| \approx 8.2 \times 10^{13}$, zero overflow |
+| **Bessel $J_k(x)$** (Modified minimal Miller) | $x = 4.5$ | $1.09 \times 10^{-15}$ | Avoids dominant Neumann $Y_k$ blowup |
+| **Chebyshev $T_k(z)$** (Complex plane) | $z = 0.8 + 0.4i$ | $1.76 \times 10^{-15}$ | Magnitude ~ $8.2 \times 10^{13}$, zero overflow |
 
 ## Details & Limits
 
