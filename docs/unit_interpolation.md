@@ -14,6 +14,9 @@ $$\ell_i(x) = \prod_{j \neq i} \frac{x - x_j}{x_i - x_j}, \qquad \ell'_i(x) = \s
 
 Partial derivatives `partial_x(x, y)` and `partial_y(x, y)` automatically deduce `decltype(Z / X)` and `decltype(Z / Y)` at compile time without finite-difference truncation.
 
+
+![Heterogeneous-unit bivariate interpolation surface and scale invariance](assets/unit_interpolation_2d.png)
+
 ## Measured Results (`double` vs. 256-bit certified `Arb` ground truth, unsorted nodes)
 
 Evaluated for $E(T, V) = c_v T + a V^2$ at $(298.15\,\mathrm{K}, 0.022\,\mathrm{m}^3)$ on unsorted nodes (`scripts/unit_interpolation/test_unit_interpolator.cpp`):
