@@ -30,6 +30,7 @@ Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_cl
 | **Hermite $H_k(x)$** (Modified, renormalized) | $x = 3.5$ | $4.26 \times 10^{-16}$ | Variable $\beta_k = -2k$, factorial growth |
 | **Laguerre $L_k(x)$** (Modified, renormalized) | $x = 2.2$ | $1.35 \times 10^{-15}$ | Variable $\alpha_k, \beta_k$ |
 | **Bessel $J_k(x)$** (Modified minimal Miller) | $x = 4.5$ | $1.09 \times 10^{-15}$ | Avoids dominant Neumann $Y_k$ blowup |
+| **Bessel $J_k(x)$** (Modified minimal Miller) | $x = 4.5$ | $1.09 \times 10^{-15}$ | Avoids dominant Neumann $Y_k$ blowup |
 | **Chebyshev $T_k(z)$** (Complex plane) | $z = 0.8 + 0.4i$ | $1.76 \times 10^{-15}$ | Magnitude ~ $8.2 \times 10^{13}$, zero overflow |
 
 ## Details & Limits
