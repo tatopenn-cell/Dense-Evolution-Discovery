@@ -79,6 +79,7 @@ nav:
       - "Hurwitz zeta for Re s < 0: the methods of the literature, checked": hurwitz_negative_re_s.md
       - "Exact B_2m for a single m: Voronoi congruence and CRT against the tangent numbers": bernoulli_crt.md
       - "Modified Clenshaw recurrence for 3-term special functions": modified_clenshaw.md
+      - "Heterogeneous-unit bivariate interpolation": unit_interpolation.md
       - "Parseval shearlets in 3D, cropped to 5-smooth boxes": shearlets_3d.md
       - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
       - "Bode diagrams from a table": bode_from_a_table.md
