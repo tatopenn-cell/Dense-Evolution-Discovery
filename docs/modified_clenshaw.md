@@ -31,6 +31,8 @@ Compiled with `g++ -O3 -std=c++17` (`scripts/modified_clenshaw/test_universal_cl
 | **Laguerre $L_k(x)$** (Modified, renormalized) | $x = 2.2$ | $1.35 \times 10^{-15}$ | Variable $\alpha_k, \beta_k$ |
 | **Bessel $J_k(x)$** (Modified minimal Miller) | $x = 4.5$ | $1.09 \times 10^{-15}$ | Avoids dominant Neumann $Y_k$ blowup |
 | **Bessel $J_k(x)$** (Modified minimal Miller) | $x = 4.5$ | $1.09 \times 10^{-15}$ | Avoids dominant Neumann $Y_k$ blowup |
+| **Jacobi $P_k^{(1.5, 0.5)}(x)$** (Pair functor) | $x = 1 - 10^{-13}$ | $2.58 \times 10^{-15}$ | Single `(alpha_k, beta_k)` recurrence functor |
+| **Bessel $J_k(x)$** (Turning point $k = x$) | $x = 12.0$ | $2.95 \times 10^{-16}$ | Oscillatory ($k < 12$) to evanescent ($k > 12$) |
 | **Chebyshev $T_k(z)$** (Complex plane) | $z = 0.8 + 0.4i$ | $1.76 \times 10^{-15}$ | Magnitude ~ $8.2 \times 10^{13}$, zero overflow |
 
 ## Details & Limits

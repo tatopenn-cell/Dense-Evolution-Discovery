@@ -10,6 +10,7 @@
 #include <complex>
 #include <cstddef>
 #include <type_traits>
+#include <utility>
 
 namespace boost { namespace math {
 
@@ -78,7 +79,8 @@ T modified_clenshaw(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, 
             global_scale *= T(1.0 / 65536.0); inv_global_scale *= T(65536.0);
         }
     }
-    return (static_cast<T>(c[0]) * inv_global_scale * p0 + b1 * p1 + beta(1) * b2 * p0) * global_scale;
+    T tail = (b2 != T(0)) ? (beta(1) * b2 * p0) : T(0);
+    return (static_cast<T>(c[0]) * inv_global_scale * p0 + b1 * p1 + tail) * global_scale;
 }
 
 
@@ -104,6 +106,14 @@ T modified_clenshaw_minimal(const RandomAccessContainer& c, AlphaFn alpha, BetaF
         q2 = q1; q1 = q0;
     }
     return acc * (p0 / q1);
+}
+
+// Boost.Math-style overload accepting a single functor k -> std::pair<T, T> (alpha_k, beta_k)
+template <typename T, typename RandomAccessContainer, typename RecurrenceFn>
+T modified_clenshaw(const RandomAccessContainer& c, RecurrenceFn rec, T p0, T p1) {
+    return modified_clenshaw(c,
+        [&rec](int k) { return rec(k).first; },
+        [&rec](int k) { return rec(k).second; }, p0, p1);
 }
 }} // namespace boost::math
 #endif
