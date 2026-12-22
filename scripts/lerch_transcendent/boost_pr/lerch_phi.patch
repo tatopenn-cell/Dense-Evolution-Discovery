@@ -12,10 +12,10 @@ index d5918f297..31bc5ea2e 100644
  [include sf/expint.qbk]
 diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
 new file mode 100644
-index 000000000..253b0dfb2
+index 000000000..c451f6fee
 --- /dev/null
 +++ b/doc/sf/lerch_phi.qbk
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,77 @@
 +[section:lerch_phi Lerch Transcendent and Polylogarithm]
 +
 +[h4 Synopsis]
@@ -40,7 +40,8 @@ index 000000000..253b0dfb2
 +
 +   }} // namespaces
 +
-+`T` is `float`, `double` or a `long double` of at most 64 bits of mantissa. `float` is evaluated in `double` and rounded. The header requires C++17.
++`T` is `float`, `double` or a `long double` of at most 64 bits of mantissa. The arguments are not promoted by default; a policy with `promote_float<true>` or `promote_double<true>`
++evaluates in the wider type. The header requires C++17.
 +
 +[optional_policy]
 +
@@ -75,6 +76,10 @@ index 000000000..253b0dfb2
 +[[80-bit `long double`][324][0][1.4e-13]]
 +]
 +
++`float` is computed in `float`, where the tolerance is about 1.7e-5. On 3000 random points with real `a` that were not used to
++set any limit, 2833 are answered in the range of `float`; 5 of them are above that tolerance, the largest relative error
++being 5.3e-5.
++
 +[h4 Implementation]
 +
 +The function chooses between:
@@ -104,10 +109,10 @@ index 73c833db9..610db135a 100644
  #include <boost/math/special_functions/round.hpp>
 diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 new file mode 100644
-index 000000000..01e17b541
+index 000000000..bf1824038
 --- /dev/null
 +++ b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,308 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -154,7 +159,9 @@ index 000000000..01e17b541
 +template <class T> inline const T& mb_exp_lo()
 +{
 +   BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
-+   static const T v = T(0.4235) * log((std::numeric_limits<T>::min)()); return v;
++   // In single precision the whole range is kept: a cut at 0.4235 log(min), about exp(-37), drops terms that are not
++   // negligible against a value of 1e-15.
++   static const T v = (std::numeric_limits<T>::digits <= 24 ? T(0.99) : T(0.4235)) * log((std::numeric_limits<T>::min)()); return v;
 +}  // -300 for double
 +template <class T> inline const T& mb_exp_hi()
 +{
@@ -278,6 +285,23 @@ index 000000000..01e17b541
 +   {
 +      return {cd(0, 0), T(0.0), T(0.0), false};
 +   }
++   // In single precision a small a is shifted first, Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1): the contour at c = -a/2 passes
++   // close to the singularity of (a + u)^(-s) at u = -a, and the quadrature loses digits there.
++   if (std::numeric_limits<T>::digits <= 24 && a.real() < T(1.5))
++   {
++      const mb_result_t<C> r = lerch_mellin_barnes(z, s, C(a + T(1)));
++      if (!r.ok)
++      {
++         return r;
++      }
++      const cd head = exp(-s * log(a)), tail = z * r.value, value = head + tail;
++      if (value == cd(T(0.0), T(0.0)))
++      {
++         return {cd(0, 0), T(0.0), T(0.0), false};
++      }
++      const T scale = abs(tail) / abs(value);
++      return {value, abs(head) / abs(value) + r.kappa * scale, r.trunc_est * scale, true};
++   }
 +   // The contour with c in (-Re(a), 0) is used for abs(s) <= 15, where it is accurate. For 15 < abs(s) <= 40, Re(s) > 0 and
 +   // abs(z) <= 1.2 (plus 8 epsilon, for a computed modulus one digit above) the contour is moved to c = N - 1/2 with
 +   // N = min(60, round(2 abs(s) / 3)), and the residues passed on the way, the terms z^k (a + k)^(-s) with k < N, are added.
@@ -371,6 +395,8 @@ index 000000000..01e17b541
 +   const T trunc_est = (abs(f_hi) + abs(f_lo)) * (T(2.0) * y_lim / n_panels) / abs(total);
 +
 +   // The check on a finer grid: 2, 4 and 8 times the panels, stopping at the first two results that agree to the tolerance.
++   // in single precision the two grids can share a rounding error: a quarter of the tolerance is asked there
++   const T accept = lerch_default_tol<T>() * (std::numeric_limits<T>::digits <= 24 ? T(0.25) : T(1.0));
 +   cd prev = total;
 +   T last_disagree = std::numeric_limits<T>::infinity();
 +   for (const int mult : {2, 4, 8})
@@ -382,7 +408,7 @@ index 000000000..01e17b541
 +         return {cd(0, 0), kappa, std::numeric_limits<T>::infinity(), false};
 +      }
 +      last_disagree = abs(prev - cur) / abs(cur);
-+      if (last_disagree <= lerch_default_tol<T>())
++      if (last_disagree <= accept)
 +      {
 +         return {cur, kappa, trunc_est, true};
 +      }
@@ -397,10 +423,10 @@ index 000000000..01e17b541
 +#endif
 diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
 new file mode 100644
-index 000000000..2719f4b04
+index 000000000..8868cad26
 --- /dev/null
 +++ b/include/boost/math/special_functions/lerch_phi.hpp
-@@ -0,0 +1,773 @@
+@@ -0,0 +1,778 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -420,7 +446,7 @@ index 000000000..2719f4b04
 +//                        integrals with arguments on the unit circle (for real a) are multiplied by Gamma(1 - s)
 +//
 +// Each branch returns a value with an estimate of its relative error, or refuses. A value is returned only when the estimate is
-+// within the tolerance, 0.25 eps^0.6 (1.0e-10 for double). float is evaluated in double and rounded.
++// within the tolerance, 0.25 eps^0.6 (1.0e-10 for double).
 +
 +#ifndef BOOST_MATH_SPECIAL_FUNCTIONS_LERCH_PHI_HPP
 +#define BOOST_MATH_SPECIAL_FUNCTIONS_LERCH_PHI_HPP
@@ -494,7 +520,9 @@ index 000000000..2719f4b04
 +       policies::overflow_error<policies::ignore_error>,
 +       policies::underflow_error<policies::ignore_error>,
 +       policies::rounding_error<policies::ignore_error>,
-+       policies::indeterminate_result_error<policies::ignore_error>>;
++       policies::indeterminate_result_error<policies::ignore_error>,
++       policies::promote_float<false>,
++       policies::promote_double<false>>;
 +
 +   static cd lp_nan() { return cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()); }
 +
@@ -681,10 +709,12 @@ index 000000000..2719f4b04
 +      }
 +      const cd mu = s / a, emu = exp(mu), w = emu / z, r = z / (emu - z);
 +      const cd pref = (emu / (emu - z)) * exp(-s * log(a));
-+      std::vector<cd> p = {T(1.0), T(0.0)};
++      // q_k = p_k / a^k, with p_(k+1) = k (p_k + s p_(k-1)): p_k and a^k alone overflow in single precision, and the terms
++      // then vanish, which looks like convergence
++      std::vector<cd> q = {T(1.0), T(0.0)};
 +      for (int k = 1; k < k_max; ++k)
 +      {
-+         p.push_back(static_cast<T>(k) * (p[k] + s * p[k - 1]));
++         q.push_back(static_cast<T>(k) * (q[k] + s * q[k - 1] / a) / a);
 +      }
 +      cd total(T(1.0), T(0.0)), rk = r;
 +      int streak = 0, k = 2;
@@ -693,7 +723,7 @@ index 000000000..2719f4b04
 +      {
 +         rk *= r;
 +         const T sign = (k % 2 == 1) ? -T(1.0) : T(1.0);
-+         const cd term = sign * p[k] * (rk / pow(a, static_cast<T>(k))) * lp_eulerian_scaled_ml(k, w, 20);
++         const cd term = sign * q[k] * rk * lp_eulerian_scaled_ml(k, w, 20);
 +         total += term;
 +         if (abs(term) <= lp_stop_f() * abs(total))
 +         {
@@ -708,7 +738,7 @@ index 000000000..2719f4b04
 +            streak = 0;
 +         }
 +      }
-+      if (!done)
++      if (!done || !(BOOST_MATH_NAMESPACE::isfinite)(total.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(total.imag()))
 +      {
 +         return lp_fail();
 +      }
@@ -1013,16 +1043,17 @@ index 000000000..2719f4b04
 +   return (b >= 0 && b <= 6) ? names[b] : "?";
 +}
 +
-+// ---------------------------------------------------------------------------
-+// The working type: T itself, except that float is evaluated in double and the result is rounded to float: the branches estimate
-+// their error from epsilon times a cancellation index, which for float does not bound the error at large abs(s) (6 of 314
-+// answers were above the tolerance when float was computed in float, measured on 360 points).
-+// ---------------------------------------------------------------------------
-+template <class T>
-+struct lerch_working_type
++// The type of the evaluation is the one of the policy (promote_float, promote_double); a type of more than 64 bits of
++// mantissa is not measured, so the argument type is used in its place.
++template <class T, class Policy>
++struct lerch_evaluation
 +{
-+   using type = typename std::conditional<(std::numeric_limits<T>::digits < 53), double, T>::type;
++   using promoted = typename policies::evaluation<T, Policy>::type;
++   using type = typename std::conditional<(std::numeric_limits<promoted>::digits <= 64), promoted, T>::type;
 +};
++
++// The policy of the functions without one: no promotion of the arguments
++using lerch_default_policy = policies::policy<policies::promote_float<false>, policies::promote_double<false>>;
 +
 +// The evaluation errors of the policy, for a point where no branch answers (3), or whose value is beyond the range of T (4, 5). The
 +// value that comes back with a policy that ignores the error is a NaN, or an infinity for an overflow.
@@ -1076,11 +1107,11 @@ index 000000000..2719f4b04
 +}
 +
 +// Phi(z, s, a) for a complex type with Re(a) > 0; the public function, with a real a, calls it with a zero imaginary part.
-+// T is float, double or an x87 long double; float is evaluated in double.
++// T is float, double or an x87 long double.
 +template <class T, class Policy>
 +std::complex<T> lerch_phi_c(const std::complex<T>& z, const std::complex<T>& s, const std::complex<T>& a, const Policy& pol)
 +{
-+   using E = typename lerch_working_type<T>::type;
++   using E = typename lerch_evaluation<T, Policy>::type;
 +   using CE = std::complex<E>;
 +   static_assert(std::is_floating_point<T>::value && std::numeric_limits<T>::digits <= 64, "boost::math::lerch_phi supports float, double and an x87 long double");
 +   constexpr const char* function = "boost::math::lerch_phi<%1%>(%1%, %1%, %1%)";
@@ -1100,7 +1131,7 @@ index 000000000..2719f4b04
 +   {
 +      return lerch_raise<T>(4, function, pol);
 +   }
-+   if (m != E(0) && m < static_cast<E>((std::numeric_limits<T>::min)()))
++   if (m < static_cast<E>((std::numeric_limits<T>::min)()))
 +   {
 +      // not zero but below the smallest normal number of T (for float, 1e-38): a result of 1e-68 must not come back as 0
 +      return lerch_raise<T>(5, function, pol);
@@ -1112,7 +1143,7 @@ index 000000000..2719f4b04
 +template <class T, class Policy>
 +std::complex<T> lerch_polylog_c(const std::complex<T>& s, const std::complex<T>& z, const Policy& pol)
 +{
-+   using E = typename lerch_working_type<T>::type;
++   using E = typename lerch_evaluation<T, Policy>::type;
 +   using CE = std::complex<E>;
 +   static_assert(std::is_floating_point<T>::value && std::numeric_limits<T>::digits <= 64, "boost::math::lerch_polylog supports float, double and an x87 long double");
 +   constexpr const char* function = "boost::math::lerch_polylog<%1%>(%1%, %1%)";
@@ -1131,7 +1162,7 @@ index 000000000..2719f4b04
 +   {
 +      return lerch_raise<T>(4, function, pol);
 +   }
-+   if (m != E(0) && m < static_cast<E>((std::numeric_limits<T>::min)()))
++   if (m < static_cast<E>((std::numeric_limits<T>::min)()))
 +   {
 +      return lerch_raise<T>(5, function, pol);
 +   }
@@ -1156,7 +1187,7 @@ index 000000000..2719f4b04
 +BOOST_MATH_EXPORT template <class T>
 +std::complex<T> lerch_phi(const std::complex<T>& z, const std::complex<T>& s, const T& a)
 +{
-+   return lerch_phi(z, s, a, policies::policy<>());
++   return lerch_phi(z, s, a, detail::lerch_default_policy());
 +}
 +
 +BOOST_MATH_EXPORT template <class T, class Policy>
@@ -1168,7 +1199,7 @@ index 000000000..2719f4b04
 +BOOST_MATH_EXPORT template <class T>
 +std::complex<T> lerch_polylog(const std::complex<T>& s, const std::complex<T>& z)
 +{
-+   return lerch_polylog(s, z, policies::policy<>());
++   return lerch_polylog(s, z, detail::lerch_default_policy());
 +}
 +
 +BOOST_MATH_NAMESPACE_END
@@ -1351,10 +1382,10 @@ index 000000000..af27ca849
 +};
 diff --git a/test/test_lerch_phi.cpp b/test/test_lerch_phi.cpp
 new file mode 100644
-index 000000000..984f7c358
+index 000000000..5032aa3a0
 --- /dev/null
 +++ b/test/test_lerch_phi.cpp
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,146 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -1380,22 +1411,17 @@ index 000000000..984f7c358
 +using boost::math::lerch_phi;
 +using boost::math::lerch_polylog;
 +
-+using ignore_all = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>,
++using ignore_all = boost::math::policies::policy<boost::math::policies::promote_float<false>,
++                                                 boost::math::policies::domain_error<boost::math::policies::ignore_error>,
 +                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>,
 +                                                 boost::math::policies::overflow_error<boost::math::policies::ignore_error>,
 +                                                 boost::math::policies::underflow_error<boost::math::policies::ignore_error>>;
 +
-+// The relative tolerance of the function for T: float is evaluated in double and rounded
++// The relative tolerance of the function for T
 +template <class T>
 +double tolerance()
 +{
 +   return 1.01 * static_cast<double>(boost::math::detail::lerch_default_tol<T>());
-+}
-+
-+template <>
-+double tolerance<float>()
-+{
-+   return 2 * static_cast<double>(std::numeric_limits<float>::epsilon());
 +}
 +
 +// every value that is returned is within the tolerance
@@ -1420,6 +1446,37 @@ index 000000000..984f7c358
 +   }
 +   CHECK_GE(answered, min_answered);
 +   std::cout << name << ": answered " << answered << " of " << sizeof(lerch_data) / sizeof(lerch_data[0]) << ", worst " << worst << "\n";
++}
++
++// with a policy that promotes float, a float result is the rounded double one
++void test_promoted_float()
++{
++   using promote = boost::math::policies::policy<boost::math::policies::promote_float<true>>;
++   const std::complex<float> z(0.5f, 0.25f), s(2.0f, 1.0f);
++   const std::complex<double> d = lerch_phi(std::complex<double>(z), std::complex<double>(s), 1.5);
++   CHECK_EQUAL(lerch_phi(z, s, 1.5f, promote()), std::complex<float>(d));
++}
++
++// Points where an evaluation in float was wrong: a value of 1e-21 cut off by the exponent limit of the contour integral, a large a
++// where p_k and a^k overflowed in the expansion, and a small a next to the contour. Each is either refused or within the tolerance.
++void test_float_regressions()
++{
++   struct row { double z_re, z_im, s_re, s_im, a; long double v_re, v_im; };
++   const row data[] = {
++      {-0x1.6fea880000000p-3, -0x1.c103d60000000p-1, 0x1.a5cef20000000p+3, -0x1.37a3d00000000p+3, 0x1.309ee60000000p+5, -1.20129053033162976451980608339e-21L, -3.85211677829118155589788643819e-22L},
++      {0x1.098f7c0000000p+0, -0x1.02b25c0000000p-6, 0x1.6cdb560000000p+2, -0x1.aec00c0000000p+2, 0x1.4a7fc20000000p+8, -2.3855228511289322131617796850e-13L, -4.3867484241223658355672038765e-13L},
++      {0x1.21b1420000000p-1, 0x1.6d58060000000p+0, 0x1.27d7e60000000p+3, -0x1.cfea500000000p+1, 0x1.d4c8540000000p-2, -1306.05278552127011952841746101L, -418.007337568443502006679608034L},
++   };
++   for (const auto& r : data)
++   {
++      const std::complex<float> v = lerch_phi(std::complex<float>(static_cast<float>(r.z_re), static_cast<float>(r.z_im)),
++                                              std::complex<float>(static_cast<float>(r.s_re), static_cast<float>(r.s_im)), static_cast<float>(r.a), ignore_all());
++      if (!std::isnan(v.real()))
++      {
++         const std::complex<float> ref(static_cast<float>(r.v_re), static_cast<float>(r.v_im));
++         CHECK_LE(static_cast<double>(std::abs(v - ref) / std::abs(ref)), 2 * tolerance<float>());
++      }
++   }
 +}
 +
 +template <class T>
@@ -1462,6 +1519,8 @@ index 000000000..984f7c358
 +{
 +   test_table<float>("float", 105);
 +   test_table<double>("double", 105);
++   test_promoted_float();
++   test_float_regressions();
 +   test_identities<float>();
 +   test_identities<double>();
 +   test_errors<float>();
