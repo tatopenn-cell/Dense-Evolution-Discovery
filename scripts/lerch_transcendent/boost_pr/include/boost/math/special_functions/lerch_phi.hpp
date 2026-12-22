@@ -15,6 +15,8 @@
 //    inversion           the polylogarithm for abs(z) > 1, from Li_s(1/z) and the Hurwitz zeta function
 //    inversion_general   Phi for a != 1 and abs(z) > 1: a is reduced to 0 < Re(a) <= 1 by the recurrence, then two contour
 //                        integrals with arguments on the unit circle (for real a) are multiplied by Gamma(1 - s)
+//    euler_maclaurin     tried last, for abs(z) <= 6, abs(s) <= 60 and 0.1 <= a <= 30 (Navas-Palencia, arXiv:2302.05928,
+//                        Proposition 2.1)
 //
 // Each branch returns a value with an estimate of its relative error, or refuses. A value is returned only when the estimate is
 // within the tolerance, 0.25 eps^0.6 (1.0e-10 for double).
@@ -36,7 +38,9 @@
 #include <boost/math/constants/constants.hpp>
 #include <boost/math/policies/error_handling.hpp>
 #include <boost/math/policies/policy.hpp>
+#include <boost/math/special_functions/bernoulli.hpp>
 #include <boost/math/special_functions/complex_gamma.hpp>
+#include <boost/math/special_functions/factorials.hpp>
 #include <boost/math/special_functions/fpclassify.hpp>
 #include <boost/math/special_functions/hurwitz_zeta.hpp>
 #include <boost/math/tools/config.hpp>
@@ -50,7 +54,8 @@ struct lp_result_t
    typename C::value_type est;
    typename C::value_type kappa;
    int terms;
-   int branch; // 0 none, 1 direct, 2 erdelyi, 3 mellin_barnes, 4 uniform_ml, 5 inversion, 6 inversion_general
+   int branch; // 0 none, 1 direct, 2 erdelyi, 3 mellin_barnes, 4 uniform_ml, 5 inversion, 6 inversion_general,
+               // 7 euler_maclaurin
    bool ok;
 };
 
@@ -487,6 +492,181 @@ struct lerch_impl
    }
 
    // ---------------------------------------------------------------------------
+   // euler_maclaurin: Navas-Palencia, arXiv:2302.05928, Proposition 2.1, for abs(ln z) < 2 pi and real a. With w = a + N,
+   //   Phi = sum_{k<N} z^k (a+k)^(-s) + (-ln z)^(s-1) z^(-a) Gamma(1-s, -w ln z)
+   //         + z^N w^(-s) (1/2 + sum_k B_2k/(2k)! U(-2k+1, 2-2k-s, -w ln z) w^(1-2k)).
+   // Tried last. The region abs(z) <= 6, abs(s) <= 60, 0.1 <= a <= 30 is the measured one.
+   // ---------------------------------------------------------------------------
+
+   // Gamma(a, x) by the series of the lower function or by Legendre's continued fraction; kappa of the subtraction.
+   static bool lp_gamma_upper(cd a, cd x, cd& out, T& kappa)
+   {
+      BOOST_MATH_STD_USING
+      constexpr int max_k = 500;
+      const T eps = lp_eps_f();
+      const cd pref = exp(a * log(x) - x);
+      // Near the negative real axis the continued fraction settles on the value of another sheet, off by
+      // Gamma(a) (1 - exp(+-2 pi i a)): the series is used there, and kappa refuses it when it cancels.
+      if (abs(x) < abs(a) + T(1) || (x.real() < 0 && abs(x.imag()) < -x.real()))
+      {
+         cd term = cd(T(1)) / a, total = term;
+         T abs_sum = abs(term);
+         int k = 1;
+         for (; k <= max_k; ++k)
+         {
+            term *= x / (a + T(k));
+            total += term;
+            abs_sum += abs(term);
+            if (abs(term) <= eps * abs(total))
+            {
+               break;
+            }
+         }
+         const cd full = lp_tgamma(a);
+         out = full - pref * total;
+         kappa = (abs(full) * T(4) + abs(pref) * abs_sum) / abs(out);
+         return k <= max_k && (BOOST_MATH_NAMESPACE::isfinite)(kappa);
+      }
+      const T tiny = (std::numeric_limits<T>::min)() * T(100);
+      cd b = x - a + T(1), c = cd(T(1) / tiny), d = cd(T(1)) / b, h = d;
+      int i = 1;
+      for (; i <= max_k; ++i)
+      {
+         const cd an = T(i) * (a - T(i));
+         b += T(2);
+         d = an * d + b;
+         if (abs(d) < tiny)
+         {
+            d = cd(tiny);
+         }
+         c = b + an / c;
+         if (abs(c) < tiny)
+         {
+            c = cd(tiny);
+         }
+         d = cd(T(1)) / d;
+         const cd del = d * c;
+         h *= del;
+         if (abs(del - T(1)) <= T(2) * eps)
+         {
+            break;
+         }
+      }
+      out = pref * h;
+      kappa = 1;
+      return i <= max_k && (BOOST_MATH_NAMESPACE::isfinite)(out.real()) && (BOOST_MATH_NAMESPACE::isfinite)(out.imag());
+   }
+
+   // The value with N terms summed: true when two corrections in a row and the estimate reach the tolerance.
+   static bool lp_euler_maclaurin_n(cd z, cd s, T a, cd ln_z, int N, T tol, lp_result& out)
+   {
+      BOOST_MATH_STD_USING
+      // B_2k / (2k)! is formed in double for float, where (2k)! overflows
+      using W = typename std::conditional<(std::numeric_limits<T>::digits < 53), double, T>::type;
+      constexpr int max_j = 20;
+      const T eps = lp_eps_f();
+      cd head(T(0)), zk(T(1));
+      T abs_sum = 0;
+      for (int k = 0; k < N; ++k)
+      {
+         const cd term = zk * exp(-s * log(a + T(k)));
+         head += term;
+         abs_sum += abs(term);
+         zk *= z;
+      }
+      const T w = a + T(N);
+      cd g;
+      T gk = 1;
+      if (!lp_gamma_upper(cd(T(1)) - s, -w * ln_z, g, gk))
+      {
+         return false;
+      }
+      const cd integral = exp((s - T(1)) * log(-ln_z) - a * ln_z) * g;
+      abs_sum += abs(integral) * (std::max)(T(1), gk);
+      const cd pref = exp(T(N) * ln_z - s * log(w));
+      cd partial = head + integral + pref * T(0.5);
+      abs_sum += abs(pref) * T(0.5);
+      bool previous = false;
+      for (int k = 1; k <= max_j; ++k)
+      {
+         const int n = 2 * k - 1;
+         const cd b = cd(T(2 - 2 * k)) - s;
+         const W ratio = BOOST_MATH_NAMESPACE::bernoulli_b2n<W>(k, lp_policy()) / BOOST_MATH_NAMESPACE::factorial<W>(static_cast<unsigned>(2 * k), lp_policy());
+         const T bof = static_cast<T>(ratio);
+         // U(-n, b, x) w^(-n), x = -w ln z, with the powers of w shared among the factors
+         cd total(T(0)), lj(T(1));
+         T binom = 1, abs_u = 0;
+         for (int j = 0; j <= n; ++j)
+         {
+            cd rising(T(1));
+            for (int t = 0; t < n - j; ++t)
+            {
+               rising *= (b + T(j + t)) / w;
+            }
+            const cd q = binom * lj * rising;
+            total += q;
+            abs_u += abs(q);
+            lj *= ln_z;
+            binom = binom * T(n - j) / T(j + 1);
+         }
+         const cd term = -total * bof * pref;
+         if (!(BOOST_MATH_NAMESPACE::isfinite)(term.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(term.imag()))
+         {
+            return false;
+         }
+         partial += term;
+         abs_sum += abs_u * abs(bof * pref);
+         const T kappa = abs_sum / abs(partial);
+         if (!(BOOST_MATH_NAMESPACE::isfinite)(kappa) || eps * kappa > tol)
+         {
+            return false;
+         }
+         const bool ok = eps * kappa + abs(term) / abs(partial) <= tol;
+         if (ok && previous)
+         {
+            // the rounding of the powers and of the gamma function
+            const T factor = T(4) + abs(s) * (T(1) + abs(log(w))) + abs(w * ln_z);
+            const T est = eps * kappa * factor + abs(term) / abs(partial);
+            out = {partial, est, kappa, N + k, 7, true};
+            return est <= tol;
+         }
+         previous = ok;
+      }
+      return false;
+   }
+
+   static lp_result lp_euler_maclaurin(cd z, cd s, T a, T tol)
+   {
+      BOOST_MATH_STD_USING
+      const cd ln_z = log(z);
+      if (!(abs(z) <= T(6) && abs(ln_z) < T(6.2) && ln_z != cd(T(0)) && abs(s) <= T(60) && a >= T(0.1) && a <= T(30)))
+      {
+         return lp_fail();
+      }
+      // A truncation that is wrong with one N differs with another: two of them have to agree
+      static constexpr int steps[] = {10, 15, 20, 30, 40, 60};
+      lp_result found[6];
+      int count = 0;
+      for (const int N : steps)
+      {
+         lp_result r = lp_fail();
+         if (!lp_euler_maclaurin_n(z, s, a, ln_z, N, tol, r))
+         {
+            continue;
+         }
+         for (int i = 0; i < count; ++i)
+         {
+            if (abs(found[i].value - r.value) <= T(0.3) * tol * abs(found[i].value))
+            {
+               return found[i];
+            }
+         }
+         found[count++] = r;
+      }
+      return lp_fail();
+   }
+
+   // ---------------------------------------------------------------------------
    // The selector: Phi(z, s, a) with Re(a) > 0. inversion (a = 1) is tried for a real a only.
    // ---------------------------------------------------------------------------
    static lp_result lp_phi(cd z, cd s, cd a, T tol)
@@ -581,6 +761,10 @@ struct lerch_impl
             }
          }
       }
+      if (consider(lp_euler_maclaurin(z, s, a.real(), tol)))
+      {
+         return best;
+      }
       lp_result none = lp_fail();
       none.est = best.est;
       none.kappa = best.kappa;
@@ -611,8 +795,8 @@ struct lerch_impl
 inline const char* lp_branch_name(int b)
 {
    BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
-   static const char* names[] = {"none", "direct", "erdelyi", "mellin_barnes", "uniform_ml", "inversion", "inversion_general"};
-   return (b >= 0 && b <= 6) ? names[b] : "?";
+   static const char* names[] = {"none", "direct", "erdelyi", "mellin_barnes", "uniform_ml", "inversion", "inversion_general", "euler_maclaurin"};
+   return (b >= 0 && b <= 7) ? names[b] : "?";
 }
 
 // The type of the evaluation is the one of the policy (promote_float, promote_double); a type of more than 64 bits of
