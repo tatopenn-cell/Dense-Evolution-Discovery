@@ -34,9 +34,10 @@ jobs:
           xsltproc --stringparam boost.root . -o html/ boost/tools/boostbook/xsl/html.xsl math.docbook 2> xslt.log || (tail -20 xslt.log; exit 1)
           mkdir page
           cp quickbook.log page/
-          cp "$(grep -rl 'Lerch Transcendent and Polylogarithm</h' html | head -1)" page/lerch_phi.html
+          find html -name "*.html" | grep -iE "lerch|hurwitz"
+          cp "$(find html -name lerch_phi.html | head -1)" page/lerch_phi.html
           cp boost/doc/src/boostbook.css page/ 2>/dev/null || true
-          grep -o 'math_toolkit[./]zetas[./]hurwitz_zeta[^"]*' page/lerch_phi.html | head -3
+          grep -o "href=\"[^\"]*hurwitz[^\"]*\"" page/lerch_phi.html | head -3 || true
       - uses: actions/upload-artifact@v4
         with:
           name: lerch-phi-page
