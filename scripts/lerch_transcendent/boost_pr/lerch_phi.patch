@@ -24,10 +24,10 @@ index 9a35c4975..7b3e4683c 100644
  [@https://github.com/boostorg/math/issues/1211 1211].  `long double` is x87 on x86 and software emulated on
 diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
 new file mode 100644
-index 000000000..18937b4d8
+index 000000000..d8acab9d3
 --- /dev/null
 +++ b/doc/sf/lerch_phi.qbk
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,84 @@
 +[section:lerch_phi Lerch Transcendent and Polylogarithm]
 +
 +[h4 Synopsis]
@@ -103,6 +103,13 @@ index 000000000..18937b4d8
 +* for `abs(z) > 1`, the inversion formula that maps the point to two evaluations on the unit circle.
 +
 +A result is returned when its error estimate is within the tolerance.
++
++[h4 References]
++
++* A. Erdelyi, W. Magnus, F. Oberhettinger and F. G. Tricomi, /Higher Transcendental Functions/, vol. 1, McGraw-Hill, 1953,
++section 1.11: the definition, the branch cut and the expansion in `ln z`.
++* G. H. Hardy, /Ramanujan: Twelve Lectures on Subjects Suggested by His Life and Work/, Cambridge University Press, 1940,
++chapter XI: the residue device of the Mellin-Barnes integral.
 +
 +[endsect]
 diff --git a/include/boost/math/special_functions.hpp b/include/boost/math/special_functions.hpp
