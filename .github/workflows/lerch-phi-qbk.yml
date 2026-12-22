@@ -1,0 +1,43 @@
+name: lerch_phi quickbook page
+
+on:
+  push:
+    paths:
+      - .github/workflows/lerch-phi-qbk.yml
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Boost develop with the branch lerch-phi of Boost.Math
+        run: |
+          git clone -q --depth 1 -b develop https://github.com/boostorg/boost.git boost
+          cd boost
+          git submodule update -q --init --depth 1 --jobs 8
+          rm -rf libs/math
+          git clone -q --depth 1 -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xsltproc docbook-xsl docbook-xml > /dev/null
+      - name: Build quickbook
+        run: |
+          cd boost
+          ./bootstrap.sh > /dev/null
+          ./b2 -j4 tools/quickbook//quickbook > ../quickbook-build.log || (tail -50 ../quickbook-build.log; exit 1)
+          echo "QB=$(find $PWD/bin.v2 -type f -name quickbook -executable | head -1)" >> $GITHUB_ENV
+      - name: Render math.qbk
+        run: |
+          cd boost/libs/math/doc
+          $QB math.qbk --output-file=$GITHUB_WORKSPACE/math.xml -I $GITHUB_WORKSPACE/boost 2>&1 | tee $GITHUB_WORKSPACE/quickbook.log
+          cd $GITHUB_WORKSPACE
+          xsltproc --xinclude -o math.docbook boost/tools/boostbook/xsl/docbook.xsl math.xml
+          xsltproc --stringparam boost.root . -o html/ boost/tools/boostbook/xsl/html.xsl math.docbook 2> xslt.log || (tail -20 xslt.log; exit 1)
+          mkdir page
+          cp quickbook.log page/
+          cp "$(grep -rl 'Lerch Transcendent and Polylogarithm</h' html | head -1)" page/lerch_phi.html
+          cp boost/doc/src/boostbook.css page/ 2>/dev/null || true
+          grep -o 'math_toolkit[./]zetas[./]hurwitz_zeta[^"]*' page/lerch_phi.html | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lerch-phi-page
+          path: page
