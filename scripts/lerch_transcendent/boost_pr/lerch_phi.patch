@@ -88,6 +88,20 @@ index 000000000..fceb3eca2
 +A result is returned when its error estimate is within the tolerance.
 +
 +[endsect]
+diff --git a/include/boost/math/special_functions.hpp b/include/boost/math/special_functions.hpp
+index 73c833db9..610db135a 100644
+--- a/include/boost/math/special_functions.hpp
++++ b/include/boost/math/special_functions.hpp
+@@ -70,6 +70,9 @@
+ #include <boost/math/special_functions/struve.hpp>
+ #include <boost/math/special_functions/fresnel.hpp>
+ #include <boost/math/special_functions/complex_gamma.hpp>
++#ifndef BOOST_MATH_NO_CXX17_IF_CONSTEXPR
++#include <boost/math/special_functions/lerch_phi.hpp>
++#endif
+ #include <boost/math/special_functions/zeta.hpp>
+ #include <boost/math/special_functions/modf.hpp>
+ #include <boost/math/special_functions/round.hpp>
 diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 new file mode 100644
 index 000000000..900f7d5e0
@@ -1182,7 +1196,7 @@ index 000000000..67309c59c
 +
 +#endif
 diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
-index a81f62eab..7f68c0475 100644
+index bd72073aa..697feaa3b 100644
 --- a/test/Jamfile.v2
 +++ b/test/Jamfile.v2
 @@ -606,6 +606,7 @@ test-suite special_fun :
@@ -1193,10 +1207,10 @@ index a81f62eab..7f68c0475 100644
     [ run test_sinc.cpp /boost/test//boost_unit_test_framework pch_light ]
     [ run test_fibonacci.cpp ]
     [ run test_prime.cpp /boost/test//boost_unit_test_framework ]
-@@ -1792,6 +1793,7 @@ test-suite concepts :
-    [ run  compile_test/test_sf_ulp_incl.cpp compile_test_main  : : : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ run  compile_test/test_sf_zeta_incl.cpp compile_test_main  : : : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+@@ -1757,6 +1758,7 @@ test-suite concepts :
+    [ compile compile_test/test_dist_inverse_transform_sampler_incl.cpp : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
     [ compile compile_test/test_sf_hurwitz_zeta_incl.cpp : [ requires cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile compile_test/test_sf_hurwitz_zeta_real_mp_incl.cpp : [ requires cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
 +   [ compile compile_test/test_sf_lerch_phi_incl.cpp : [ requires cxx17_if_constexpr cxx17_structured_bindings ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
     [ compile  compile_test/test_sf_chebyshev_incl.cpp : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
     [ compile  compile_test/test_sf_chebyshev_transform_incl.cpp : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
