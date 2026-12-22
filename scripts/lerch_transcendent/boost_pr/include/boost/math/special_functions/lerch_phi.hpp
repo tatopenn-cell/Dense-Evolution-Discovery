@@ -101,6 +101,15 @@ struct lerch_impl
        policies::promote_float<false>,
        policies::promote_double<false>>::type;
 
+   // ln z with a relatively accurate real part near abs(z) = 1, where log(abs(z)) is not: ln z is raised to the power s - 1 and
+   // is small near z = 1.
+   static cd lp_log(cd z)
+   {
+      BOOST_MATH_STD_USING using std::log1p;
+      const T x = z.real(), y = z.imag();
+      return abs(z) < T(2) ? cd(T(0.5) * log1p((x - T(1)) * (x + T(1)) + y * y), atan2(y, x)) : log(z);
+   }
+
    static cd lp_nan() { return cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()); }
 
    static cd lp_tgamma(cd z)
@@ -170,7 +179,7 @@ struct lerch_impl
    {
       BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
       constexpr int max_k = 120;
-      const cd ln_z = log(z);
+      const cd ln_z = lp_log(z);
       if (abs(a * ln_z) > T(2.0) || abs(z - T(1.0)) > T(0.45))
       {
          return lp_fail();
@@ -401,7 +410,7 @@ struct lerch_impl
          shift_sub += term;
          shift_abs += abs(term);
       }
-      const cd ln_z = log(z);
+      const cd ln_z = lp_log(z);
       const cd one_minus_s = T(1.0) - s;
       if (abs(one_minus_s.imag()) < T(4096) * lp_eps_f() && one_minus_s.real() <= T(0.0) && abs(one_minus_s.real() - round(one_minus_s.real())) < T(4096) * lp_eps_f())
       {
@@ -420,13 +429,30 @@ struct lerch_impl
       const cd z_m = exp(cd(0, -2) * lp_pi_f() * a_red);
       const cd z_p = exp(cd(0, 2) * lp_pi_f() * a_red);
       cd w1, w2, l1, l2, t1, t2;
-      T sub_kappa = T(0.0), sub_est_a = T(0.0), sub_est_b = T(0.0);
+      T sub_kappa = T(0.0), sub_est_a = T(0.0), sub_est_b = T(0.0), kappa_a = T(0.0), kappa_b = T(0.0);
+      // For a real a, one of the two arguments has a real part near 0 when z is near the cut, and the contour integral has its
+      // singularity next to the path: Phi(z, s, w) = w^(-s) + z Phi(z, s, w + 1) moves it away. In single precision the
+      // integral does this itself.
+      const auto integral = [&](cd u, cd t, cd w) {
+         if (std::numeric_limits<T>::digits <= 24 || a.imag() != T(0.0) || !(w.real() < T(0.5)))
+         {
+            return lp_mellin_barnes(u, t, w);
+         }
+         lp_result r = lp_mellin_barnes(u, t, w + T(1.0));
+         if (r.ok)
+         {
+            const cd head = exp(-t * log(w)), value = head + u * r.value;
+            r.kappa = (abs(head) + abs(r.value) * r.kappa) / abs(value);
+            r.value = value;
+         }
+         return r;
+      };
       if (z.imag() >= 0)
       {
          w1 = ln_z / cd(0, 2 * lp_pi_f());
          w2 = T(1.0) - w1;
-         const lp_result R1 = lp_mellin_barnes(z_m, one_minus_s, w1);
-         const lp_result R2 = lp_mellin_barnes(z_p, one_minus_s, w2);
+         const lp_result R1 = integral(z_m, one_minus_s, w1);
+         const lp_result R2 = integral(z_p, one_minus_s, w2);
          if (!R1.ok || !R2.ok)
          {
             return lp_fail();
@@ -434,6 +460,8 @@ struct lerch_impl
          l1 = R1.value;
          l2 = R2.value;
          sub_kappa = std::max(R1.kappa, R2.kappa);
+         kappa_a = R1.kappa;
+         kappa_b = R2.kappa;
          sub_est_a = R1.est;
          sub_est_b = R2.est;
          t1 = pref * e_plus * l1;
@@ -443,8 +471,8 @@ struct lerch_impl
       {
          w1 = T(1.0) + ln_z / cd(0, 2 * lp_pi_f());
          w2 = T(1.0) - w1;
-         const lp_result R1 = lp_mellin_barnes(z_m, one_minus_s, w1);
-         const lp_result R2 = lp_mellin_barnes(z_p, one_minus_s, w2);
+         const lp_result R1 = integral(z_m, one_minus_s, w1);
+         const lp_result R2 = integral(z_p, one_minus_s, w2);
          if (!R1.ok || !R2.ok)
          {
             return lp_fail();
@@ -452,6 +480,8 @@ struct lerch_impl
          l1 = R1.value;
          l2 = R2.value;
          sub_kappa = std::max(R1.kappa, R2.kappa);
+         kappa_a = R1.kappa;
+         kappa_b = R2.kappa;
          sub_est_a = R1.est;
          sub_est_b = R2.est;
          t1 = pref * e_plus * z_m * l1;
@@ -477,9 +507,9 @@ struct lerch_impl
       {
          return lp_fail();
       }
-      // The estimate is a multiple of epsilon times the cancellation index; the factor 8 is a safety margin, and the errors of
-      // the two integrals are not added to it.
-      T est = lp_eps_f() * kappa * T(8.0);
+      // The estimate is a multiple of epsilon times the cancellation index, in which each of the two integrals counts with its
+      // own one; the factor 32 is the measured safety margin.
+      T est = lp_eps_f() * T(32.0) * (abs(inv_z_pow) * (abs(t1) * kappa_a + abs(t2) * kappa_b) + shift_abs) / abs(value);
       if (complex_a)
       {
          est += (abs(inv_z_pow) * (abs(t1) * sub_est_a + abs(t2) * sub_est_b)) / abs(value);
@@ -685,12 +715,14 @@ struct lerch_impl
          return {exp(-s * log(a)), lp_eps_f(), T(1.0), 1, 1, true};
       }
       lp_result best = lp_fail();
+      // In single precision and for large s the errors measured reach many times the estimate of a branch: a margin is asked there.
+      const T bar = std::numeric_limits<T>::digits <= 24 && abs(s) > T(20) ? tol / T(16) : tol;
       const auto consider = [&](const lp_result& r) {
          if (r.ok && r.est < best.est)
          {
             best = r;
          }
-         return r.ok && r.est <= tol;
+         return r.ok && r.est <= bar;
       };
       if (a.imag() != T(0.0))
       {
@@ -761,9 +793,10 @@ struct lerch_impl
             }
          }
       }
-      if (consider(lp_euler_maclaurin(z, s, a.real(), tol)))
+      const lp_result em = lp_euler_maclaurin(z, s, a.real(), tol);
+      if (em.ok && em.est <= tol)
       {
-         return best;
+         return em;
       }
       lp_result none = lp_fail();
       none.est = best.est;
