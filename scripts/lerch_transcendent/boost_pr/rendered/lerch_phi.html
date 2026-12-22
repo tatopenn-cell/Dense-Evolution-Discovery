@@ -93,6 +93,14 @@
         <span class="number">0</span></code> and <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span>
         <span class="special">&lt;=</span> <span class="number">1.2</span></code>.
       </p>
+<p>
+        The contour integral also refuses points close to the branch cut, <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">arg</span>
+        <span class="identifier">z</span><span class="special">)</span> <span class="special">&lt;</span> <span class="number">0.05</span></code>.
+        Such a point is answered only where another method applies, for example the
+        series for <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span> <span class="special">&lt;</span>
+        <span class="number">1</span></code> or the expansion for <code class="computeroutput"><span class="identifier">z</span></code> near 1; otherwise an evaluation error
+        is raised.
+      </p>
 <h5>
 <a name="math_toolkit.zetas.lerch_phi.h2"></a>
         <span class="phrase"><a name="math_toolkit.zetas.lerch_phi.accuracy"></a></span><a class="link" href="lerch_phi.html#math_toolkit.zetas.lerch_phi.accuracy">Accuracy</a>
