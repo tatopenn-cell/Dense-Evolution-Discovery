@@ -10,9 +10,21 @@ index d5918f297..31bc5ea2e 100644
  [endsect]
  
  [include sf/expint.qbk]
+diff --git a/doc/overview/roadmap.qbk b/doc/overview/roadmap.qbk
+index 9a35c4975..7b3e4683c 100644
+--- a/doc/overview/roadmap.qbk
++++ b/doc/overview/roadmap.qbk
+@@ -10,6 +10,7 @@ Recent issues on GitHub [@https://github.com/boostorg/math/issues?utf8=%E2%9C%93
+ 
+ [h4 Unreleased]
+ 
++* Add `lerch_phi` and `lerch_polylog`: the Lerch transcendent and the polylogarithm for complex `z` and `s`, see [@https://github.com/boostorg/math/issues/1731 1731].
+ * [*Breaking change:] `double` arguments are no longer promoted to `long double` internally by default
+ (`BOOST_MATH_PROMOTE_DOUBLE_POLICY` now defaults to `false` on all platforms), see
+ [@https://github.com/boostorg/math/issues/1211 1211].  `long double` is x87 on x86 and software emulated on
 diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
 new file mode 100644
-index 000000000..c451f6fee
+index 000000000..18937b4d8
 --- /dev/null
 +++ b/doc/sf/lerch_phi.qbk
 @@ -0,0 +1,77 @@
@@ -68,12 +80,12 @@ index 000000000..c451f6fee
 +
 +[h4 Accuracy]
 +
-+Against [@https://arblib.org Arb] on 360 points:
++Against [@https://arblib.org Arb] on 300 points with real `a`:
 +
 +[table
 +[[Type][Answered][Above the tolerance][Largest relative error]]
-+[[`double`][334][0][2.9e-12]]
-+[[80-bit `long double`][324][0][1.4e-13]]
++[[`double`][280][0][2.1e-12]]
++[[80-bit `long double`][269][0][1.8e-14]]
 +]
 +
 +`float` is computed in `float`, where the tolerance is about 1.7e-5. On 3000 random points with real `a` that were not used to
@@ -423,10 +435,10 @@ index 000000000..bf1824038
 +#endif
 diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
 new file mode 100644
-index 000000000..8868cad26
+index 000000000..f003edbcd
 --- /dev/null
 +++ b/include/boost/math/special_functions/lerch_phi.hpp
-@@ -0,0 +1,778 @@
+@@ -0,0 +1,779 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -485,7 +497,7 @@ index 000000000..8868cad26
 +
 +// The engine, for a real type T (float, double, or an x87 long double: see lerch_phi<T> below). Every tuned constant is
 +// either the one found for double, or scaled with the epsilon of T so that it is the same for double.
-+template <class C>
++template <class C, class Policy = policies::policy<>>
 +struct lerch_impl
 +{
 +   using cd = C;
@@ -511,9 +523,10 @@ index 000000000..8868cad26
 +      return {cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()), std::numeric_limits<T>::infinity(), std::numeric_limits<T>::infinity(), 0, 0, false};
 +   }
 +
-+   // The functions of Boost.Math are called with a policy that ignores errors, so that a failure gives a NaN and the branch
-+   // refuses instead of throwing.
-+   using lp_policy = policies::policy<
++   // The functions of Boost.Math are called with the policy of the caller, with the errors ignored (a failure gives a NaN and the
++   // branch refuses) and no promotion: the type of the evaluation was already chosen.
++   using lp_policy = typename policies::normalise<
++       Policy,
 +       policies::evaluation_error<policies::ignore_error>,
 +       policies::domain_error<policies::ignore_error>,
 +       policies::pole_error<policies::ignore_error>,
@@ -522,7 +535,7 @@ index 000000000..8868cad26
 +       policies::rounding_error<policies::ignore_error>,
 +       policies::indeterminate_result_error<policies::ignore_error>,
 +       policies::promote_float<false>,
-+       policies::promote_double<false>>;
++       policies::promote_double<false>>::type;
 +
 +   static cd lp_nan() { return cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()); }
 +
@@ -1120,7 +1133,7 @@ index 000000000..8868cad26
 +   {
 +      return bad;
 +   }
-+   const lp_result_t<CE> r = lerch_impl<CE>::lp_phi(CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), CE(static_cast<E>(s.real()), static_cast<E>(s.imag())),
++   const lp_result_t<CE> r = lerch_impl<CE, Policy>::lp_phi(CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), CE(static_cast<E>(s.real()), static_cast<E>(s.imag())),
 +                                                    CE(static_cast<E>(a.real()), static_cast<E>(a.imag())), lerch_default_tol<E>());
 +   if (!r.ok)
 +   {
@@ -1152,7 +1165,7 @@ index 000000000..8868cad26
 +   {
 +      return bad;
 +   }
-+   const lp_result_t<CE> r = lerch_impl<CE>::lp_polylog(CE(static_cast<E>(s.real()), static_cast<E>(s.imag())), CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), lerch_default_tol<E>());
++   const lp_result_t<CE> r = lerch_impl<CE, Policy>::lp_polylog(CE(static_cast<E>(s.real()), static_cast<E>(s.imag())), CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), lerch_default_tol<E>());
 +   if (!r.ok)
 +   {
 +      return lerch_raise<T>(3, function, pol);
@@ -1205,6 +1218,125 @@ index 000000000..8868cad26
 +BOOST_MATH_NAMESPACE_END
 +
 +#endif
+diff --git a/reporting/performance/lerch_phi_performance.cpp b/reporting/performance/lerch_phi_performance.cpp
+new file mode 100644
+index 000000000..5bde1f117
+--- /dev/null
++++ b/reporting/performance/lerch_phi_performance.cpp
+@@ -0,0 +1,113 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++// Google Benchmark of boost::math::lerch_phi and lerch_polylog for float (without promotion), double and long double. The inputs of
++// every benchmark are drawn once, outside of the timed loop (256 points, a fixed seed), and the loop cycles through them. The counter
++// "answered" is the share of the points on which the function returns a value.
++//
++//   inside      abs(z) in [0.05, 0.9], a in [0.1, 20]
++//   near_one    abs(z - 1) in [0.01, 0.4], a in [0.2, 4]
++//   circle      abs(z) in [0.95, 1.05], a in [0.2, 10]
++//   outside     abs(z) in [1.2, 4], a in [0.2, 10]
++//   large_a     abs(z) in [0.3, 3], a in [250, 2000]
++//   large_s     abs(z) in [0.3, 1.1], Re s in [2, 25], Im s in [10, 25]
++//   polylog     lerch_polylog(s, z), abs(z) in [0.05, 4]
++//
++// Elsewhere s is uniform in [-4, 8] x [-8, 8].
++//
++// Build: g++ -std=c++17 -O3 -I<boost> lerch_phi_performance.cpp -lbenchmark -lpthread
++
++#include <benchmark/benchmark.h>
++#include <cmath>
++#include <complex>
++#include <cstddef>
++#include <random>
++#include <string>
++#include <vector>
++#include <boost/math/special_functions/fpclassify.hpp>
++#include <boost/math/special_functions/lerch_phi.hpp>
++
++namespace {
++
++using ignore_all = boost::math::policies::policy<boost::math::policies::promote_float<false>,
++                                                 boost::math::policies::domain_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::overflow_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::underflow_error<boost::math::policies::ignore_error>>;
++
++enum domain { inside, near_one, circle, outside, large_a, large_s, polylog };
++
++constexpr std::size_t count = 256;
++
++double uniform(std::mt19937_64& g, double lo, double hi) { return std::uniform_real_distribution<double>(lo, hi)(g); }
++double log_uniform(std::mt19937_64& g, double lo, double hi) { return std::exp(uniform(g, std::log(lo), std::log(hi))); }
++
++template <class T>
++struct point
++{
++   std::complex<T> z, s;
++   T a;
++};
++
++template <class T>
++std::vector<point<T>> make_inputs(int d)
++{
++   std::mt19937_64 g(20261222u + static_cast<unsigned>(d));
++   std::vector<point<T>> in;
++   for (std::size_t i = 0; i < count; ++i)
++   {
++      const double r_lo[] = {0.05, 0.01, 0.95, 1.2, 0.3, 0.3, 0.05}, r_hi[] = {0.9, 0.4, 1.05, 4, 3, 1.1, 4};
++      const double a_lo[] = {0.1, 0.2, 0.2, 0.2, 250, 0.5, 1}, a_hi[] = {20, 4, 10, 10, 2000, 5, 1};
++      std::complex<double> z = std::polar(log_uniform(g, r_lo[d], r_hi[d]), uniform(g, -3.14159265358979, 3.14159265358979));
++      if (d == near_one)
++      {
++         z += 1.0;
++      }
++      const double sr = d == large_s ? uniform(g, 2, 25) : uniform(g, -4, 8);
++      const double si = d == large_s ? uniform(g, 10, 25) : uniform(g, -8, 8);
++      const double a = d == polylog ? 1.0 : log_uniform(g, a_lo[d], a_hi[d]);
++      in.push_back({std::complex<T>(static_cast<T>(z.real()), static_cast<T>(z.imag())), std::complex<T>(static_cast<T>(sr), static_cast<T>(si)), static_cast<T>(a)});
++   }
++   return in;
++}
++
++template <class T>
++void lerch(benchmark::State& state, int d)
++{
++   const auto in = make_inputs<T>(d);
++   std::size_t i = 0, answered = 0, total = 0;
++   for (auto _ : state)
++   {
++      std::complex<T> v = d == polylog ? boost::math::lerch_polylog(in[i].s, in[i].z, ignore_all()) : boost::math::lerch_phi(in[i].z, in[i].s, in[i].a, ignore_all());
++      benchmark::DoNotOptimize(v);
++      answered += (boost::math::isfinite)(v.real()) ? 1 : 0;
++      ++total;
++      i = (i + 1) % count;
++   }
++   state.counters["answered"] = static_cast<double>(answered) / static_cast<double>(total);
++}
++
++template <class T>
++void register_type(const std::string& type)
++{
++   const char* names[] = {"inside", "near_one", "circle", "outside", "large_a", "large_s", "polylog"};
++   for (int d = inside; d <= polylog; ++d)
++   {
++      benchmark::RegisterBenchmark((type + "/" + names[d]).c_str(), lerch<T>, d)->Unit(benchmark::kMicrosecond);
++   }
++}
++
++} // namespace
++
++int main(int argc, char** argv)
++{
++   register_type<float>("float");
++   register_type<double>("double");
++   register_type<long double>("long_double");
++   benchmark::Initialize(&argc, argv);
++   benchmark::RunSpecifiedBenchmarks();
++   benchmark::Shutdown();
++   return 0;
++}
 diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
 index bd72073aa..697feaa3b 100644
 --- a/test/Jamfile.v2
