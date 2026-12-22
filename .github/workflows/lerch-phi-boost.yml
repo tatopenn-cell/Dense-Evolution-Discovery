@@ -25,6 +25,13 @@ jobs:
           git submodule update -q --init --depth 1 --jobs 8
           rm -rf libs/math
           git clone -q --depth 1 -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+      - uses: actions/checkout@v4
+        with:
+          path: discovery
+      - name: Overlay the files of boost_pr
+        shell: bash
+        run: |
+          for d in include test doc; do cp -r discovery/scripts/lerch_transcendent/boost_pr/$d/. boost/libs/math/$d/; done
       - name: Build and run (Windows)
         if: runner.os == 'Windows'
         shell: cmd

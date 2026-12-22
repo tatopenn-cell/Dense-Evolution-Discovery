@@ -1,0 +1,33 @@
+name: lerch_phi benchmark
+
+on:
+  push:
+    paths:
+      - .github/workflows/lerch-phi-bench.yml
+      - scripts/lerch_transcendent/boost_pr/reporting/**
+  workflow_dispatch:
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: discovery
+      - name: Boost develop with the branch lerch-phi and the files of boost_pr
+        run: |
+          git clone -q --depth 1 -b develop https://github.com/boostorg/boost.git boost
+          cd boost
+          git submodule update -q --init --depth 1 --jobs 8
+          rm -rf libs/math
+          git clone -q --depth 1 -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+          for d in include test doc reporting; do cp -r ../discovery/scripts/lerch_transcendent/boost_pr/$d/. libs/math/$d/; done
+          ./bootstrap.sh > /dev/null
+          ./b2 headers > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libbenchmark-dev > /dev/null
+      - name: Build and run
+        run: |
+          g++ -std=c++17 -O3 -DNDEBUG -Iboost boost/libs/math/reporting/performance/lerch_phi_performance.cpp -lbenchmark -lpthread -o bench
+          g++ --version | head -1
+          ./bench --benchmark_min_time=0.5s
