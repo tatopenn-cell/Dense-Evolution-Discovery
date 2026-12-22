@@ -1,0 +1,229 @@
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Lerch Transcendent and Polylogarithm</title>
+<link rel="stylesheet" href="../../boostbook.css" type="text/css">
+<meta name="generator" content="DocBook XSL Stylesheets Vsnapshot">
+<link rel="home" href="../../index.html" title="Math Toolkit 4.2.1">
+<link rel="up" href="../zetas.html" title="Zeta Functions">
+<link rel="prev" href="hurwitz_zeta.html" title="Hurwitz Zeta Function">
+<link rel="next" href="../expint.html" title="Exponential Integrals">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body bgcolor="white" text="black" link="#0000FF" vlink="#840084" alink="#0000FF">
+<div class="spirit-nav">
+<a accesskey="p" href="hurwitz_zeta.html"><img src="../../images/prev.png" alt="Prev"></a><a accesskey="u" href="../zetas.html"><img src="../../images/up.png" alt="Up"></a><a accesskey="h" href="../../index.html"><img src="../../images/home.png" alt="Home"></a><a accesskey="n" href="../expint.html"><img src="../../images/next.png" alt="Next"></a>
+</div>
+<div class="section">
+<div class="titlepage"><div><div><h3 class="title">
+<a name="math_toolkit.zetas.lerch_phi"></a><a class="link" href="lerch_phi.html" title="Lerch Transcendent and Polylogarithm">Lerch Transcendent and
+      Polylogarithm</a>
+</h3></div></div></div>
+<h5>
+<a name="math_toolkit.zetas.lerch_phi.h0"></a>
+        <span class="phrase"><a name="math_toolkit.zetas.lerch_phi.synopsis"></a></span><a class="link" href="lerch_phi.html#math_toolkit.zetas.lerch_phi.synopsis">Synopsis</a>
+      </h5>
+<pre class="programlisting"><span class="preprocessor">#include</span> <span class="special">&lt;</span><span class="identifier">boost</span><span class="special">/</span><span class="identifier">math</span><span class="special">/</span><span class="identifier">special_functions</span><span class="special">/</span><span class="identifier">lerch_phi</span><span class="special">.</span><span class="identifier">hpp</span><span class="special">&gt;</span>
+</pre>
+<pre class="programlisting"><span class="keyword">namespace</span> <span class="identifier">boost</span><span class="special">{</span> <span class="keyword">namespace</span> <span class="identifier">math</span><span class="special">{</span>
+
+<span class="keyword">template</span> <span class="special">&lt;</span><span class="keyword">class</span> <span class="identifier">T</span><span class="special">&gt;</span>
+<span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;</span> <span class="identifier">lerch_phi</span><span class="special">(</span><span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">z</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">s</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">T</span><span class="special">&amp;</span> <span class="identifier">a</span><span class="special">);</span>
+
+<span class="keyword">template</span> <span class="special">&lt;</span><span class="keyword">class</span> <span class="identifier">T</span><span class="special">,</span> <span class="keyword">class</span> <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">Policy</a><span class="special">&gt;</span>
+<span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;</span> <span class="identifier">lerch_phi</span><span class="special">(</span><span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">z</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">s</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">T</span><span class="special">&amp;</span> <span class="identifier">a</span><span class="special">,</span> <span class="keyword">const</span> <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">Policy</a><span class="special">&amp;);</span>
+
+<span class="keyword">template</span> <span class="special">&lt;</span><span class="keyword">class</span> <span class="identifier">T</span><span class="special">&gt;</span>
+<span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;</span> <span class="identifier">lerch_polylog</span><span class="special">(</span><span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">s</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">z</span><span class="special">);</span>
+
+<span class="keyword">template</span> <span class="special">&lt;</span><span class="keyword">class</span> <span class="identifier">T</span><span class="special">,</span> <span class="keyword">class</span> <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">Policy</a><span class="special">&gt;</span>
+<span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;</span> <span class="identifier">lerch_polylog</span><span class="special">(</span><span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">s</span><span class="special">,</span> <span class="keyword">const</span> <span class="identifier">std</span><span class="special">::</span><span class="identifier">complex</span><span class="special">&lt;</span><span class="identifier">T</span><span class="special">&gt;&amp;</span> <span class="identifier">z</span><span class="special">,</span> <span class="keyword">const</span> <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">Policy</a><span class="special">&amp;);</span>
+
+<span class="special">}}</span> <span class="comment">// namespaces</span>
+</pre>
+<p>
+        <code class="computeroutput"><span class="identifier">T</span></code> is <code class="computeroutput"><span class="keyword">float</span></code>,
+        <code class="computeroutput"><span class="keyword">double</span></code> or <code class="computeroutput"><span class="keyword">long</span>
+        <span class="keyword">double</span></code>. <code class="computeroutput"><span class="keyword">float</span></code>
+        is evaluated in <code class="computeroutput"><span class="keyword">double</span></code> and rounded.
+        The header requires C++17.
+      </p>
+<p>
+        The final <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">Policy</a> argument is optional and can
+        be used to control the behaviour of the function: how it handles errors,
+        what level of precision to use etc. Refer to the <a class="link" href="../../policy.html" title="Chapter 23. Policies: Controlling Precision, Error Handling etc">policy
+        documentation for more details</a>.
+      </p>
+<h5>
+<a name="math_toolkit.zetas.lerch_phi.h1"></a>
+        <span class="phrase"><a name="math_toolkit.zetas.lerch_phi.description"></a></span><a class="link" href="lerch_phi.html#math_toolkit.zetas.lerch_phi.description">Description</a>
+      </h5>
+<p>
+        The Lerch transcendent
+      </p>
+<div class="blockquote"><blockquote class="blockquote"><p>
+          <span class="serif_italic">Phi(z, s, a) = sum_{k &gt;= 0} z^k (a + k)^(-s)</span>
+        </p></blockquote></div>
+<p>
+        for complex <code class="computeroutput"><span class="identifier">z</span></code> and <code class="computeroutput"><span class="identifier">s</span></code> and real <code class="computeroutput"><span class="identifier">a</span>
+        <span class="special">&gt;</span> <span class="number">0</span></code>,
+        continued analytically off the unit disc with a branch cut on the real <code class="computeroutput"><span class="identifier">z</span> <span class="special">&gt;=</span> <span class="number">1</span></code>, and the polylogarithm <code class="computeroutput"><span class="identifier">Li_s</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span>
+        <span class="special">=</span> <span class="identifier">z</span> <span class="identifier">Phi</span><span class="special">(</span><span class="identifier">z</span><span class="special">,</span> <span class="identifier">s</span><span class="special">,</span>
+        <span class="number">1</span><span class="special">)</span></code>.
+      </p>
+<p>
+        A domain error is raised for arguments that are not finite, for <code class="computeroutput"><span class="identifier">a</span> <span class="special">&lt;=</span> <span class="number">0</span></code> and for a real <code class="computeroutput"><span class="identifier">z</span>
+        <span class="special">&gt;=</span> <span class="number">1</span></code>;
+        this includes <code class="computeroutput"><span class="identifier">Li_s</span><span class="special">(</span><span class="number">1</span><span class="special">)</span></code> for <code class="computeroutput"><span class="identifier">Re</span> <span class="identifier">s</span> <span class="special">&gt;</span> <span class="number">1</span></code>, which
+        is <code class="computeroutput"><span class="identifier">zeta</span><span class="special">(</span><span class="identifier">s</span><span class="special">)</span></code>. An
+        overflow or underflow error is raised when the value is outside the range
+        of <code class="computeroutput"><span class="identifier">T</span></code>.
+      </p>
+<p>
+        The function does not answer everywhere: it raises an evaluation error at
+        a point where none of its methods reaches the relative tolerance 0.25 ε<sup>0.6</sup> (about
+        1e-10 for <code class="computeroutput"><span class="keyword">double</span></code>, 1e-12 for
+        an 80-bit <code class="computeroutput"><span class="keyword">long</span> <span class="keyword">double</span></code>).
+        In particular <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">s</span><span class="special">)</span> <span class="special">&gt;</span>
+        <span class="number">40</span></code> is refused by the contour integral,
+        and so is <code class="computeroutput"><span class="number">15</span> <span class="special">&lt;</span>
+        <span class="identifier">abs</span><span class="special">(</span><span class="identifier">s</span><span class="special">)</span> <span class="special">&lt;=</span>
+        <span class="number">40</span></code> unless <code class="computeroutput"><span class="identifier">Re</span>
+        <span class="identifier">s</span> <span class="special">&gt;</span>
+        <span class="number">0</span></code> and <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span>
+        <span class="special">&lt;=</span> <span class="number">1.2</span></code>.
+      </p>
+<h5>
+<a name="math_toolkit.zetas.lerch_phi.h2"></a>
+        <span class="phrase"><a name="math_toolkit.zetas.lerch_phi.accuracy"></a></span><a class="link" href="lerch_phi.html#math_toolkit.zetas.lerch_phi.accuracy">Accuracy</a>
+      </h5>
+<p>
+        Against <a href="https://arblib.org" target="_top">Arb</a> on 360 points:
+      </p>
+<div class="informaltable"><table class="table">
+<colgroup>
+<col>
+<col>
+<col>
+<col>
+</colgroup>
+<thead><tr>
+<th>
+                <p>
+                  Type
+                </p>
+              </th>
+<th>
+                <p>
+                  Answered
+                </p>
+              </th>
+<th>
+                <p>
+                  Above the tolerance
+                </p>
+              </th>
+<th>
+                <p>
+                  Largest relative error
+                </p>
+              </th>
+</tr></thead>
+<tbody>
+<tr>
+<td>
+                <p>
+                  <code class="computeroutput"><span class="keyword">double</span></code>
+                </p>
+              </td>
+<td>
+                <p>
+                  334
+                </p>
+              </td>
+<td>
+                <p>
+                  0
+                </p>
+              </td>
+<td>
+                <p>
+                  2.9e-12
+                </p>
+              </td>
+</tr>
+<tr>
+<td>
+                <p>
+                  80-bit <code class="computeroutput"><span class="keyword">long</span> <span class="keyword">double</span></code>
+                </p>
+              </td>
+<td>
+                <p>
+                  324
+                </p>
+              </td>
+<td>
+                <p>
+                  0
+                </p>
+              </td>
+<td>
+                <p>
+                  1.4e-13
+                </p>
+              </td>
+</tr>
+</tbody>
+</table></div>
+<h5>
+<a name="math_toolkit.zetas.lerch_phi.h3"></a>
+        <span class="phrase"><a name="math_toolkit.zetas.lerch_phi.implementation"></a></span><a class="link" href="lerch_phi.html#math_toolkit.zetas.lerch_phi.implementation">Implementation</a>
+      </h5>
+<p>
+        The function chooses between:
+      </p>
+<div class="itemizedlist"><ul class="itemizedlist" style="list-style-type: disc; ">
+<li class="listitem">
+            the defining series, for <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span> <span class="special">&lt;</span> <span class="number">1</span></code>;
+          </li>
+<li class="listitem">
+            an expansion in <code class="computeroutput"><span class="identifier">ln</span> <span class="identifier">z</span></code>
+            with <a class="link" href="hurwitz_zeta.html" title="Hurwitz Zeta Function">Hurwitz zeta</a>
+            coefficients, for <code class="computeroutput"><span class="identifier">z</span></code> near
+            1;
+          </li>
+<li class="listitem">
+            a uniform expansion for large <code class="computeroutput"><span class="identifier">a</span></code>
+            (<code class="computeroutput"><span class="identifier">a</span> <span class="special">&gt;=</span>
+            <span class="number">250</span></code> and <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">s</span><span class="special">)</span> <span class="special">&lt;=</span> <span class="identifier">a</span> <span class="special">/</span> <span class="number">4</span></code>);
+          </li>
+<li class="listitem">
+            a Mellin-Barnes contour integral with 64-point Gauss-Legendre panels,
+            checked on a finer grid;
+          </li>
+<li class="listitem">
+            for <code class="computeroutput"><span class="identifier">abs</span><span class="special">(</span><span class="identifier">z</span><span class="special">)</span> <span class="special">&gt;</span> <span class="number">1</span></code>,
+            the inversion formula that maps the point to two evaluations on the unit
+            circle.
+          </li>
+</ul></div>
+<p>
+        A result is returned when its error estimate is within the tolerance.
+      </p>
+</div>
+<div class="copyright-footer">Copyright © 2006-2021 Nikhar Agrawal, Anton Bikineev, Matthew Borland,
+      Paul A. Bristow, Marco Guazzone, Christopher Kormanyos, Hubert Holin, Bruno
+      Lalande, John Maddock, Evan Miller, Jeremy Murphy, Matthew Pulver, Johan Råde,
+      Gautam Sewani, Benjamin Sobotta, Nicholas Thompson, Thijs van den Berg, Daryle
+      Walker, Xiaogang Zhang, and Maksym Zhelyeznyakov<p>
+        Distributed under the Boost Software License, Version 1.0. (See accompanying
+        file LICENSE_1_0.txt or copy at <a href="http://www.boost.org/LICENSE_1_0.txt" target="_top">http://www.boost.org/LICENSE_1_0.txt</a>)
+      </p>
+</div>
+<hr>
+<div class="spirit-nav">
+<a accesskey="p" href="hurwitz_zeta.html"><img src="../../images/prev.png" alt="Prev"></a><a accesskey="u" href="../zetas.html"><img src="../../images/up.png" alt="Up"></a><a accesskey="h" href="../../index.html"><img src="../../images/home.png" alt="Home"></a><a accesskey="n" href="../expint.html"><img src="../../images/next.png" alt="Next"></a>
+</div>
+</body>
+</html>
