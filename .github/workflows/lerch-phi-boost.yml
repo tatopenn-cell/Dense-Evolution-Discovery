@@ -1,0 +1,44 @@
+name: lerch_phi in Boost.Math
+
+on:
+  push:
+    paths:
+      - scripts/lerch_transcendent/boost_pr/**
+      - .github/workflows/lerch-phi-boost.yml
+  workflow_dispatch:
+
+jobs:
+  b2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, toolset: msvc, cxxstd: "17,20" }
+          - { os: ubuntu-latest, toolset: gcc, cxxstd: "17,20" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Boost develop with the branch lerch-phi of Boost.Math
+        shell: bash
+        run: |
+          git clone -q --depth 1 -b develop https://github.com/boostorg/boost.git boost
+          cd boost
+          git submodule update -q --init --depth 1 --jobs 8
+          rm -rf libs/math
+          git clone -q --depth 1 -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+      - name: Build and run (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cd boost
+          call bootstrap.bat
+          b2 headers
+          cd libs\math\test
+          ..\..\..\b2 toolset=${{ matrix.toolset }} cxxstd=${{ matrix.cxxstd }} address-model=64 test_lerch_phi test_sf_lerch_phi_incl
+      - name: Build and run (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cd boost
+          ./bootstrap.sh
+          ./b2 headers
+          cd libs/math/test
+          ../../../b2 toolset=${{ matrix.toolset }} cxxstd=${{ matrix.cxxstd }} test_lerch_phi test_sf_lerch_phi_incl

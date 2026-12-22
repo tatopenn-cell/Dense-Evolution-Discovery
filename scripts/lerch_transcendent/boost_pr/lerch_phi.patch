@@ -1,0 +1,1614 @@
+diff --git a/doc/math.qbk b/doc/math.qbk
+index d5918f297..31bc5ea2e 100644
+--- a/doc/math.qbk
++++ b/doc/math.qbk
+@@ -717,6 +717,7 @@ and as a CD ISBN 0-9504833-2-X  978-0-9504833-2-0, Classification 519.2-dc22.
+ [section:zetas Zeta Functions]
+ [include sf/zeta.qbk]
+ [include sf/hurwitz_zeta.qbk]
++[include sf/lerch_phi.qbk]
+ [endsect]
+ 
+ [include sf/expint.qbk]
+diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
+new file mode 100644
+index 000000000..e41dea895
+--- /dev/null
++++ b/doc/sf/lerch_phi.qbk
+@@ -0,0 +1,69 @@
++[section:lerch_phi Lerch Transcendent and Polylogarithm]
++
++[h4 Synopsis]
++
++``
++#include <boost/math/special_functions/lerch_phi.hpp>
++``
++
++   namespace boost{ namespace math{
++
++   template <class T>
++   std::complex<T> lerch_phi(const std::complex<T>& z, const std::complex<T>& s, const T& a);
++
++   template <class T, class ``__Policy``>
++   std::complex<T> lerch_phi(const std::complex<T>& z, const std::complex<T>& s, const T& a, const ``__Policy``&);
++
++   template <class T>
++   std::complex<T> lerch_polylog(const std::complex<T>& s, const std::complex<T>& z);
++
++   template <class T, class ``__Policy``>
++   std::complex<T> lerch_polylog(const std::complex<T>& s, const std::complex<T>& z, const ``__Policy``&);
++
++   }} // namespaces
++
++`T` is `float`, `double` or `long double`. `float` is evaluated in `double` and rounded. The header requires C++17.
++
++[optional_policy]
++
++[h4 Description]
++
++The Lerch transcendent
++
++[expression Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s)]
++
++for complex `z` and `s` and real `a > 0`, continued analytically off the unit disc with a branch cut on the real `z >= 1`,
++and the polylogarithm `Li_s(z) = z Phi(z, s, 1)`.
++
++A domain error is raised for arguments that are not finite, for `a <= 0` and for a real `z >= 1`; this includes
++`Li_s(1)` for `Re s > 1`, which is `zeta(s)`. An overflow or underflow error is raised when the value is outside
++the range of `T`.
++
++The function does not answer everywhere: it raises an evaluation error at a point where none of its methods reaches
++the relative tolerance 0.25 [epsilon][super 0.6] (about 1e-10 for `double`, 1e-12 for an 80-bit `long double`).
++In particular `abs(s) > 40` is refused by the contour integral, and so is `15 < abs(s) <= 40` unless `Re s > 0`
++and `abs(z) <= 1.2`.
++
++[h4 Accuracy]
++
++Against [@https://arblib.org Arb] on 360 points:
++
++[table
++[[Type][Answered][Above the tolerance][Largest relative error]]
++[[`double`][334][0][2.9e-12]]
++[[80-bit `long double`][324][0][1.4e-13]]
++]
++
++[h4 Implementation]
++
++The function chooses between:
++
++* the defining series, for `abs(z) < 1`;
++* an expansion in `ln z` with [link math_toolkit.zetas.hurwitz_zeta Hurwitz zeta] coefficients, for `z` near 1;
++* a uniform expansion for large `a` (`a >= 250` and `abs(s) <= a / 4`);
++* a Mellin-Barnes contour integral with 64-point Gauss-Legendre panels, checked on a finer grid;
++* for `abs(z) > 1`, the inversion formula that maps the point to two evaluations on the unit circle.
++
++A result is returned when its error estimate is within the tolerance.
++
++[endsect]
+diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
+new file mode 100644
+index 000000000..0a31ca1f0
+--- /dev/null
++++ b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
+@@ -0,0 +1,340 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++// Phi(z, s, a) = sum_{k>=0} z^k (a+k)^(-s), for complex z with z not a real number >= 1 (the branch cut), complex
++// a with Re(a) > 0, complex s, in plain double. Written and tuned for the corona abs(z) in [0.72, 0.99] (where
++// the direct series needs too many terms and Hasse's series has not yet taken over); also checked on abs(z) in
++// [1.01, 3.0] (outside the unit circle, up to the branch cut) and right around abs(z) = 1 itself, with the same
++// formula and the same code, no change needed beyond the exponent cutoff below and (for complex a, 17 December
++// 2026) using Re(a) for the contour abscissa c and abs(a) in the tail-cutoff formula, in place of a itself.
++//
++// A Mellin-Barnes contour integral representation (kernel 1/sin(pi u)), inspired by the residue device Hardy uses
++// in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and not previously
++// written for the Lerch transcendent as far as this file's author knows; adapted and recalibrated here:
++//
++//    Phi(z, s, a) = -(1/(2 pi i)) int_{c - i inf}^{c + i inf} (-z)^u (a + u)^(-s) / sin(pi u) du,  -min(1, a) < c < 0,
++//
++// 1/sin(pi u) has a simple pole at every integer u = k with residue (-1)^k/pi; closing the contour to the right
++// (valid for abs(arg(-z)) < pi, i.e. z not on the positive real axis, and abs(z) < 1 so the series the poles sum to
++// converges) picks up exactly the terms (-1)^k (-z)^k (a+k)^(-s) / pi = z^k (a+k)^(-s) / pi, k = 0, 1, 2, ...; the
++// prefactor is fixed by matching the sum, not re-derived from the classical pi/sin(pi s) form (checked against
++// mpmath.lerchphi, not re-derived symbolically here). The integral itself is not limited to abs(z) < 1: closing
++// the contour to sum residues needs it, but the contour integral converges for any z off the branch cut, which is
++// how it still gives the right answer for abs(z) >= 1 (checked against mpmath, not re-derived symbolically).
++//
++// The integrand decays like exp(-pi abs(Im u)) along the contour but its exact rate also depends on abs(s) and
++// arg(-z) (how fast (a+u)^(-s) and (-z)^u move away from 1), so a fixed node count and a fixed cutoff both
++// found by a review (17 December 2026) to be too coarse in places - a fixed step of 10 units between panels can
++// resonate with the integrand's own oscillation at specific panel counts (confirmed: 16 and 32 panels can be exact
++// to machine precision at a point where 21 panels is wrong by 8e-8, with kappa unchanged - not a cancellation
++// error, an aliasing one), and the cutoff found for Im(s) = 0 is too short once Im(s) grows (the tail of (a+u)^(-s)
++// is scaled by exp(Im(s) arg(a+u)), which the original 45/margin bound did not account for). Both are fixed below;
++// a nested-grid check (the same integral at twice the panel count) catches what is left and refuses rather than
++// returning a confident wrong answer.
++//
++// A second review (17 December 2026, extending the domain to abs(z) >= 1) found the per-sample exponent cutoff
++// of -55 (meant only to dodge overflow when exp(e) would be astronomically large) silently drops terms of order
++// exp(-55) ~ 1.9e-24 as if they were exactly zero; that is negligible against a Phi of order 1 but not against a
++// Phi that is itself only ~1e-14 (as happens for some abs(z) >= 1, large-a points), where the dropped terms are a
++// relative error of ~1e-24 / 1e-14 = 1e-10 - exactly the size of the one wrong point this review started from.
++// Lowering the cutoff to -300 (still far above the double underflow floor near -745) removed it: the same point
++// went from 9.9e-11 relative error to 5.1e-15. Confirmed this is the whole story by replicating the identical
++// discretized sum in 30-digit arithmetic: it reproduces the double answer to 1e-10 relative with the old cutoff
++// and matches mpmath.lerchphi to 1e-15 with the new one, at every panel count and step tried (so it is not a
++// quadrature or resonance issue, and the nested-grid check above cannot catch it either, since both grids share
++// the same cutoff and agree with each other while both being equally wrong).
++
++#ifndef BOOST_MATH_SPECIAL_FUNCTIONS_DETAIL_LERCH_MELLIN_BARNES_HPP
++#define BOOST_MATH_SPECIAL_FUNCTIONS_DETAIL_LERCH_MELLIN_BARNES_HPP
++
++#include <cmath>
++#include <complex>
++#include <cstddef>
++#include <limits>
++#include <type_traits>
++
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/quadrature/gauss.hpp>
++#include <boost/math/tools/config.hpp>
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/quadrature/gauss.hpp>
++
++BOOST_MATH_NAMESPACE_BEGIN namespace detail {
++
++// Constants that depend on the real type T. The values for double are the ones this file was calibrated with; for another
++// T they are scaled with the epsilon of T (the exponent cutoffs with the range of T), keeping the double values.
++// pi to the precision of T: from Boost.Math (any T) when it is there, from a literal (up to long double) otherwise.
++template <class T> inline T mb_pi()
++{
++   return constants::pi<T>();
++}
++template <class T> inline const T& mb_exp_lo()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const T v = T(0.4235) * log((std::numeric_limits<T>::min)()); return v;
++}  // -300 for double
++template <class T> inline const T& mb_exp_hi()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const T v = T(0.9158) * log((std::numeric_limits<T>::max)()); return v;
++}  //  650 for double
++template <class T> inline const T& mb_digits_ratio()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const T v = log(std::numeric_limits<T>::epsilon()) / log(static_cast<T>(2.220446049250313e-16L)); return v;
++} // 1 for double
++template <class T> inline const T& mb_tail_switch()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const T v = T(0.97) * (-log(std::numeric_limits<T>::epsilon())); return v;
++}  // 35 for double
++template <class T> inline const T& mb_cut()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const T v = T(55) * mb_digits_ratio<T>(); return v;
++}  // the 55 of y_lim: exp(-55) ~ eps^1.5
++// The default tolerance: 0.25 eps^0.6 (1.03e-10 for double, which was 1e-10 before it depended on T).
++template <class T> inline T lerch_default_tol()
++{
++   using std::pow;
++   return T(0.25) * pow(std::numeric_limits<T>::epsilon(), T(0.6));
++}
++
++template <class C>
++inline C mb_integrand(const C& u, const C& s, const C& a, const C& ln_neg_z, const typename C::value_type& c)
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   using cd = C;
++   using T = typename C::value_type;
++   const T pi_y = mb_pi<T>() * u.imag();
++   if (pi_y > mb_tail_switch<T>())
++   {
++      const cd e = u * ln_neg_z - s * log(a + u) + cd(T(0.0), mb_pi<T>() * c) - pi_y;
++      if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
++      return cd(T(0.0), -T(2.0)) * exp(e);
++   }
++   if (pi_y < -mb_tail_switch<T>())
++   {
++      const cd e = u * ln_neg_z - s * log(a + u) - cd(T(0.0), mb_pi<T>() * c) + pi_y;
++      if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
++      return cd(T(0.0), T(2.0)) * exp(e);
++   }
++   const cd e = u * ln_neg_z - s * log(a + u);
++   if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
++   return exp(e) / sin(mb_pi<T>() * u);
++}
++
++// The 64 nodes and weights on [-1, 1] for the type T, computed once: with Boost.Math from quadrature::gauss<T, 64>
++// (its abscissae are the non-negative zeros of the Legendre polynomial of degree 64, computed in T), without it the table above,
++// which exists for double only.
++template <class T>
++struct mb_gl64
++{
++   T x[64];
++   T w[64];
++};
++
++template <class T>
++inline const mb_gl64<T>& mb_gauss_legendre_64()
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const mb_gl64<T> g = [] {
++      mb_gl64<T> r;
++      using G = quadrature::gauss<T, 64>;
++      const auto& ab = G::abscissa();
++      const auto& wt = G::weights();
++      for (std::size_t i = 0; i < ab.size(); ++i)
++      {
++         r.x[32 + i] = static_cast<T>(ab[i]);
++         r.w[32 + i] = static_cast<T>(wt[i]);
++         r.x[31 - i] = -static_cast<T>(ab[i]);
++         r.w[31 - i] = static_cast<T>(wt[i]);
++      }
++      return r;
++   }();
++   return g;
++}
++
++template <class C>
++struct mb_result_t
++{
++   C value;
++   typename C::value_type kappa;
++   typename C::value_type trunc_est; // the boundary term: how much the integrand's tail, cut off at +-y_lim, could still add
++   bool ok;
++};
++using mb_result = mb_result_t<std::complex<double>>;
++
++// log(cosh(x)) without overflow: |x| + log1p(exp(-2|x|)) - log(2).
++template <class T>
++inline T mb_logcosh(T x)
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   const T ax = fabs(x);
++   return ax + log1p(exp(-T(2.0) * ax)) - log(T(2));
++}
++
++// The integrand on the shifted contour c = N - 1/2 (the "lever at 2/3", below): there sin(pi (N - 1/2 + i y)) =
++// (-1)^(N-1) cosh(pi y) exactly, so 1/sin is (-1)^(N-1) exp(-log cosh(pi y)), formed in log space.
++template <class C>
++inline C mb_integrand_shifted(const C& u, const C& s, const C& a, const C& ln_neg_z, const typename C::value_type& sign)
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   using cd = C;
++   using T = typename C::value_type;
++   const cd e = u * ln_neg_z - s * log(a + u) - mb_logcosh(mb_pi<T>() * u.imag());
++   if (e.real() < mb_exp_lo<T>() || e.real() > mb_exp_hi<T>()) return cd(T(0.0), T(0.0));
++   return sign * exp(e);
++}
++
++template <class C>
++inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a)
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   using cd = C;
++   using T = typename C::value_type;
++   if (!(a.real() > T(0.0)))
++   {
++      return {cd(0, 0), T(0.0), T(0.0), false};
++   }
++   // (No guard on abs(z) > 1.05 with a.imag() != 0: one was added on 17 December 2026 for a "confidently wrong
++   // answer" measured against mpmath.lerchphi, which is itself wrong there - see refresh_complex_a_refs_with_arb.py -
++   // and removed the same day after this function was checked against Arb in Python and in C++.)
++   // OPEN PROBLEM (17 December 2026): abs(s) > 15 was never part of this function's own calibration (its tuning
++   // and all its dedicated test points stayed within Re(s) in [-12, 15], Im(s) in [-12, 12]). The blind
++   // benchmark's large_s domain (Re(s) up to 40, Im(s) up to 20) found 9 points above abs(s) = 16.5, all
++   // confidently wrong (kappa as low as 3.4 - no cancellation flagged - yet 1.0e-10 to 2.5e-10 true error,
++   // undetected by both kappa and the nested-grid check). Refuse past the calibrated range rather than guess;
++   // extending the calibration there is a separate piece of work, not done here.
++   //
++   // The lever at 2/3 (17 December 2026, found on Colab, reproduced here in Python against Arb before this code was
++   // written: 0 wrong on about 280 answered points with abs(s) in [15, 60], real and complex a, worst error 3.2e-12): where
++   // Re(s) > 0 and abs(z) <= 1.2 (plus 8 epsilon: a point at abs(z) = 1.2 whose computed modulus is one digit above is not left out), move the vertical contour to c = N - 1/2, N = min(60, round(2 abs(s) / 3)), and add
++   // the N residues passed on the way - the first N terms z^k (a+k)^(-s), k < N - to the integral on the new line.
++   // Used only for 15 < abs(s) <= 40 (where this function used to refuse); abs(s) <= 15 keeps the contour and the
++   // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60.
++   const bool lever = s.real() > T(0.0) && abs(z) <= T(1.2) + T(8) * std::numeric_limits<T>::epsilon() && abs(s) > T(15.0) && abs(s) <= T(40.0);
++   if (abs(s) > T(15.0) && !lever)
++   {
++      return {cd(0, 0), T(0.0), T(0.0), false};
++   }
++   const cd neg_z = -z;
++   if (neg_z == cd(T(0.0), T(0.0)))
++   {
++      return {exp(-s * log(a)), T(1.0), T(0.0), true};
++   }
++   const cd ln_neg_z = log(neg_z);
++   const T margin = mb_pi<T>() - fabs(ln_neg_z.imag());
++   if (margin < T(0.05))
++   {
++      return {cd(0, 0), T(0.0), T(0.0), false};
++   }
++   // the contour c must stay in (-Re(a), 0): this also keeps it off the branch cut of (a+u)^(-s), which (-z)^u
++   // picks the standard branch of along the negative real axis of a+u - on the vertical contour u = c + iy, a+u
++   // is real only at y = -Im(a), where Re(a+u) = Re(a)+c, which is positive exactly because c > -Re(a); so the
++   // cut (on the negative reals) is never crossed, for any Im(a) (checked against mpmath, not re-derived here).
++   const int lever_n = lever ? (std::min)(60, static_cast<int>(lround((T(2.0) / T(3.0)) * abs(s)))) : 0;
++   const T c = lever ? lever_n - T(0.5) : -T(0.5) * (std::min)(T(T(1.0)), a.real());
++   const T lever_sign = (lever_n % 2 == 1) ? T(1.0) : -T(1.0); // (-1)^(N-1)
++   cd head(T(0.0), T(0.0)), zk(T(1.0), T(0.0));
++   T head_abs = T(0.0);
++   for (int k = 0; k < lever_n; ++k)
++   {
++      const cd term = zk * exp(-s * log(a + static_cast<T>(k)));
++      head += term;
++      head_abs += abs(term);
++      zk *= z;
++   }
++
++   // y_lim: 45/margin alone (the tail of exp(-pi abs(Im u))) is not enough once Im(s) is large, because
++   // (a+u)^(-s) also contributes exp(Im(s) arg(a+u)), roughly exp(Im(s) * pi/2) at worst along the ray; the extra
++   // pi/2 abs(Im(s)) term compensates (found and checked on one line of points, 17 December 2026). abs(a) (not
++   // Re(a)) bounds the magnitude of a+u for complex a too.
++   const T poly_pow = (std::max)(T(0.0), -s.real());
++   const T abs_a = abs(a);
++   T y_lim = (mb_cut<T>() + T(0.5) * mb_pi<T>() * fabs(s.imag())) / margin;
++   for (int i = 0; i < (lever ? 0 : 3); ++i)
++   {
++      y_lim = (mb_cut<T>() + T(0.5) * mb_pi<T>() * fabs(s.imag()) + poly_pow * log((std::max)(T(2.0), y_lim + abs_a))) / margin;
++   }
++   y_lim = (std::min)(T(600.0), (std::max)(T(25.0), y_lim));
++
++   // the panel step: 4 units (not the coarser 10 that let the quadrature resonate with the integrand at some
++   // panel counts and lose 7 to 8 digits with no warning - kappa unchanged, only the panel count different).
++   // (with the lever the step grows as (abs(s)/10)^(2/3): the integrand is much gentler on the line c = N - 1/2; in the
++   // Python test the step 4, 4 (abs(s)/10)^(2/3) and 4 / (abs(s)/10)^(2/3) gave the same errors, so the cheapest is kept)
++   const T step = lever ? T(4.0) * pow(abs(s) / T(10.0), T(2.0) / T(3.0)) : T(4.0);
++   const int n_panels = (std::max)(16, (std::min)(256, static_cast<int>(ceil((T(2.0) * y_lim) / step))));
++
++   const mb_gl64<T>& gl = mb_gauss_legendre_64<T>();
++   const T* gx = gl.x;
++   const T* gw = gl.w;
++   const int gn = 64;
++
++   const auto integrate = [&](int panels) {
++      cd total(T(0.0), T(0.0));
++      T abs_sum = T(0.0);
++      const T du = (T(2.0) * y_lim) / panels;
++      for (int p = 0; p < panels; ++p)
++      {
++         const T mid = -y_lim + (p + T(0.5)) * du;
++         const T half = T(0.5) * du;
++         for (int k = 0; k < gn; ++k)
++         {
++            const cd u(c, mid + half * gx[k]);
++            const cd f = lever ? mb_integrand_shifted(u, s, a, ln_neg_z, lever_sign) : mb_integrand(u, s, a, ln_neg_z, c);
++            const cd val = -T(0.5) * f * (gw[k] * half);
++            if (isfinite(val.real()) && isfinite(val.imag()))
++            {
++               total += val;
++               abs_sum += abs(val);
++            }
++         }
++      }
++      return std::pair<cd, T>(total, abs_sum);
++   };
++
++   const auto [integral, integral_abs] = integrate(n_panels);
++   const cd total = head + integral;
++   const T abs_sum = head_abs + integral_abs;
++   if (!isfinite(total.real()) || !isfinite(total.imag()) || total == cd(T(0.0), T(0.0)))
++   {
++      return {cd(0, 0), T(0.0), T(0.0), false};
++   }
++   const T kappa = abs_sum / abs(total);
++
++   const cd f_hi = lever ? mb_integrand_shifted(cd(c, y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, y_lim), s, a, ln_neg_z, c);
++   const cd f_lo = lever ? mb_integrand_shifted(cd(c, -y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
++   const T trunc_est = (abs(f_hi) + abs(f_lo)) * (T(2.0) * y_lim / n_panels) / abs(total);
++
++   // the nested-grid check: n_panels -> 2x -> 4x -> 8x, stopping at the first pair that agrees to 1e-10 (most
++   // points need just the first doubling, which is also what catches the resonant case above, 8e-8 disagreement
++   // there; a few that are merely under-resolved, not wrong, pass on the second or third - found 17 December
++   // 2026 while using this on the general Lerch inversion formula's own abs(z) = 1 evaluations, where the
++   // default single doubling was refusing points only a little short of the tolerance).
++   cd prev = total;
++   T last_disagree = std::numeric_limits<T>::infinity();
++   for (const int mult : {2, 4, 8})
++   {
++      const auto [cur_integral, abs_sum_cur] = integrate(mult * n_panels);
++      const cd cur = head + cur_integral;
++      if (!isfinite(cur.real()) || !isfinite(cur.imag()) || cur == cd(T(0.0), T(0.0)))
++      {
++         return {cd(0, 0), kappa, std::numeric_limits<T>::infinity(), false};
++      }
++      last_disagree = abs(prev - cur) / abs(cur);
++      if (last_disagree <= lerch_default_tol<T>())
++      {
++         return {cur, kappa, trunc_est, true};
++      }
++      prev = cur;
++   }
++   return {cd(0, 0), kappa, last_disagree, false};
++}
++
++} // namespace detail
++BOOST_MATH_NAMESPACE_END
++
++#endif
+diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
+new file mode 100644
+index 000000000..e6ec791d8
+--- /dev/null
++++ b/include/boost/math/special_functions/lerch_phi.hpp
+@@ -0,0 +1,879 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++// The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), for complex z and s and Re(a) > 0 (complex
++// a, 17 December 2026: the selector tries direct, erdelyi, uniform_ml, mellin_barnes and inversion_general for it,
++// checked against Arb - lerch_phi_native_complex_a_arb_result.txt and lerch_phi_native_complex_a_large_result.txt;
++// only inversion (a = 1) is real-a by nature), and the polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, with no
++// double-word arithmetic anywhere, following Boost.Math PR #1722 removing it from hurwitz_zeta.
++//
++// The engine (lerch_impl<C>, with lerch_mellin_barnes.hpp) is generic on the complex type C, with T = C::value_type: every
++// tuned constant is the one found for double or is scaled with the epsilon of T (the default tolerance is 0.25 eps^0.6,
++// 1.03e-10 for double), the nodes of the quadrature come from boost::math::quadrature::gauss<T, 64>, and the mathematical
++// functions are called unqualified (found by argument-dependent lookup, so that cpp_complex_N works). Measured against Arb
++// (lerch_phi_native_typed_result.txt): double, an x87 long double, and float (evaluated in double and rounded by lerch_phi<float>)
++// on 360 points each, none above the tolerance; cpp_complex_50 on 36 points, none above, and cpp_complex_100 on 18, none above
++// but mellin_barnes is not calibrated for it and refuses. The comments below describe the double version, where the
++// numbers quoted were measured. A selector chooses between:
++//
++//   direct             the defining series, abs(z) < 1 (17 December 2026: raised from 0.72, an engineering       (plain double)
++//                      limit, not this series's true convergence radius - see lp_direct below; complex a
++//                      needed no change beyond the signature, (a+k)^(-s) was already std::complex)
++//   erdelyi            an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2, with the        (plain double,
++//                      native complex hurwitz_zeta, lgamma and digamma of #1722 for its coefficients   #1722's native
++//                      (replacing this file's own double-word complex gamma and the old hz_zeta);      hurwitz_zeta)
++//                      complex a needed no change beyond the signature either, for the same reason
++//   uniform_ml         a uniform expansion for large a, abs(a) >= 250, abs(s) <= 0.25 abs(a) (from        (plain double)
++//                      lerch_phi.hpp - this branch was already plain double, with its tail closed by
++//                      an Euler-Maclaurin correction instead of a cruder truncated sum)
++//   mellin_barnes      a Mellin-Barnes contour integral (lerch_mellin_barnes.hpp), replacing hasse_dd  (plain double)
++//                      - complex a is supported, also for abs(z) > 1.05 (a guard there rested on a wrong
++//                      mpmath reference and was removed after a C++ run against Arb)
++//   inversion          the polylogarithm (a = 1) for abs(z) > 1, Li_s(z) from Li_s(1/z) and the        (plain double,
++//                      native complex hurwitz_zeta and tgamma of a complex second argument              #1722's native
++//                                                                                                       hurwitz_zeta
++//                                                                                                       + complex_gamma)
++//   inversion_general  Phi(z, s, a) for a != 1, abs(z) > 1 (lerch_inversion_general.py): reduces a to   (plain double,
++//                      (0, 1] by the recurrence, then two mellin_barnes evaluations on abs(z) = 1 with  mellin_barnes +
++//                      a complex second argument, times Gamma(1-s) (boost::math::lgamma of the complex   boost::math::lgamma)
++//                      gamma functions of Boost) - mellin_barnes answers exactly this case (abs(z) = 1)
++//
++// What this file still lacks against lerch_phi.hpp: the polylogarithm branches vepstas and euler_maclaurin, both
++// double-word (not yet rewritten in plain double here); erdelyi and the two inversion branches needed their own
++// Re(s) < 0 corner too, not checked here beyond what the blind benchmark happens to sample.
++//
++// The Hurwitz zeta function, tgamma, lgamma and digamma of complex arguments are those of Boost.Math
++// (hurwitz_zeta.hpp and complex_gamma.hpp, boostorg/math#1722), called through lp_hzeta, lp_tgamma, lp_lgamma and lp_digamma
++// with a policy that returns NaN instead of throwing; there is no copy of them in this file. The constants pi and Euler's
++// constant are those of boost::math::constants, and the nodes of the quadrature of lerch_mellin_barnes.hpp those of
++// boost::math::quadrature::gauss<T, 64>. The header does not compile without Boost.Math.
++
++#ifndef BOOST_MATH_SPECIAL_FUNCTIONS_LERCH_PHI_HPP
++#define BOOST_MATH_SPECIAL_FUNCTIONS_LERCH_PHI_HPP
++
++#include <algorithm>
++#include <cmath>
++#include <complex>
++#include <limits>
++#include <type_traits>
++#include <vector>
++
++#include <boost/math/special_functions/detail/lerch_mellin_barnes.hpp>
++
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/policies/error_handling.hpp>
++#include <boost/math/policies/policy.hpp>
++#include <boost/math/special_functions/complex_gamma.hpp>
++#include <boost/math/special_functions/fpclassify.hpp>
++#include <boost/math/special_functions/hurwitz_zeta.hpp>
++#include <boost/math/tools/config.hpp>
++
++BOOST_MATH_NAMESPACE_BEGIN namespace detail {
++
++template <class C>
++struct lp_result_t
++{
++   C value;
++   typename C::value_type est;
++   typename C::value_type kappa;
++   int terms;
++   int branch; // 0 none, 1 direct, 2 erdelyi, 3 mellin_barnes, 4 uniform_ml, 5 inversion, 6 inversion_general
++   bool ok;
++};
++
++// The engine, for a real type T (float, double, or an x87 long double: see lerch_phi<T> below). Every tuned constant is
++// either the one found for double, or scaled with the epsilon of T so that it is the same for double.
++template <class C>
++struct lerch_impl
++{
++   using cd = C;
++   using T = typename C::value_type;
++   using lp_result = lp_result_t<C>;
++   // pi and Euler's constant to the precision of T (Boost.Math constants when Boost is there)
++   static T lp_pi_f()
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      return constants::pi<T>();
++   }
++   static T lp_euler_f()
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      return constants::euler<T>();
++   }
++   static T lp_eps_f() { return std::numeric_limits<T>::epsilon(); }
++   static T lp_stop_f() { return T(0.05) * std::numeric_limits<T>::epsilon(); } // stops a series: 1.1e-17 for double
++
++   static lp_result lp_fail()
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      return {cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()), std::numeric_limits<T>::infinity(), std::numeric_limits<T>::infinity(), 0, 0, false};
++   }
++
++   // Boost's default policy throws (evaluation_error) when a function cannot converge, a pole is hit,
++   // or a domain check fails, instead of returning NaN - this crashed test_lerch_phi_native_near_one.cpp partway
++   // through its 18,648 points (17 December 2026: boost::math::hurwitz_zeta<T> threw "did not converge" on one
++   // of them, killing the whole run after only 5,435 lines). All four calls below use an ignore_error policy
++   // instead, as Nick Thompson's own reporting/accuracy tools do, plus a try/catch as a second line of defence (a
++   // stray throw from anywhere else in these should become a failed branch here, not a crashed benchmark).
++   using lp_policy = policies::policy<
++       policies::evaluation_error<policies::ignore_error>,
++       policies::domain_error<policies::ignore_error>,
++       policies::pole_error<policies::ignore_error>,
++       policies::overflow_error<policies::ignore_error>,
++       policies::underflow_error<policies::ignore_error>>;
++
++   static cd lp_nan() { return cd(std::numeric_limits<T>::quiet_NaN(), std::numeric_limits<T>::quiet_NaN()); }
++
++   static cd lp_tgamma(cd z)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      try
++      {
++         return BOOST_MATH_NAMESPACE::tgamma(z, lp_policy());
++      }
++      catch (...)
++      {
++         return lp_nan();
++      }
++   }
++   static cd lp_lgamma(cd z)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      try
++      {
++         return BOOST_MATH_NAMESPACE::lgamma(z, lp_policy());
++      }
++      catch (...)
++      {
++         return lp_nan();
++      }
++   }
++   static cd lp_digamma(cd z)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      try
++      {
++         return BOOST_MATH_NAMESPACE::digamma(z, lp_policy());
++      }
++      catch (...)
++      {
++         return lp_nan();
++      }
++   }
++   static cd lp_hzeta(cd s, cd a)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      try
++      {
++         return BOOST_MATH_NAMESPACE::hurwitz_zeta(s, a, lp_policy());
++      }
++      catch (...)
++      {
++         return lp_nan();
++      }
++   }
++
++   // ---------------------------------------------------------------------------
++   // direct: the defining series. lerch_phi.hpp tried this only for abs(z) <= 0.72 and 600 terms; the series itself
++   // converges for any abs(z) < 1 (any s, a), just more slowly as abs(z) -> 1, so the limit was an engineering
++   // choice, not a convergence radius. Checked (17 December 2026) on the near-|z|=1 map's hardest points, real z
++   // close to 1 (where mellin_barnes refuses outright: arg(-z) = pi exactly there, margin = 0, for any real z > 0,
++   // not just the true branch cut z >= 1): all converge, at machine precision, in at most ~1,650 terms (a
++   // millisecond or less). The real branch cut (z real, z >= 1) is excluded earlier in lp_phi, unconditionally -
++   // this does not change the convergence domain, only how many terms it costs to reach it.
++   // ---------------------------------------------------------------------------
++   static lp_result lp_direct(cd z, cd s, cd a)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      constexpr int max_k = 5000;
++      cd total(T(0.0), T(0.0)), zk(T(1.0), T(0.0)), big(T(0.0), T(0.0));
++      T abs_sum = 0;
++      int streak = 0, k = 0;
++      bool done = false;
++      for (; k < max_k; ++k)
++      {
++         big = log(a + static_cast<T>(k));
++         const cd term = zk * exp(-s * big);
++         total += term;
++         abs_sum += abs(term);
++         if (k > static_cast<int>(abs(s)) + 5 && abs(term) <= lp_stop_f() * abs(total))
++         {
++            if (++streak >= 5)
++            {
++               done = true;
++               break;
++            }
++         }
++         else
++         {
++            streak = 0;
++         }
++         zk *= z;
++      }
++      if (!done || total == cd(T(0.0), T(0.0)))
++      {
++         return lp_fail();
++      }
++      const T kappa = abs_sum / abs(total);
++      return {total, lp_eps_f() * kappa * (T(4.0) + abs(s) * abs(big) + (k + 1)), kappa, k + 1, 1, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // erdelyi: an expansion in ln z, abs(z - 1) <= 0.45 and abs(a ln z) <= 2. Ported from lerch_phi.hpp's lp_erdelyi,
++   // replacing its own T-word hz_zeta/hz_cgamma with lp_hzeta/lp_tgamma/lp_digamma above.
++   // ---------------------------------------------------------------------------
++   static lp_result lp_erdelyi(cd z, cd s, cd a)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      constexpr int max_k = 120;
++      const cd ln_z = log(z);
++      if (abs(a * ln_z) > T(2.0) || abs(z - T(1.0)) > T(0.45))
++      {
++         return lp_fail();
++      }
++      const cd neg_ln_z = -ln_z;
++      const bool is_pos_int = abs(s.imag()) < T(64) * lp_eps_f() && s.real() >= T(1.0) && abs(s.real() - round(s.real())) < T(512) * lp_eps_f();
++      const int m = is_pos_int ? static_cast<int>(lround(s.real())) : -1;
++      cd total(T(0.0), T(0.0)), lnk(T(1.0), T(0.0));
++      T abs_sum = 0;
++      int k = 0;
++      bool done = false;
++      for (; k < max_k; ++k)
++      {
++         cd term;
++         if (is_pos_int && k == m - 1)
++         {
++            T harmonic = 0;
++            for (int j = 1; j < m; ++j)
++            {
++               harmonic += T(1.0) / j;
++            }
++            const cd psi = lp_digamma(a);
++            term = lnk * (harmonic - lp_euler_f() - psi - log(neg_ln_z));
++         }
++         else
++         {
++            const cd zt = lp_hzeta(s - static_cast<T>(k), a);
++            if (!isfinite(zt.real()) || !isfinite(zt.imag()))
++            {
++               return lp_fail();
++            }
++            term = zt * lnk;
++         }
++         total += term;
++         abs_sum += abs(term);
++         if (k > (std::max)(m + 8, 15) && abs(term) <= lp_stop_f() * abs(total))
++         {
++            done = true;
++            break;
++         }
++         lnk *= ln_z / static_cast<T>(k + 1);
++      }
++      if (!done)
++      {
++         return lp_fail();
++      }
++      if (!is_pos_int)
++      {
++         const cd g = lp_tgamma(T(1.0) - s);
++         if (!isfinite(g.real()) || !isfinite(g.imag()))
++         {
++            return lp_fail();
++         }
++         const cd gt = g * exp((s - T(1.0)) * log(neg_ln_z));
++         total += gt;
++         abs_sum += abs(gt);
++      }
++      if (total == cd(T(0.0), T(0.0)) || !isfinite(total.real()) || !isfinite(total.imag()))
++      {
++         return lp_fail();
++      }
++      const T kappa = abs_sum / abs(total);
++      return {exp(-a * ln_z) * total, lp_eps_f() * kappa * (T(4.0) + (k + 1)), kappa, k + 1, 2, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // uniform_ml: a uniform expansion for large a (abs(a) >= 250, abs(s) <= 0.25 abs(a)), with its tail closed by an
++   // Euler-Maclaurin correction. From lerch_phi.hpp's lp_eulerian_scaled_ml and lp_uniform_ml - already plain T.
++   // a is complex (Re a > 0) since 17 December 2026: the expansion is in powers of 1/a with mu = s/a, and every use of a
++   // below is an analytic function of a. The domain is abs(a) >= 250, abs(s) <= 0.25 abs(a) (it was a >= 250 for real a).
++   // ---------------------------------------------------------------------------
++   static cd lp_eulerian_scaled_ml(int k, cd w, int jmax)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      const cd log_w = log(w), wm1 = w - T(1.0);
++      const int n = k + 1;
++      cd total = pow(wm1 / log_w, static_cast<T>(n));
++      for (int j = 1; j <= jmax; ++j)
++      {
++         total += pow(wm1 / (log_w + cd(0, 2 * lp_pi_f() * j)), static_cast<T>(n));
++         total += pow(wm1 / (log_w - cd(0, 2 * lp_pi_f() * j)), static_cast<T>(n));
++      }
++      const cd cn = pow(wm1, static_cast<T>(n));
++      const T b2m[3] = {T(1) / 6 / 2, T(-1) / 30 / 24, T(1) / 42 / 720};
++      for (int sg = 1; sg >= -1; sg -= 2)
++      {
++         const cd ti(0, sg * 2 * lp_pi_f());
++         const cd u = log_w + ti * static_cast<T>(jmax);
++         const cd upn = pow(u, static_cast<T>(-n));
++         cd t = cn * pow(u, static_cast<T>(1 - n)) / (ti * static_cast<T>(n - 1)) - T(0.5) * cn * upn;
++         T rising = n;
++         cd tm = ti, um = upn / u;
++         for (int m = 1; m <= 3; ++m)
++         {
++            t += b2m[m - 1] * cn * rising * tm * um;
++            for (int q = 0; q < 2; ++q)
++            {
++               rising *= (n + 2 * m - 1 + q);
++               tm *= ti;
++               um /= u;
++            }
++         }
++         total += t;
++      }
++      return total / w;
++   }
++
++   static lp_result lp_uniform_ml(cd z, cd s, cd a)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      constexpr int k_max = 40;
++      if (!(a.real() > T(0.0)) || abs(a) < T(250.0) || abs(s) > T(0.25) * abs(a))
++      {
++         return lp_fail();
++      }
++      const cd mu = s / a, emu = exp(mu), w = emu / z, r = z / (emu - z);
++      const cd pref = (emu / (emu - z)) * exp(-s * log(a));
++      std::vector<cd> p = {T(1.0), T(0.0)};
++      for (int k = 1; k < k_max; ++k)
++      {
++         p.push_back(static_cast<T>(k) * (p[k] + s * p[k - 1]));
++      }
++      cd total(T(1.0), T(0.0)), rk = r;
++      int streak = 0, k = 2;
++      bool done = false;
++      for (; k < k_max; ++k)
++      {
++         rk *= r;
++         const T sign = (k % 2 == 1) ? -T(1.0) : T(1.0);
++         const cd term = sign * p[k] * (rk / pow(a, static_cast<T>(k))) * lp_eulerian_scaled_ml(k, w, 20);
++         total += term;
++         if (abs(term) <= lp_stop_f() * abs(total))
++         {
++            if (++streak >= 4)
++            {
++               done = true;
++               break;
++            }
++         }
++         else
++         {
++            streak = 0;
++         }
++      }
++      if (!done)
++      {
++         return lp_fail();
++      }
++      return {pref * total, T(3e-11), T(1.0), k, 4, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // mellin_barnes wrapper: branch 3, replacing hasse_dd. Complex a is supported by lerch_mellin_barnes itself (with
++   // its own abs(z) <= 1.05 guard for complex a - see lerch_mellin_barnes.hpp).
++   // ---------------------------------------------------------------------------
++   static lp_result lp_mellin_barnes(cd z, cd s, cd a)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      const mb_result_t<C> r = lerch_mellin_barnes(z, s, a);
++      if (!r.ok)
++      {
++         return lp_fail();
++      }
++      return {r.value, r.trunc_est + lp_eps_f() * r.kappa, r.kappa, 0, 3, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // inversion: the polylogarithm (a = 1), abs(z) > 1, from Li_s(1/z) and the native Hurwitz zeta of a complex
++   // second argument. Ported from lerch_phi.hpp's lp_inversion, replacing hz_zeta/hz_cgamma with lp_hzeta/lp_tgamma.
++   // ---------------------------------------------------------------------------
++   static lp_result lp_inversion(cd s, cd z, T tol)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      if (abs(z) <= T(1.0) || (z.imag() == T(0.0) && z.real() >= T(1.0)))
++      {
++         return lp_fail();
++      }
++      const cd zi = T(1.0) / z;
++      const lp_result sub = lp_phi(zi, s, cd(T(1.0), T(0.0)), tol);
++      if (!sub.ok)
++      {
++         return lp_fail();
++      }
++      const cd li_inv = zi * sub.value;
++      const cd lz = log(-z);
++      const cd ac = T(0.5) + lz / cd(T(0.0), 2 * lp_pi_f());
++      const cd zt = lp_hzeta(T(1.0) - s, ac);
++      if (!isfinite(zt.real()) || !isfinite(zt.imag()))
++      {
++         return lp_fail();
++      }
++      const cd g = lp_tgamma(s);
++      if (g == cd(T(0.0), T(0.0)) || !isfinite(g.real()) || !isfinite(g.imag()))
++      {
++         return lp_fail();
++      }
++      const cd big_a = -exp(cd(0, lp_pi_f()) * s) * li_inv;
++      const cd big_b = exp(s * log(cd(0, 2 * lp_pi_f()))) / g * zt;
++      const cd total = big_a + big_b;
++      if (total == cd(T(0.0), T(0.0)) || !isfinite(total.real()) || !isfinite(total.imag()))
++      {
++         return lp_fail();
++      }
++      const T kappa = (abs(big_a) + abs(big_b)) / abs(total);
++      // the old hz_zeta returned its own error estimate (zt.error, used here before); boost::math::hurwitz_zeta does
++      // not - it refuses (NaN) once its own estimate is above its internal 1e-10 tolerance, already checked above,
++      // so 1e-10 here stands in for that bound rather than a tighter, point-specific estimate.
++      const T est = lp_eps_f() * kappa * (T(6.0) + T(3.0) * abs(s)) + sub.est * abs(big_a) / abs(total) + tol * abs(big_b) / abs(total);
++      return {total, est, kappa, sub.terms, 5, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // inversion_general: Phi(z, s, a) for a != 1 (Re a > 0, complex since 17 December 2026), abs(z) > 1. Ported from lerch_inversion_general.py
++   // (itself a port of lerch_inversion_check.py, verified against Arb there), using lp_mellin_barnes in place of
++   // Arb/scipy for the two abs(z) = 1, complex-a-argument evaluations and lp_tgamma for Gamma(1 - s).
++   // ---------------------------------------------------------------------------
++   static lp_result lp_inversion_general(cd z, cd s, cd a, T tol)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      if (!(a.real() > T(0.0)) || !isfinite(a.imag()) || abs(z) <= T(1.0) || (z.imag() == T(0.0) && z.real() >= T(1.0)))
++      {
++         return lp_fail();
++      }
++      const cd inv_z = T(1.0) / z;
++      cd shift_sub(T(0.0), T(0.0));
++      T shift_abs = T(0.0);
++      cd inv_z_pow(T(1.0), T(0.0));
++      cd a_red = a;
++      while (a_red.real() > T(1.0))
++      {
++         a_red -= T(1.0);
++         inv_z_pow *= inv_z;
++         const cd term = inv_z_pow * exp(-s * log(a_red));
++         shift_sub += term;
++         shift_abs += abs(term);
++      }
++      const cd ln_z = log(z);
++      const cd one_minus_s = T(1.0) - s;
++      if (abs(one_minus_s.imag()) < T(4096) * lp_eps_f() && one_minus_s.real() <= T(0.0) && abs(one_minus_s.real() - round(one_minus_s.real())) < T(4096) * lp_eps_f())
++      {
++         return lp_fail();
++      }
++      // pref = Gamma(1-s) / (2 pi)^(1-s) * z^(-a_red), combined in log space: computing Gamma(1-s) and (2 pi)^(1-s)
++      // separately (as this did before 17 December 2026) can overflow or underflow either one on its own even when
++      // their ratio is a perfectly ordinary number - found on 3 of the blind benchmark's large_a points (Re(s) up
++      // to 99, a up to 330), where Gamma(1-s) and (2 pi)^(1-s) are both far outside T's range individually
++      // (Re(1-s) down to -98), giving a confidently wrong answer (kappa and est both looked fine) instead of the
++      // ~1e-211 to 1e-250 true value. lp_lgamma is exp(lgamma(z)) = tgamma(z) exactly (same magnitude and a
++      // consistent phase - a multiple of 2 pi i in the log does not survive the exponential).
++      const cd log_pref = lp_lgamma(one_minus_s) - one_minus_s * log(T(2.0) * lp_pi_f()) - a_red * ln_z;
++      if (!isfinite(log_pref.real()) || !isfinite(log_pref.imag()))
++      {
++         return lp_fail();
++      }
++      const cd pref = exp(log_pref);
++      const cd e_plus = exp(cd(0, 1) * lp_pi_f() * one_minus_s * T(0.5));
++      const cd e_minus = exp(-cd(0, 1) * lp_pi_f() * one_minus_s * T(0.5));
++      const cd z_m = exp(cd(0, -2) * lp_pi_f() * a_red);
++      const cd z_p = exp(cd(0, 2) * lp_pi_f() * a_red);
++      cd w1, w2, l1, l2, t1, t2;
++      T sub_kappa = T(0.0), sub_est_a = T(0.0), sub_est_b = T(0.0);
++      if (z.imag() >= 0)
++      {
++         w1 = ln_z / cd(0, 2 * lp_pi_f());
++         w2 = T(1.0) - w1;
++         const lp_result R1 = lp_mellin_barnes(z_m, one_minus_s, w1);
++         const lp_result R2 = lp_mellin_barnes(z_p, one_minus_s, w2);
++         if (!R1.ok || !R2.ok)
++         {
++            return lp_fail();
++         }
++         l1 = R1.value;
++         l2 = R2.value;
++         sub_kappa = std::max(R1.kappa, R2.kappa);
++         sub_est_a = R1.est;
++         sub_est_b = R2.est;
++         t1 = pref * e_plus * l1;
++         t2 = pref * e_minus * z_p * l2;
++      }
++      else
++      {
++         w1 = T(1.0) + ln_z / cd(0, 2 * lp_pi_f());
++         w2 = T(1.0) - w1;
++         const lp_result R1 = lp_mellin_barnes(z_m, one_minus_s, w1);
++         const lp_result R2 = lp_mellin_barnes(z_p, one_minus_s, w2);
++         if (!R1.ok || !R2.ok)
++         {
++            return lp_fail();
++         }
++         l1 = R1.value;
++         l2 = R2.value;
++         sub_kappa = std::max(R1.kappa, R2.kappa);
++         sub_est_a = R1.est;
++         sub_est_b = R2.est;
++         t1 = pref * e_plus * z_m * l1;
++         t2 = pref * e_minus * l2;
++      }
++      const cd phi_red = t1 + t2;
++      const cd value = inv_z_pow * phi_red - shift_sub;
++      // value itself must be checked before kappa: if an intermediate overflowed (seen 17 December 2026 on 3 of the
++      // blind benchmark's large_a points, where a needs hundreds of reduction steps), abs(value) can be inf, making
++      // tot_abs / abs(value) look like a small, finite (wrong) kappa instead of flagging the real problem.
++      if (!isfinite(value.real()) || !isfinite(value.imag()))
++      {
++         return lp_fail();
++      }
++      const T tot_abs = abs(inv_z_pow) * (abs(t1) + abs(t2)) + shift_abs;
++      const T kappa = abs(value) > T(0.0) ? tot_abs / abs(value) : std::numeric_limits<T>::infinity();
++      if (!isfinite(kappa) || kappa > T(1e6))
++      {
++         return lp_fail();
++      }
++      // Complex a (17 December 2026): the formula holds (40 of 40 against Arb with Arb for the two sub-evaluations, worst
++      // 1.5e-12), but there the two sub-evaluations are at abs(z_m) = exp(2 pi Im a) and its inverse, not on abs(z) = 1,
++      // and the answer inherits their error times kappa. On two seeds of 300 points (a: Re in [0.15, 12], Im in [-3, 3],
++      // Arb at 300 bits) every answer above 1e-10 had kappa > 30 or a sub-evaluation whose own kappa was above 7.7e4;
++      // these two limits (30 and 1e4) were chosen on the first seed and gave 0 above 1e-10 on the second as well (158
++      // answered, worst 1.9e-11). Real a keeps its own limit above, unchanged.
++      const bool complex_a = a.imag() != T(0.0);
++      if (complex_a && (kappa > T(30.0) || sub_kappa > T(1e4)))
++      {
++         return lp_fail();
++      }
++      // est: a flat lp_eps_f() * kappa * 8 (8 has no derivation - a round safety factor, not fit to data), and it does not
++      // separately account for the error of the two lp_mellin_barnes evaluations above (R1.est, R2.est, dropped here)
++      // the way lp_inversion's est does for its own sub-call. lerch_inversion_general.py itself returns no est at
++      // all (just value and kappa); this is only what the lp_result struct needs for the selector's own tol
++      // comparison, not yet checked against the blind benchmark for whether it is a safe bound - a gap to close.
++      T est = lp_eps_f() * kappa * T(8.0);
++      if (complex_a)
++      {
++         est += (abs(inv_z_pow) * (abs(t1) * sub_est_a + abs(t2) * sub_est_b)) / abs(value);
++      }
++      if (est > tol)
++      {
++         return lp_fail();
++      }
++      return {value, est, kappa, 0, 6, true};
++   }
++
++   // ---------------------------------------------------------------------------
++   // the selector: Phi(z, s, a), Re(a) > 0. a complex (17 December 2026): direct and erdelyi generalize with no
++   // change beyond their own signature (see their own comments above), and mellin_barnes already did; uniform_ml and
++   // inversion_general were rewritten for a complex a (their own comments above) and are tried after them. inversion
++   // (a = 1) is real by nature and is not tried for a complex a.
++   // ---------------------------------------------------------------------------
++   static lp_result lp_phi(cd z, cd s, cd a, T tol)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      if (!(a.real() > T(0.0)) || !isfinite(a.imag()) || !isfinite(z.real()) || !isfinite(z.imag()) || !isfinite(s.real()) || !isfinite(s.imag()))
++      {
++         return lp_fail();
++      }
++      if (z.imag() == T(0.0) && z.real() >= T(1.0))
++      {
++         return lp_fail();
++      }
++      if (z == cd(T(0.0), T(0.0)))
++      {
++         return {exp(-s * log(a)), lp_eps_f(), T(1.0), 1, 1, true};
++      }
++      lp_result best = lp_fail();
++      const auto consider = [&](const lp_result& r) {
++         if (r.ok && r.est < best.est)
++         {
++            best = r;
++         }
++         return r.ok && r.est <= tol;
++      };
++      if (a.imag() != T(0.0))
++      {
++         // uniform_ml (abs(a) >= 250) is tried before mellin_barnes, as for real a below: lp_uniform_ml takes a complex a since
++         // 17 December 2026 (Python prototype against Arb at 800 bits: 235 of 235 answered, worst 6.2e-13).
++         // direct generalizes to complex a with no change beyond its own signature (17 December 2026) - checked
++         // clean against mpmath, 60/60, worst 7.3e-13.
++         //
++         // lp_erdelyi was extended the same way (signature only; it already used the PR's native complex
++         // hurwitz_zeta, lgamma and digamma). It was held back for a few hours on 17 December 2026 because 4 of 60
++         // points disagreed with mpmath.lerchphi - a reference error, mpmath is wrong for abs(z) > 1 with complex a;
++         // checked against Arb in Python and in C++, see lerch_phi_native_complex_a_arb_result.txt.
++         if (abs(z) < T(1.0) && consider(lp_direct(z, s, a)))
++         {
++            return best;
++         }
++         if (abs(z - T(1.0)) <= T(0.45) && abs(a * log(z)) <= T(2.0) && consider(lp_erdelyi(z, s, a)))
++         {
++            return best;
++         }
++         if (abs(a) >= T(250.0) && abs(s) <= T(0.25) * abs(a) && consider(lp_uniform_ml(z, s, a)))
++         {
++            return best;
++         }
++         if (consider(lp_mellin_barnes(z, s, a)))
++         {
++            return best;
++         }
++         if (abs(z) > T(1.0))
++         {
++            const lp_result invg = lp_inversion_general(z, s, a, tol);
++            if (invg.ok && consider(invg))
++            {
++               return best;
++            }
++         }
++         lp_result none = lp_fail();
++         none.est = best.est;
++         none.kappa = best.kappa;
++         none.terms = best.terms;
++         return none;
++      }
++      if (abs(z) < T(1.0) && consider(lp_direct(z, s, a.real())))
++      {
++         return best;
++      }
++      if (abs(z - T(1.0)) <= T(0.45) && abs(a.real() * log(z)) <= T(2.0) && consider(lp_erdelyi(z, s, a.real())))
++      {
++         return best;
++      }
++      // uniform_ml first when a >= 250: it is this branch's own tested ground (clean on the blind benchmark's
++      // large_a domain, worst 6.66e-14), whereas mellin_barnes was never tested past a = 20 and was found wrong
++      // there (17 December 2026: 9 of 388 large_a points above tol, worst 7.74e-8) - not just imprecise, outside
++      // where its own kappa/nested-grid check can be trusted.
++      if (a.real() >= T(250.0) && abs(s) <= T(0.25) * a.real() && consider(lp_uniform_ml(z, s, a)))
++      {
++         return best;
++      }
++      // no pre-filter here otherwise: lerch_mellin_barnes already refuses (NaN) outside the ranges it is checked
++      // for, including its own abs(z) > 1.05 + a.imag() != 0 guard - letting it try for any abs(z) is what gives it
++      // the abs(z) in [1.01, 3.0], real-a coverage already measured (58/60), not just abs(z) <= 1.05.
++      if (consider(lp_mellin_barnes(z, s, a)))
++      {
++         return best;
++      }
++      if (abs(z) > T(1.0))
++      {
++         if (a.real() == T(1.0))
++         {
++            const lp_result inv = lp_inversion(s, z, tol);
++            if (inv.ok && consider({inv.value / z, inv.est + lp_eps_f(), inv.kappa, inv.terms, inv.branch, true}))
++            {
++               return best;
++            }
++         }
++         else
++         {
++            const lp_result invg = lp_inversion_general(z, s, a, tol);
++            if (invg.ok && consider(invg))
++            {
++               return best;
++            }
++         }
++      }
++      lp_result none = lp_fail();
++      none.est = best.est;
++      none.kappa = best.kappa;
++      none.terms = best.terms;
++      return none;
++   }
++
++   static lp_result lp_polylog(cd s, cd z, T tol)
++   {
++      using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++      lp_result r = lp_phi(z, s, cd(T(1.0), T(0.0)), tol);
++      if (r.ok)
++      {
++         r.value *= z;
++         return r;
++      }
++      const lp_result inv = lp_inversion(s, z, tol);
++      if (inv.ok && inv.est <= tol)
++      {
++         return inv;
++      }
++      return r;
++   }
++
++
++};
++
++inline const char* lp_branch_name(int b)
++{
++   using std::abs; using std::ceil; using std::exp; using std::fabs; using std::floor; using std::isfinite; using std::lround; using std::log; using std::log1p; using std::pow; using std::round; using std::sin; using std::sqrt;
++   static const char* names[] = {"none", "direct", "erdelyi", "mellin_barnes", "uniform_ml", "inversion", "inversion_general"};
++   return (b >= 0 && b <= 6) ? names[b] : "?";
++}
++
++// ---------------------------------------------------------------------------
++// The working type: T itself, except that float is evaluated in double and the result is rounded to float: the branches estimate
++// their error from epsilon times a cancellation index, which for float does not bound the error at large abs(s) (6 of 314
++// answers were above the tolerance when float was computed in float, measured on 360 points).
++// ---------------------------------------------------------------------------
++template <class T>
++struct lerch_working_type
++{
++   using type = typename std::conditional<(std::numeric_limits<T>::digits < 53), double, T>::type;
++};
++
++// The evaluation errors of the policy, for a point where no branch answers (3), or whose value is beyond the range of T (4, 5). The
++// value that comes back with a policy that ignores the error is a NaN, or an infinity for an overflow.
++template <class T, class Policy>
++std::complex<T> lerch_raise(int status, const char* function, const Policy& pol)
++{
++   T bad = std::numeric_limits<T>::quiet_NaN();
++   if (status == 4)
++   {
++      bad = policies::raise_overflow_error<T>(function, nullptr, pol);
++   }
++   else if (status == 5)
++   {
++      bad = policies::raise_underflow_error<T>(function, nullptr, pol);
++   }
++   else
++   {
++      // with a policy that ignores the error, raise_evaluation_error returns the value it is given: give it a NaN
++      bad = policies::raise_evaluation_error<T>(function, "No branch of the evaluation reaches the tolerance, got %1%.", std::numeric_limits<T>::quiet_NaN(), pol);
++   }
++   return std::complex<T>(bad, bad);
++}
++
++// The domain of the function: finite arguments, Re(a) > 0, and z not a real number >= 1 (the branch cut). A domain error is raised and
++// its value returned through *bad where the arguments are outside it; the function returns true when they are inside.
++template <class T, class Policy>
++bool lerch_domain(const std::complex<T>& z, const std::complex<T>& s, const T& a_re, const T& a_im, const char* function, const Policy& pol, std::complex<T>* bad)
++{
++   const auto domain = [&](const char* message, const T& value) {
++      const T v = policies::raise_domain_error<T>(function, message, value, pol);
++      *bad = std::complex<T>(v, v);
++      return false;
++   };
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(z.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(z.imag()))
++   {
++      return domain("z must be finite, but got Re(z) = %1%.", z.real());
++   }
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(s.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(s.imag()))
++   {
++      return domain("s must be finite, but got Re(s) = %1%.", s.real());
++   }
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(a_re) || !(BOOST_MATH_NAMESPACE::isfinite)(a_im) || !(a_re > T(0)))
++   {
++      return domain("Requires Re(a) > 0, but got Re(a) = %1%.", a_re);
++   }
++   if (z.imag() == T(0) && z.real() >= T(1))
++   {
++      return domain("z must not be a real number >= 1 (the branch cut of the function), but got z = %1%.", z.real());
++   }
++   return true;
++}
++
++// Phi(z, s, a) for a complex type with Re(a) > 0: the function of the pull request that takes a real a calls it with a zero imaginary
++// part, and a later one will take a complex a through it. T is float, double or an x87 long double (more digits than that, and the
++// Boost.Multiprecision types, are not measured: see the comments above); float is evaluated in double.
++template <class T, class Policy>
++std::complex<T> lerch_phi_c(const std::complex<T>& z, const std::complex<T>& s, const std::complex<T>& a, const Policy& pol)
++{
++   using E = typename lerch_working_type<T>::type;
++   using CE = std::complex<E>;
++   static_assert(std::is_floating_point<T>::value && std::numeric_limits<T>::digits <= 64, "boost::math::lerch_phi supports float, double and an x87 long double");
++   constexpr const char* function = "boost::math::lerch_phi<%1%>(%1%, %1%, %1%)";
++   std::complex<T> bad;
++   if (!lerch_domain<T>(z, s, a.real(), a.imag(), function, pol, &bad))
++   {
++      return bad;
++   }
++   const lp_result_t<CE> r = lerch_impl<CE>::lp_phi(CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), CE(static_cast<E>(s.real()), static_cast<E>(s.imag())),
++                                                    CE(static_cast<E>(a.real()), static_cast<E>(a.imag())), lerch_default_tol<E>());
++   if (!r.ok)
++   {
++      return lerch_raise<T>(3, function, pol);
++   }
++   const E m = abs(r.value);
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(m) || m > static_cast<E>((std::numeric_limits<T>::max)()))
++   {
++      return lerch_raise<T>(4, function, pol);
++   }
++   if (m != E(0) && m < static_cast<E>((std::numeric_limits<T>::min)()))
++   {
++      // not zero but below the smallest normal number of T (for float, 1e-38): a result of 1e-68 must not come back as 0
++      return lerch_raise<T>(5, function, pol);
++   }
++   return std::complex<T>(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag()));
++}
++
++// Li_s(z) = z Phi(z, s, 1)
++template <class T, class Policy>
++std::complex<T> lerch_polylog_c(const std::complex<T>& s, const std::complex<T>& z, const Policy& pol)
++{
++   using E = typename lerch_working_type<T>::type;
++   using CE = std::complex<E>;
++   static_assert(std::is_floating_point<T>::value && std::numeric_limits<T>::digits <= 64, "boost::math::lerch_polylog supports float, double and an x87 long double");
++   constexpr const char* function = "boost::math::lerch_polylog<%1%>(%1%, %1%)";
++   std::complex<T> bad;
++   if (!lerch_domain<T>(z, s, T(1), T(0), function, pol, &bad))
++   {
++      return bad;
++   }
++   const lp_result_t<CE> r = lerch_impl<CE>::lp_polylog(CE(static_cast<E>(s.real()), static_cast<E>(s.imag())), CE(static_cast<E>(z.real()), static_cast<E>(z.imag())), lerch_default_tol<E>());
++   if (!r.ok)
++   {
++      return lerch_raise<T>(3, function, pol);
++   }
++   const E m = abs(r.value);
++   if (!(BOOST_MATH_NAMESPACE::isfinite)(m) || m > static_cast<E>((std::numeric_limits<T>::max)()))
++   {
++      return lerch_raise<T>(4, function, pol);
++   }
++   if (m != E(0) && m < static_cast<E>((std::numeric_limits<T>::min)()))
++   {
++      return lerch_raise<T>(5, function, pol);
++   }
++   return std::complex<T>(static_cast<T>(r.value.real()), static_cast<T>(r.value.imag()));
++}
++
++} // namespace detail
++
++// ---------------------------------------------------------------------------
++// The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s) for complex z and s and a real a > 0 (the function continued
++// analytically off the unit disc, with the branch cut on the real z >= 1), and the polylogarithm Li_s(z) = z Phi(z, s, 1). T is float,
++// double or long double. The errors are those of the policy: a domain error for z or s that are not finite, a <= 0 and z a real number
++// >= 1; an evaluation error where no method of the function reaches its tolerance (0.25 eps^0.6, 1.0e-10 for double; the points that
++// are refused are listed in the documentation of the project); an overflow or underflow error where the value is beyond the range of T.
++// ---------------------------------------------------------------------------
++BOOST_MATH_EXPORT template <class T, class Policy>
++std::complex<T> lerch_phi(const std::complex<T>& z, const std::complex<T>& s, const T& a, const Policy& pol)
++{
++   return detail::lerch_phi_c(z, s, std::complex<T>(a, T(0)), pol);
++}
++
++BOOST_MATH_EXPORT template <class T>
++std::complex<T> lerch_phi(const std::complex<T>& z, const std::complex<T>& s, const T& a)
++{
++   return lerch_phi(z, s, a, policies::policy<>());
++}
++
++BOOST_MATH_EXPORT template <class T, class Policy>
++std::complex<T> lerch_polylog(const std::complex<T>& s, const std::complex<T>& z, const Policy& pol)
++{
++   return detail::lerch_polylog_c(s, z, pol);
++}
++
++BOOST_MATH_EXPORT template <class T>
++std::complex<T> lerch_polylog(const std::complex<T>& s, const std::complex<T>& z)
++{
++   return lerch_polylog(s, z, policies::policy<>());
++}
++
++BOOST_MATH_NAMESPACE_END
++
++#endif
+diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
+index a81f62eab..7f68c0475 100644
+--- a/test/Jamfile.v2
++++ b/test/Jamfile.v2
+@@ -606,6 +606,7 @@ test-suite special_fun :
+    [ run test_zeta.cpp /boost/test//boost_unit_test_framework test_instances//test_instances pch_light  ]
+    [ run test_zeta_non_trivial_type.cpp ]
+    [ run test_hurwitz_zeta.cpp : : : [ requires cxx17_if_constexpr ] ]
++   [ run test_lerch_phi.cpp : : : [ requires cxx17_if_constexpr cxx17_structured_bindings ] ]
+    [ run test_sinc.cpp /boost/test//boost_unit_test_framework pch_light ]
+    [ run test_fibonacci.cpp ]
+    [ run test_prime.cpp /boost/test//boost_unit_test_framework ]
+@@ -1792,6 +1793,7 @@ test-suite concepts :
+    [ run  compile_test/test_sf_ulp_incl.cpp compile_test_main  : : : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ run  compile_test/test_sf_zeta_incl.cpp compile_test_main  : : : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile compile_test/test_sf_hurwitz_zeta_incl.cpp : [ requires cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
++   [ compile compile_test/test_sf_lerch_phi_incl.cpp : [ requires cxx17_if_constexpr cxx17_structured_bindings ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_sf_chebyshev_incl.cpp : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_sf_chebyshev_transform_incl.cpp : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ run  compile_test/test_sf_fibonacci_incl.cpp compile_test_main  : : : [ requires cxx17_std_apply cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+diff --git a/test/compile_test/test_sf_lerch_phi_incl.cpp b/test/compile_test/test_sf_lerch_phi_incl.cpp
+new file mode 100644
+index 000000000..b410ab9a1
+--- /dev/null
++++ b/test/compile_test/test_sf_lerch_phi_incl.cpp
+@@ -0,0 +1,24 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++// Basic sanity check that header <boost/math/special_functions/lerch_phi.hpp>
++// #includes all the files that it needs to.
++//
++#include <boost/math/special_functions/lerch_phi.hpp>
++//
++// Note this header includes no other headers, this is
++// important if this test is to be meaningful:
++//
++#include "test_compile_result.hpp"
++
++void compile_and_link_test()
++{
++   const std::complex<double> v = boost::math::lerch_phi(std::complex<double>(0.5, 0.25), std::complex<double>(2.0, 1.0), 1.5);
++   check_result<double>(v.real());
++   const std::complex<float> f = boost::math::lerch_phi(std::complex<float>(0.5f, 0.25f), std::complex<float>(2.0f, 1.0f), 1.5f);
++   check_result<float>(f.real());
++   const std::complex<double> p = boost::math::lerch_polylog(std::complex<double>(2.0, 0.0), std::complex<double>(0.5, 0.0));
++   check_result<double>(p.real());
++}
+diff --git a/test/lerch_phi_data.ipp b/test/lerch_phi_data.ipp
+new file mode 100644
+index 000000000..af27ca849
+--- /dev/null
++++ b/test/lerch_phi_data.ipp
+@@ -0,0 +1,119 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++// Phi(z, s, a) of arb at 600 bits, 40 digits.
++struct lerch_row { float z_re, z_im, s_re, s_im, a; const char* v_re; const char* v_im; };
++inline const lerch_row lerch_data[] = {
++   {0x1.313c360000000p-4, -0x1.2350d40000000p-5, 0x1.f6935a0000000p+2, -0x1.7c11d40000000p+2, 0x1.594cc60000000p+0, "-0.01954169016558742432167934313359306333521", "0.09326392441705183000899237593131604595134"},
++   {0x1.8803b80000000p-4, 0x1.7d3cf80000000p-4, 0x1.c6ba820000000p+2, -0x1.34ac220000000p+1, 0x1.708ae00000000p-1, "7.255038617064038495638744362798152178640", "-7.362579049337329761512311828690460948617"},
++   {-0x1.e26e880000000p-2, -0x1.c5119e0000000p-3, -0x1.65d4940000000p+0, 0x1.3f4d740000000p+0, 0x1.9c34320000000p-1, "0.1446624773177114586233192290910361441495", "0.2961455139581471811207762944450443048791"},
++   {-0x1.f24e6e0000000p-3, 0x1.3a3d220000000p-4, -0x1.019fec0000000p+1, -0x1.db9ab40000000p+1, 0x1.6b64bc0000000p-1, "-0.1104439238678483767254187436238079516433", "-1.100941171579007219445842460319581611751"},
++   {-0x1.bd2b9a0000000p-5, -0x1.4f68940000000p-6, -0x1.8b26f20000000p+0, 0x1.ee4e6e0000000p+2, 0x1.1e32de0000000p+0, "0.6489890704099243409455530195825767218528", "-1.059425233769688020975617181547299477704"},
++   {0x1.8dbb860000000p-4, -0x1.1712c00000000p-3, -0x1.bb26d60000000p+1, -0x1.2a7e820000000p+2, 0x1.f59b5a0000000p-4, "-0.1217844971283386736765899012495426309361", "0.4851465738526111881761902096724128397943"},
++   {-0x1.5874c60000000p-4, 0x1.6113780000000p-3, 0x1.c65ff40000000p+2, 0x1.4be5ce0000000p+2, 0x1.2583e20000000p-3, "-777951.3119031377164527942408180895589200", "-591179.3897931055003986682044177738082462"},
++   {0x1.81c7100000000p-3, -0x1.6ab1820000000p-1, -0x1.04ab1c0000000p+1, 0x1.6668f20000000p+0, 0x1.c4f3260000000p-1, "-0.04011062193988136445538582778721167848152", "0.1791957310184662356666419383498581709573"},
++   {0x1.ccbd5e0000000p-2, -0x1.7c062c0000000p-2, 0x1.b154640000000p+1, -0x1.5b663a0000000p+2, 0x1.f662c80000000p-2, "-8.348135521239602857179547498848447061061", "7.518974278531985867849552695205575986829"},
++   {0x1.e0581a0000000p-10, -0x1.22dcaa0000000p-1, 0x1.452f680000000p+2, -0x1.9e37be0000000p-2, 0x1.1e608c0000000p-3, "15349.77767840708297827558385176555933215", "-15672.61569379881792961126454598677706877"},
++   {-0x1.1bf6400000000p-2, 0x1.17c93e0000000p-2, -0x1.ca8ad40000000p-1, 0x1.616be00000000p+1, 0x1.29649e0000000p-1, "0.02043645417110503609254413563649098387873", "1.317597567281768323898875844820305047823"},
++   {0x1.fbb6e20000000p-2, 0x1.b4421c0000000p-3, 0x1.af990e0000000p+1, 0x1.985b800000000p+2, 0x1.f7ffb80000000p-3, "-100.1625768464911123667489101295386816823", "51.87864148746028550653520615263135504238"},
++   {-0x1.71db7c0000000p-5, -0x1.ccb8b00000000p-6, 0x1.65cf820000000p+1, 0x1.c9552c0000000p+2, 0x1.05c5b00000000p+1, "0.05162666004941655942962549926748339966048", "0.1267512560961688892232085211406651581384"},
++   {-0x1.41e8fa0000000p-2, 0x1.f93b280000000p-4, 0x1.60704e0000000p-1, -0x1.910bd80000000p+1, 0x1.c3c9d60000000p-2, "-1.676300505540757036678478683918003727779", "-1.093768026976998824141549177870222334234"},
++   {0x1.03a8080000000p-7, -0x1.d2b0f20000000p-4, 0x1.4744e60000000p+2, -0x1.22ff640000000p+1, 0x1.e6712e0000000p-1, "1.294334715290115565710381947539595251597", "-0.1508836082287486044723743045286913022328"},
++   {0x1.84c7ea0000000p-9, 0x1.b6c4360000000p-2, 0x1.451a9e0000000p-1, 0x1.dd0b840000000p+1, 0x1.bc676c0000000p+3, "-0.1927095259643832016807232141340223340358", "-0.006480990037603917264304420769412801119014"},
++   {0x1.4dcb7e0000000p-3, -0x1.8544d00000000p-4, 0x1.d4bed80000000p+1, -0x1.d678cc0000000p+2, 0x1.2538300000000p+1, "0.04613752008855833819025369282932765993365", "-0.006885260012572857454213099627866614162314"},
++   {-0x1.c7dc1c0000000p-6, -0x1.9fc9a60000000p-3, 0x1.5bf26e0000000p+2, -0x1.1bb5540000000p+2, 0x1.1e70be0000000p-1, "-19.81682856767208961876337687092941003088", "-12.62373852960005951081877985612722480679"},
++   {-0x1.7c04d60000000p-3, -0x1.55b6f60000000p-4, 0x1.7b7a560000000p-1, 0x1.05555c0000000p+1, 0x1.391d620000000p+1, "-0.09582643955851743118383495960350342173118", "-0.4379417564280112913474064376518822697662"},
++   {0x1.01ee4e0000000p-2, -0x1.52c3160000000p-5, 0x1.5965ba0000000p+1, -0x1.2270fa0000000p+2, 0x1.76684a0000000p-1, "0.3072983860124039031319153347359120067085", "-2.262632383440692858091299355946286850570"},
++   {0x1.fabcc40000000p-1, 0x1.bc9e740000000p-4, 0x1.3c04be0000000p+2, -0x1.32678c0000000p+0, 0x1.213a560000000p-2, "29.88310601375405831008201036784322745946", "-513.2235370653143947319984080143569376639"},
++   {0x1.fba39e0000000p-1, 0x1.fdc3c60000000p-8, -0x1.4ae0b20000000p-1, 0x1.04ab940000000p+2, 0x1.6b1cb60000000p+1, "115.4816643783949946233411249733683181945", "-679.4945109470441948617015787000565205255"},
++   {0x1.0211400000000p+0, 0x1.bd5b980000000p-5, 0x1.8570340000000p+1, -0x1.1e42b20000000p+1, 0x1.42ddbe0000000p+1, "-0.06012305390237552936711908730475180989833", "0.04356324685218674393535357277469379644254"},
++   {0x1.2cf4f00000000p+0, -0x1.ea66a20000000p-8, -0x1.21948e0000000p+1, 0x1.10f8320000000p+0, 0x1.15a6400000000p-2, "23.08087395869216573054456500935678416160", "-16.08617674542507425130548051072782512922"},
++   {0x1.f4f26a0000000p-1, -0x1.b58ebe0000000p-7, -0x1.d64c160000000p+1, -0x1.222a400000000p+2, 0x1.b562b00000000p-2, "-421120306.4891585737662988125010800052075", "463453227.7025930508714755874312431524333"},
++   {0x1.0312840000000p+0, 0x1.0cbbfc0000000p-6, 0x1.163c720000000p+2, -0x1.5de3a60000000p+1, 0x1.e311d80000000p-2, "-12.10341348866268039098585163285724916571", "-23.04202809434596976515803890021202431731"},
++   {0x1.f852420000000p-1, -0x1.52902c0000000p-7, 0x1.abc8500000000p+1, -0x1.580a840000000p+1, 0x1.9fc67a0000000p+1, "-0.02311091001518702607897730591857301011904", "-0.01254676097865631541815249540106703974696"},
++   {0x1.fd0bc40000000p-1, -0x1.4294700000000p-7, 0x1.dc7b7c0000000p+0, -0x1.537ab60000000p+2, 0x1.c4b2620000000p+1, "0.03726595729519560596939430680179826756945", "0.07182052853927071599164125007438906256724"},
++   {0x1.079c0a0000000p+0, 0x1.175ae20000000p-4, -0x1.e2a3240000000p+0, 0x1.4b50940000000p-1, 0x1.90f55c0000000p+1, "-10220.24558913513463179327785429844732401", "-2059.721998770976582794616163457605856351"},
++   {0x1.01b9640000000p+0, -0x1.a31be20000000p-6, -0x1.6d78880000000p+1, 0x1.ad478c0000000p+2, 0x1.db12d20000000p+1, "-12.98315039142117117790083590709789079306", "4.032093640908621119316963994481340223044"},
++   {0x1.1f8d460000000p+0, 0x1.db9d120000000p-3, 0x1.82cb780000000p+1, 0x1.68c09a0000000p+2, 0x1.7eb2d20000000p-1, "-0.2952888323873704809753572597596925289441", "2.410772394985967509183122370933564871488"},
++   {0x1.1aa5800000000p+0, 0x1.6eae560000000p-4, 0x1.66cdd20000000p-1, 0x1.a1b4520000000p+2, 0x1.0480a60000000p+1, "691.0127553566511340536805653785814651723", "613.2535991217134483504740685005937787119"},
++   {0x1.11441c0000000p+0, 0x1.898fe40000000p-2, 0x1.dc60360000000p+1, 0x1.f641a60000000p+2, 0x1.f00d7c0000000p-3, "25.92742189389221588684933400464331562596", "-194.5672648089335473149377245430548327430"},
++   {0x1.09387c0000000p+0, -0x1.971bb40000000p-2, 0x1.099d820000000p+2, -0x1.26d3960000000p+0, 0x1.9c4e520000000p-3, "-209.8540936377747274923181633846017347100", "-745.4397144605869863877006742333803217733"},
++   {0x1.deb72c0000000p-1, -0x1.50e71a0000000p-6, -0x1.47f5fa0000000p+1, -0x1.f28db40000000p+2, 0x1.42ea0e0000000p+1, "1033.741263549007628285186327540467630225", "706.5515706165610995324534295460000426099"},
++   {0x1.867df00000000p-1, -0x1.0e5b860000000p-2, -0x1.6938e00000000p+1, -0x1.cd97c80000000p+2, 0x1.2f5fd60000000p-1, "-533.5399410885718378850549723316645381172", "1136.726240316812555899376864538373467332"},
++   {0x1.f882ec0000000p-1, -0x1.0ce4460000000p-5, -0x1.214c0e0000000p+1, -0x1.4e08d20000000p+1, 0x1.9360200000000p+1, "-71478.96091611752260625419464660085208430", "954208.7133478994379790274425735792633842"},
++   {0x1.0e38280000000p+0, 0x1.02b91a0000000p-4, 0x1.8b3a6e0000000p-3, -0x1.10de940000000p+1, 0x1.13fa8e0000000p+0, "0.3158362708275943112277323307337102307490", "0.3119396035550007752483703297914410641734"},
++   {0x1.340a840000000p+0, 0x1.0188c40000000p-4, -0x1.c8ef140000000p+1, 0x1.0425600000000p+2, 0x1.b8b1300000000p-3, "431209513.3586319561349126397115821383543", "77247665.38740405569899447252001529774487"},
++   {0x1.075a8a0000000p+0, 0x1.f925180000000p-6, 0x1.bd40240000000p+2, 0x1.0bf0520000000p+1, 0x1.1848ce0000000p+1, "-0.0006001407762669840947455644841612153716684", "-0.004495797878982299267235676704038142857181"},
++   {0x1.1b7a300000000p-1, 0x1.a461ce0000000p-1, -0x1.2d58cc0000000p+1, 0x1.5b61100000000p+2, 0x1.12f7960000000p+2, "342.6336072393868098119517710097258016950", "-105.9915836063173737603192138573745378626"},
++   {-0x1.4e6d320000000p-2, 0x1.e145140000000p-1, -0x1.b28c480000000p-2, 0x1.903e920000000p+1, 0x1.2d65f60000000p+2, "-1.186254480881788444966798222946052198665", "1.130766208612428346499923925527355561211"},
++   {-0x1.5d1c5c0000000p-6, -0x1.f7da1e0000000p-1, -0x1.946c1c0000000p+1, -0x1.e45c600000000p-1, 0x1.363ca20000000p+1, "0.02574078464903259417028958703985405204276", "-7.093996419854366957911034476402268466435"},
++   {0x1.9553180000000p-1, 0x1.2767520000000p-1, -0x1.b204ba0000000p-3, 0x1.f17d340000000p+0, 0x1.a3fbc60000000p+1, "1.299153283169319417526152834180394236697", "-4.990850187861631561440116795948031551364"},
++   {0x1.ee08980000000p-1, -0x1.ff9eba0000000p-3, 0x1.b75d700000000p+2, -0x1.c62f420000000p+2, 0x1.2849220000000p+0, "0.1889274293457506840718557185022041904390", "0.3115522894961594265383856866631704909036"},
++   {0x1.c276820000000p-1, 0x1.dd9e900000000p-2, 0x1.7244860000000p-1, -0x1.e54ae60000000p-3, 0x1.f5a71a0000000p-1, "1.011653955670002468898859731418606362974", "0.9829725471536021548616534522792095233820"},
++   {-0x1.b809d20000000p-1, 0x1.07e5120000000p-1, -0x1.b0ac0c0000000p+0, -0x1.508ef80000000p+1, 0x1.c6a20e0000000p+1, "-3.278960727898458142544672793244164220494", "-0.1772340295967908730175256269550944470059"},
++   {-0x1.b9d2a40000000p-1, 0x1.0b85e60000000p-1, 0x1.d1584e0000000p+2, 0x1.fcf9d20000000p+2, 0x1.5abf600000000p-2, "-1805.580507802445715133146398249262209932", "1908.065845212568950373995072967903491048"},
++   {-0x1.b1fd8a0000000p-2, -0x1.d3416e0000000p-1, 0x1.1a40b00000000p-1, 0x1.17aa800000000p+1, 0x1.c32aae0000000p+1, "-0.2717186752751404075658717285510203439653", "-0.03930896267967227678742908465594506271598"},
++   {0x1.ca37ce0000000p-2, -0x1.d49e9c0000000p-1, -0x1.9b9b220000000p+1, -0x1.1f8ee20000000p+1, 0x1.fcc9780000000p-1, "-84.40875188124867342711357484228825724210", "-34.62964529968056020032883100996953921617"},
++   {0x1.7889d20000000p-2, -0x1.c32f000000000p-1, 0x1.3295e00000000p+0, -0x1.448ed80000000p+1, 0x1.0edd520000000p+0, "1.647386681679751579764194052567058514665", "0.3229989178047258079507808980704173748578"},
++   {0x1.1e4f320000000p-1, -0x1.9f97b60000000p-1, 0x1.4182480000000p+2, -0x1.d85d880000000p+2, 0x1.e432ae0000000p+0, "0.002855796609263393044233127360583236449946", "-0.03681336545003132916609481946012378747551"},
++   {-0x1.75750c0000000p-2, 0x1.da51080000000p-1, -0x1.388d920000000p+0, 0x1.a901c60000000p+2, 0x1.378f040000000p+3, "0.1922412424247500751829631033327659183090", "-13.12942348587666516242290128859661959291"},
++   {0x1.acdec40000000p-1, 0x1.0884a40000000p-1, -0x1.01a7f20000000p+1, -0x1.fcd5960000000p-1, 0x1.bba26c0000000p+2, "-53.78688206034207809208323406800255778978", "-27.87370740758146593025396860620629577604"},
++   {0x1.e6e7fe0000000p-1, 0x1.165dc60000000p-3, 0x1.de7a1a0000000p+2, -0x1.30853e0000000p+0, 0x1.5db6600000000p-2, "888.6275566449219865576933201989103179461", "-2947.241811857568765637588262227593498241"},
++   {0x1.c125400000000p-1, -0x1.8cc2c00000000p-2, -0x1.bd14ba0000000p+1, -0x1.0a39120000000p+2, 0x1.d6aeb80000000p+0, "-22260.91986894746130184135221477395762797", "-35135.70603837674088172819547845980499706"},
++   {0x1.05ef9e0000000p-3, 0x1.0a50cc0000000p+0, -0x1.e5875e0000000p-2, 0x1.3bcd000000000p+2, 0x1.34b3260000000p-1, "3.146134584412741850064212127681622909784", "-6.849897159059320977221252302309193164082"},
++   {0x1.be7f3e0000000p-1, -0x1.a784820000000p-2, -0x1.b380d60000000p-1, -0x1.d143380000000p+2, 0x1.a3f3a00000000p-1, "94.19312214491700504453033832034538766840", "7.316424913553750431002609270893153407296"},
++   {0x1.0297a60000000p+0, 0x1.0d73100000000p-4, -0x1.f37a5c0000000p+1, 0x1.0cce4e0000000p+1, 0x1.5009f80000000p-1, "290656157.1119975793192956773418057607252", "-98796345.98534902357658232960178809091907"},
++   {0x1.bdab160000000p-2, 0x1.c12c520000000p-1, 0x1.5dabc20000000p+2, 0x1.ea68480000000p+1, 0x1.986c000000000p-2, "-140.7306794633044571936199153020253477560", "-56.31449169649851982221755249066457114990"},
++   {-0x1.a401320000000p-4, -0x1.b94d400000000p+0, 0x1.061e7a0000000p-1, 0x1.f79f6c0000000p+2, 0x1.3e2fae0000000p+1, "0.4132770422055501066126437515985812778061", "-0.06683230716279051380358431630489505541901"},
++   {0x1.586fce0000000p+0, 0x1.5a3fbe0000000p+0, 0x1.3f7a880000000p+1, 0x1.0bd06e0000000p+2, 0x1.f6e3880000000p+1, "-0.004282880512234185069346852657029872474398", "0.1507435604676142317541844981183920595893"},
++   {-0x1.8d630a0000000p+0, -0x1.4d0bca0000000p+1, 0x1.8d64220000000p+1, -0x1.e38c740000000p+2, 0x1.1a94760000000p+2, "-0.01312220467982543657291827246621735332969", "-0.005489172957483720839151263291081683728779"},
++   {0x1.031fac0000000p+0, 0x1.9a0d320000000p+1, -0x1.a0c8420000000p+1, -0x1.f3e6f40000000p+1, 0x1.cccae00000000p+1, "4.879545652752342361576555275546868261415", "-3.919727696514796430853592621619512571713"},
++   {-0x1.19116a0000000p+1, 0x1.3e73260000000p+0, 0x1.6580300000000p+1, 0x1.027dd60000000p+1, 0x1.b95cb80000000p-2, "-1.889821291196921376246874525891738197651", "11.01779022160537703742287134868260367360"},
++   {-0x1.6c43400000000p+0, -0x1.3a05d80000000p-2, 0x1.5c1a7e0000000p+1, -0x1.f307240000000p+1, 0x1.b4a8740000000p+1, "-0.009943765564432113970128667781193540704584", "-0.02433231698431929909168689836721052842688"},
++   {0x1.aa4e0a0000000p+1, -0x1.f3012a0000000p-4, 0x1.9099e20000000p+2, 0x1.8909d00000000p+2, 0x1.227bac0000000p+3, "-7.197853292720294890972113038127857874576e-7", "-3.426521776775298248086276958753062057794e-7"},
++   {0x1.7246200000000p+0, 0x1.9e5a0a0000000p+1, 0x1.28cd420000000p+1, -0x1.4f4d2c0000000p+2, 0x1.033dae0000000p-2, "14.18246340810590236898342443335742774954", "-17.52649369254536851136528492130946143177"},
++   {0x1.6aca580000000p+1, -0x1.29f4800000000p-1, 0x1.26cf380000000p+0, -0x1.123a2c0000000p+2, 0x1.5567f40000000p-1, "75.85357936806090319502571091666962946956", "162.5244747497782411134228733030418789932"},
++   {0x1.ac22380000000p+0, -0x1.17ab340000000p+0, 0x1.dbfa020000000p+2, -0x1.e1ef3a0000000p+2, 0x1.a44aa80000000p-3, "104476.3745948782403743241563324346476106", "77945.94871762726953860048989076367460370"},
++   {0x1.0814000000000p+0, 0x1.bedd540000000p-1, -0x1.ba58e00000000p-3, 0x1.2836ea0000000p+2, 0x1.3228440000000p+2, "12.39454244779017580043955902097742458382", "8.370230314102212037214748670450412802220"},
++   {-0x1.96220c0000000p+1, 0x1.87ce020000000p+0, -0x1.c2ff740000000p+1, 0x1.21c0100000000p+0, 0x1.9ca0260000000p+0, "-0.003618214562164974023744221496770938447448", "-0.04739669922756532124081059709218750184014"},
++   {0x1.5d5bc80000000p+0, 0x1.ec486c0000000p-1, 0x1.c494c80000000p+2, -0x1.a8b2280000000p+1, 0x1.5ede760000000p+1, "-0.0007036050701369511460872819794858563746008", "-0.0002803933193332791381023741362439917508926"},
++   {0x1.74e6fe0000000p+0, -0x1.5653400000000p-1, 0x1.6dafb80000000p-2, 0x1.56598a0000000p+2, 0x1.c474380000000p-1, "0.3674021019080146950263988393073029712578", "0.9550006740790027881727094223454852722184"},
++   {-0x1.09d5d40000000p+0, 0x1.0aa1be0000000p+0, 0x1.43ef4a0000000p+2, -0x1.32d5760000000p+0, 0x1.bb681c0000000p+0, "0.04272760944150303340404601068414673629724", "0.03453177760243476396487129393239981093678"},
++   {0x1.be8b000000000p-1, -0x1.4a4da40000000p+0, -0x1.8262d40000000p+0, -0x1.aa396a0000000p+1, 0x1.1da8c00000000p+0, "41.91113582823607876773447662173082658199", "-51.07512196639983266962926503344977530947"},
++   {0x1.1308540000000p+1, -0x1.7e821e0000000p-2, -0x1.162ad20000000p+1, -0x1.82eaec0000000p+1, 0x1.5ece5c0000000p-1, "1367.614640188762509285526584296446467218", "4364.494083850800211525489797935079313006"},
++   {0x1.1829b60000000p+0, 0x1.1dc63c0000000p-1, -0x1.9e5d700000000p+0, -0x1.3d17700000000p+2, 0x1.57356a0000000p+1, "0.9017020423210436738628575986671859899703", "-1.099847214475502031940608005320490401510"},
++   {-0x1.b99e920000000p-1, -0x1.c73de40000000p+1, 0x1.9eb1440000000p+0, 0x1.ca2dee0000000p-2, 0x1.81fc140000000p-2, "3.584664170536047487534856610180179257125", "1.351800097008910651665597418194255263436"},
++   {0x1.aa015c0000000p+0, -0x1.e6f63c0000000p+0, 0x1.35a1b00000000p+2, -0x1.a6862a0000000p+2, 0x1.9fdcce0000000p+2, "-9.101900655533515538583424195535919795491e-5", "-0.0005526171275922447407611301431107816192452"},
++   {-0x1.59c5d80000000p-3, 0x1.171f5a0000000p-1, -0x1.4149000000000p-2, 0x1.bdfda20000000p+0, 0x1.0ea4100000000p+9, "-2.522976485109696408004751483535497409206", "4.989737567552415371071626642062390169634"},
++   {-0x1.2235d00000000p-1, -0x1.8bd5b20000000p-3, 0x1.8612140000000p+1, -0x1.8e7cc60000000p+2, 0x1.17a51a0000000p+8, "-2.063924277438539907841915087006931455377e-8", "-8.453648137347453338430889800177569360907e-9"},
++   {-0x1.0f87f00000000p-4, 0x1.d5f31e0000000p-2, 0x1.86e4fe0000000p+1, -0x1.6ff5940000000p+1, 0x1.b5f6b20000000p+8, "4.218899284552421480031824322000505730056e-9", "-6.060083236107731866119410118213588056221e-9"},
++   {0x1.402a7a0000000p-2, 0x1.2dfdb20000000p-2, -0x1.438c9e0000000p-1, -0x1.76700e0000000p+2, 0x1.1dca660000000p+8, "-23.06672828468899219379302460841871181469", "41.15269656043587436785288926942376798446"},
++   {-0x1.27b1be0000000p-1, -0x1.97a20e0000000p-4, 0x1.b7282c0000000p+0, -0x1.c7534a0000000p+1, 0x1.81cf9e0000000p+10, "1.301571193730969067865651796428172160594e-6", "1.707022569141010213829494755193326642850e-6"},
++   {0x1.b22c1c0000000p-1, -0x1.ff1b940000000p+0, -0x1.cb3c260000000p+1, -0x1.a9f61c0000000p+1, 0x1.fc0ce40000000p+8, "2360252651.355368649902843432156818068283", "942893421.6401617476300455508084640402759"},
++   {-0x1.4b64920000000p-3, 0x1.3beaf80000000p-2, -0x1.bf92e00000000p-1, -0x1.a2f0b60000000p-7, 0x1.08e7660000000p+8, "103.1909993861179103724683023567275155099", "35.52807340192638717456258839504159878028"},
++   {0x1.8e1b360000000p-1, 0x1.5a76c00000000p-3, 0x1.a4f2460000000p+0, 0x1.48948c0000000p+2, 0x1.5197260000000p+8, "-0.0001366159120727601449405771548509295815395", "0.0002149600799945806380690437038659670032479"},
++   {-0x1.23eb660000000p-1, -0x1.4ba8840000000p+0, -0x1.1189380000000p+1, 0x1.1e7a1a0000000p-4, 0x1.0e23e00000000p+8, "35948.25044359405695212489405418861854213", "-67881.59530437284222827374054229350769613"},
++   {0x1.6954360000000p+1, -0x1.6a83d80000000p-2, 0x1.3691840000000p+2, -0x1.7039540000000p+2, 0x1.37195e0000000p+8, "8.9445939901869339693513712548571952e-14", "-4.32740812851361694542138867529708719e-13"},
++   {-0x1.2ea9da0000000p+1, -0x1.3701ec0000000p+0, 0x1.7faf260000000p+0, -0x1.feee060000000p+2, 0x1.4bdaaa0000000p+8, "-1.925291504579115694972946814291965e-5", "4.270033147470286998082068421440996e-5"},
++   {-0x1.2117c40000000p-1, -0x1.abd0160000000p-2, 0x1.7e62160000000p+2, 0x1.8cf9fc0000000p+2, 0x1.f2719c0000000p+8, "2.212866178217055205658179310769666502529e-17", "-4.173853755495127271516885589536904730315e-17"},
++   {-0x1.644d740000000p-3, 0x1.1074ce0000000p-1, 0x1.6146160000000p+2, 0x1.745d080000000p-2, 0x1.ff71140000000p+7, "-1.045133420481667695781991060245891255793e-15", "-3.998433789517812177671778885470359768806e-14"},
++   {0x1.f4d77e0000000p-3, -0x1.c8cbb40000000p-3, 0x1.5322580000000p+2, -0x1.3eef280000000p+2, 0x1.308ae60000000p+9, "2.157213062612234951017065676406867067378e-15", "5.620632189316855177572904374260449495207e-16"},
++   {-0x1.b624720000000p-6, -0x1.2125960000000p-1, -0x1.c522380000000p+0, 0x1.ada0160000000p+1, 0x1.6cefb60000000p+8, "3362.394773900733693789534903327315472863", "-28928.04767801371715252006133787662652492"},
++   {0x1.4585420000000p-2, -0x1.193ca80000000p-2, 0x1.a0de8c0000000p+3, 0x1.cde84a0000000p+3, 0x1.3640160000000p+0, "-0.07630516749659524315671689066879288549601", "-0.02935279937989833294744014000948900347232"},
++   {0x1.f8c5640000000p-3, 0x1.e2c8de0000000p-2, 0x1.60012a0000000p+3, 0x1.4043440000000p+4, 0x1.2b39300000000p+2, "3.491813071460282286787245188295331142465e-8", "2.031424804722820515622184781901130220692e-8"},
++   {-0x1.85e8100000000p-2, 0x1.10cff60000000p-2, 0x1.7fe1360000000p+4, 0x1.478ab80000000p+4, 0x1.8717160000000p-1, "460.9617044941285664581827729260873106631", "-445.6192744223241702897811070087254705442"},
++   {0x1.0b0d880000000p-2, -0x1.e3bcf40000000p-1, 0x1.22b9880000000p+2, 0x1.2d87320000000p+4, 0x1.1f7dfc0000000p-1, "-1.763739582428886438605093357972708387718", "-13.64092672658649798220139420396553556266"},
++   {-0x1.2dee380000000p-2, -0x1.2ece360000000p-1, 0x1.abd39e0000000p+3, 0x1.3d3b6a0000000p+4, 0x1.fb40800000000p+1, "-5.932036950322433981778725895285655926811e-9", "-8.604454147406586406030187166953335284881e-9"},
++   {-0x1.31d8e60000000p-2, 0x1.e8bbc60000000p-1, 0x1.35009e0000000p+1, 0x1.647eea0000000p+4, 0x1.1de8a00000000p-1, "3.637526866132518262805454098449354247478", "1.411007447625376707749854006899418920655"},
++   {0x1.34002e0000000p-3, -0x1.1c9d560000000p-2, 0x1.688e8e0000000p+4, 0x1.1db5cc0000000p+4, 0x1.7dabc00000000p+0, "8.158734316371361199015830406995489445844e-5", "-9.259633024585028385123775178141808611828e-5"},
++   {0x1.4167fa0000000p-3, -0x1.531cb60000000p-1, 0x1.37e0dc0000000p+2, 0x1.c0a4700000000p+3, 0x1.9654480000000p+0, "0.09996425132370347880703815933081468911625", "-0.02691851673054760181920101365348108828824"},
++   {0x1.06f54c0000000p+0, 0x1.0c75020000000p-2, 0x1.61a8620000000p+4, 0x1.8067680000000p+3, 0x1.2f5f560000000p+1, "-3.064183240505359634991532266784356923128e-9", "4.204023894571816019696784149772271162965e-9"},
++   {0x1.5d0ae00000000p-1, -0x1.d9fb700000000p-2, 0x1.b67db40000000p+3, 0x1.33429e0000000p+4, 0x1.a44cc40000000p+0, "-0.001114307772453508839321004669963439590486", "0.0001071898051581686787918788892220101036354"},
++   {-0x1.211d480000000p-1, 0x1.5f5bd20000000p-1, 0x1.255d140000000p+4, 0x1.63e78c0000000p+4, 0x1.d76c0c0000000p+1, "-3.073833689223623866815486644462266258727e-11", "2.729370106628864115927540538149952235393e-11"},
++   {-0x1.83b6d60000000p-3, -0x1.2857860000000p-2, 0x1.0a0c3e0000000p+4, 0x1.5568ce0000000p+4, 0x1.5060700000000p+1, "-2.060476989841401748150477545802577136773e-8", "-1.031526556935133703107675986046155998159e-7"},
++   {0x1.eb09d60000000p-2, 0x1.6a4eba0000000p-3, 0x1.57a0940000000p+3, 0x1.8e35380000000p+4, 0x1.b4fa400000000p+1, "1.254182933086498290237928016636707049076e-6", "1.475641960971767372837768618648620295578e-6"},
++   {-0x1.d22b980000000p-2, 0x1.46ccdc0000000p-1, 0x1.98abd60000000p+2, 0x1.4c8b3e0000000p+4, 0x1.03fdfe0000000p+2, "-6.288778413866987966822563013855109144404e-5", "8.877112872772307163541346676954366995472e-5"},
++   {-0x1.58f5a60000000p-2, -0x1.1866be0000000p-2, 0x1.7d4bea0000000p+4, 0x1.d75d900000000p+3, 0x1.291d900000000p+0, "-0.01677274182589421043954530225815193834463", "-0.02333763756195286651363941329314700104542"},
++};
+diff --git a/test/test_lerch_phi.cpp b/test/test_lerch_phi.cpp
+new file mode 100644
+index 000000000..81e394bb6
+--- /dev/null
++++ b/test/test_lerch_phi.cpp
+@@ -0,0 +1,115 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++// The Lerch transcendent and the polylogarithm for float, double and long double: a table of arb, identities and the errors of the policy.
++
++#include "math_unit_test.hpp"
++#include <cmath>
++#include <complex>
++#include <cstdlib>
++#include <iostream>
++#include <limits>
++#include <stdexcept>
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/policies/error_handling.hpp>
++#include <boost/math/policies/policy.hpp>
++#include <boost/math/special_functions/lerch_phi.hpp>
++
++#include "lerch_phi_data.ipp"
++
++using boost::math::lerch_phi;
++using boost::math::lerch_polylog;
++
++using ignore_all = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::overflow_error<boost::math::policies::ignore_error>,
++                                                 boost::math::policies::underflow_error<boost::math::policies::ignore_error>>;
++
++// The relative tolerance of the function for T: float is evaluated in double and rounded
++template <class T>
++double tolerance()
++{
++   return 1.01 * static_cast<double>(boost::math::detail::lerch_default_tol<T>());
++}
++
++template <>
++double tolerance<float>()
++{
++   return 2 * static_cast<double>(std::numeric_limits<float>::epsilon());
++}
++
++// every value that is returned is within the tolerance
++template <class T>
++void test_table(const char* name, int min_answered)
++{
++   int answered = 0;
++   double worst = 0;
++   for (const auto& row : lerch_data)
++   {
++      const std::complex<T> z(row.z_re, row.z_im), s(row.s_re, row.s_im);
++      const std::complex<T> ref(static_cast<T>(std::strtold(row.v_re, nullptr)), static_cast<T>(std::strtold(row.v_im, nullptr)));
++      const std::complex<T> v = lerch_phi(z, s, static_cast<T>(row.a), ignore_all());
++      if (std::isnan(v.real()))
++      {
++         continue;
++      }
++      ++answered;
++      const double err = static_cast<double>(std::abs(v - ref) / std::abs(ref));
++      worst = (std::max)(worst, err);
++      CHECK_LE(err, tolerance<T>());
++   }
++   CHECK_GE(answered, min_answered);
++   std::cout << name << ": answered " << answered << " of " << sizeof(lerch_data) / sizeof(lerch_data[0]) << ", worst " << worst << "\n";
++}
++
++template <class T>
++void test_identities()
++{
++   using C = std::complex<T>;
++   const double tol = 4 * tolerance<T>();
++   const auto check = [&](const C& value, const C& expected) { CHECK_LE(static_cast<double>(std::abs(value - expected) / std::abs(expected)), tol); };
++   // Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)
++   for (const C& z : {C(T(0.5), T(0.25)), C(T(-0.75), T(0.5)), C(T(0.875), T(0.125))})
++   {
++      const C s(T(1.5), T(-2));
++      const T a = T(1.25);
++      check(lerch_phi(z, s, a), std::exp(-s * std::log(C(a))) + z * lerch_phi(z, s, a + T(1)));
++   }
++   // Li_1(z) = -log(1 - z), Li_0(z) = z / (1 - z), Li_2(-1) = -pi^2 / 12
++   for (const C& z : {C(T(0.5), T(0)), C(T(-0.5), T(0.75)), C(T(0.25), T(-0.5))})
++   {
++      check(lerch_polylog(C(T(1), T(0)), z), -std::log(T(1) - z));
++      check(lerch_polylog(C(T(0), T(0)), z), z / (T(1) - z));
++   }
++   const T pi = boost::math::constants::pi<T>();
++   check(lerch_polylog(C(T(2), T(0)), C(T(-1), T(0))), C(-pi * pi / 12, T(0)));
++}
++
++template <class T>
++void test_errors()
++{
++   using C = std::complex<T>;
++   const C s(T(2), T(0)), z(T(0.5), T(0.5));
++   CHECK_THROW(lerch_phi(C(T(2), T(0)), s, T(1)), std::domain_error);
++   CHECK_THROW(lerch_phi(z, s, T(0)), std::domain_error);
++   CHECK_THROW(lerch_phi(z, s, T(-1.5)), std::domain_error);
++   CHECK_THROW(lerch_phi(C(std::numeric_limits<T>::infinity(), T(0)), s, T(1)), std::domain_error);
++   CHECK_THROW(lerch_polylog(s, C(T(1), T(0))), std::domain_error);
++   CHECK_NAN(lerch_phi(z, s, T(-1), ignore_all()).real());
++}
++
++int main()
++{
++   test_table<float>("float", 105);
++   test_table<double>("double", 105);
++   test_table<long double>("long double", 105);
++   test_identities<float>();
++   test_identities<double>();
++   test_identities<long double>();
++   test_errors<float>();
++   test_errors<double>();
++   test_errors<long double>();
++   return boost::math::test::report_errors();
++}
