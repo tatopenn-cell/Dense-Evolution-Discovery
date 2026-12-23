@@ -113,17 +113,16 @@ out on the tails, the step is a power of two, so the nodes are the same in every
 kept, per thread and type, and a halving of the step keeps the values already computed;
 * for `abs(z) > 1`, the inversion formula that maps the point to two evaluations on the unit circle;
 * where all of these refuse, the Euler-Maclaurin formula with an incomplete gamma function, checked with two numbers of terms;
-* for a complex `a`, the expansion in `ln z` without the limits that it has for a real `a`, for `abs(ln z) < 2 pi`, and a small `Re a`
-shifted by one, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`;
+* the expansion in `ln z` again, without the limits that it has for `z` near 1, for `abs(ln z) < 2 pi`;
+* for a complex `a`, a small `Re a` shifted by one, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`;
 * then, for `Re s > 1`, the series stopped at the term where its remainder is bounded below the tolerance. From the integral
 representation of `Phi(z, s, a + N)`, the remainder after `N` terms is at most
 `abs(z)^N (a + N)^(-Re s) Gamma(Re s) / (abs(Gamma(s)) d)`, with `d` the distance from 1 to the segment from 0 to `z`;
 * for `Re s < -0.5` and a type other than `float`, Lerch's transformation formula, which gives `Phi` from two values of
 `Phi` at `1 - s` with arguments on the unit circle, summed by their series.
 
-A result is returned when its error estimate is within the tolerance. The estimate of the contour integral is multiplied by 16 in `float`,
-and by 8 for a complex `a` with the shift, where errors up to 33 and 2.9 times the estimate were measured; the estimate of the expansion in `ln z` is multiplied by 16
-for a complex `a`.
+A result is returned when its error estimate is within the tolerance. The estimate of the contour integral is multiplied by 16 in `float` and for a complex `a`, where errors up to 33 and 2.9 times the estimate were
+measured; the estimate of the expansion in `ln z` is multiplied by 16 where it is used without its limits, where it was up to 4 times too low.
 
 [h4 References]
 

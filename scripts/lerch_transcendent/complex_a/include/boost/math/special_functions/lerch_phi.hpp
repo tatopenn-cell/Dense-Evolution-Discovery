@@ -348,9 +348,9 @@ struct lerch_impl
          return lp_fail();
       }
       // in single precision the error of the integral reaches 33 times this estimate (measured on 4 samples, 39 answers above the tolerance); 16 leaves none above it
-      // with the shift of a small Re a, in the other precisions, up to 2.9 times the tolerance was measured on 24000 answers; 8 leaves none
-      const bool shifted = shift_small_a && a.real() < T(1.5);
-      const T margin = std::numeric_limits<T>::digits <= 24 ? T(16.0) : (shifted ? T(8.0) : T(1.0));
+      // for a complex a (shift_small_a), in the other precisions, up to 2.9 times the tolerance was measured on 15000 answers, with or without the
+      // shift of a small Re a; 16 leaves none on 8 samples
+      const T margin = (std::numeric_limits<T>::digits <= 24 || shift_small_a) ? T(16.0) : T(1.0);
       return {r.value, margin * (r.trunc_est + lp_eps_f() * r.kappa), r.kappa, 0, 3, true};
    }
 
@@ -990,6 +990,13 @@ struct lerch_impl
       if (tail.ok)
       {
          return tail;
+      }
+      // the expansion in ln z for abs(ln z) < 2 pi, without the limits of the call above; its estimate is up to 4 times too low
+      lp_result ex = lp_erdelyi(z, s, a);
+      ex.est *= T(16.0);
+      if (consider(ex))
+      {
+         return best;
       }
       lp_result none = lp_fail();
       none.est = best.est;
