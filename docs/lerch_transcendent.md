@@ -465,6 +465,12 @@ Open: the release note, a call with a complex `a` in the compile test, the text 
 The files and the programs that measure the tables are in
 [`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).
 
+### Branch map of the Boost.Math engine
+
+![Branch that answers lerch_phi in double over the z plane, real a on top and complex a below](assets/lerch_transcendent/lerch_phi_boost_map.png)
+
+The branch that answers `lerch_phi` in `double` of the pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) (commit `08f1c7f46`) over the whole z plane: the radius `abs(z)` from 0.05 to 20, logarithmic, and the angle `arg z`; `s = 0.5`, `20 + 2i`, `-12 + 4i` and `35 + 10i`; `a = 2` on top and `a = 2 + 1.5i` below; 14400 points per panel. With a real `a` every point is answered. With a complex `a` 480 points of 14400 are refused for `s = 20 + 2i` (a wedge close to `arg z = 180` degrees) and 13 for `s = -12 + 4i`; the other panels are answered whole. The map shows who answers, not whether the value is right: 2390 of the points (one in 48, `check_map.py`) were compared with Arb, none is above the tolerance, the worst error being 7.0e-11 against 1.0e-10. The programs are `map_branches.cpp`, `map_branches.py`, `map_sample.cpp` and `check_map.py` in [`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).
+
 ### The Python program
 
 Save as `lerch_phi.py` (needs `python-flint` for the coefficients of `erdelyi`, nothing else).
