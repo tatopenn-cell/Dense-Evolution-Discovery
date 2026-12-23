@@ -428,10 +428,26 @@ Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in 
 | `double` | real | 1484 | 1484 | 0 |
 | `long double` (x87) | complex | 1312 | 1356 of 1500 | 0 |
 
+The two changes do not weigh the same. In `double` the truncated series alone moved the count from 1314 to 1318 (+4; `float`: 1224 to 1244, +20), and Euler-Maclaurin from 1318 to 1356 (+38; `float`: +9). The jump is almost all Euler-Maclaurin.
+
+Where the gap with a real `a` comes from: after the truncated series, 182 `double` points were still refused for complex `a`. With a real `a` the same points are answered by
+
+| Branch | Points |
+| --- | --- |
+| `inversion_general` | 97 |
+| Euler-Maclaurin | 23 |
+| reflection | 19 |
+| `mellin_barnes` | 18 |
+| truncated series (7) and direct series (2) | 9 |
+| refused with a real `a` too | 16 |
+
+So the reflection formula alone, with 19 points, would not cover the remaining ones. Euler-Maclaurin was then tried on all 182 and answered 38 of them in `double`.
+
+`inversion_general` is the largest share, and it cannot be widened. It already exists for complex `a`, but all 97 points are refused because one of its two contour integrals refuses: in 92 of 100 refused integrals the argument is outside the unit circle, with modulus `exp(2 pi abs(Im a))`, whose median is 1e5 and, in the worst tenth, above 1e27. The two terms are then enormous against their sum. The limits on the cancellation index and on the estimate reject none of the 97; a direct series or a shift for the sub-integrals recovers 8 points in all.
+
 Open:
 
 - 144 `double` points are refused for complex `a`, 124 of them with `abs(z) > 1`.
-- The inversion through two contour integrals does not help there: its arguments have modulus `exp(2 pi abs(Im a))`.
 - The reflection formula takes only a real `a`; the public interface, the tests and the documentation are to be written.
 
 The files and the program that measures the table are in
