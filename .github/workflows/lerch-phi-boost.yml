@@ -49,3 +49,4 @@ jobs:
           ./b2 headers
           cd libs/math/test
           ../../../b2 toolset=${{ matrix.toolset }} cxxstd=${{ matrix.cxxstd }} test_lerch_phi test_sf_lerch_phi_incl
+          ../../../b2 toolset=${{ matrix.toolset }} cxxstd=17 cxxstd-dialect=gnu test_lerch_phi test_sf_lerch_phi_incl
