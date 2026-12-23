@@ -1,0 +1,59 @@
+name: lerch_phi quadruple precision from threads
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/lerch_transcendent/complex_a/thread_check.cpp
+      - .github/workflows/lerch-phi-threads.yml
+
+jobs:
+  threads:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: discovery
+      - name: Boost develop with the branch lerch-phi of Boost.Math
+        shell: bash
+        run: |
+          git clone -q --depth 1 -b develop https://github.com/boostorg/boost.git boost
+          cd boost
+          git submodule update -q --init --depth 1 --jobs 8
+          rm -rf libs/math
+          git clone -q -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+          git -C libs/math checkout -q 08f1c7f46
+          git -C libs/math log --oneline -1
+      - name: Headers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cd boost
+          ./bootstrap.sh > /dev/null
+          ./b2 headers > /dev/null
+      - name: Build and run (Linux, GCC)
+        if: runner.os == 'Linux'
+        run: |
+          g++ --version | head -1
+          g++ -O2 -std=c++17 -I boost -o thread_check discovery/scripts/lerch_transcendent/complex_a/thread_check.cpp -pthread
+          for n in 1 2 8; do ./thread_check $n; done
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Headers (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cd boost
+          call bootstrap.bat
+          b2 headers
+      - name: Build and run (Windows, MSVC)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cl /nologo /O2 /std:c++17 /EHsc /bigobj /I boost /Fe:thread_check.exe discovery\scripts\lerch_transcendent\complex_a\thread_check.cpp
+          thread_check.exe 1
+          thread_check.exe 2
+          thread_check.exe 8
