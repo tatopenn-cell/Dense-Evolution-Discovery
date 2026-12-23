@@ -8,10 +8,11 @@ For a Boost.Math pull request after [#1748](https://github.com/boostorg/math/pul
 - the Euler-Maclaurin formula for complex `a`, with `Gamma(1 - s, -w ln z)` taken back to the sheet of the integral when
   the argument of `-w ln z` passes pi;
 - the expansion in `ln z` (Erdelyi et al., vol. 1, section 1.11), valid for `abs(ln z) < 2 pi`, tried last for a complex `a`
-  without the limits `abs(a ln z) <= 2` and `abs(z - 1) <= 0.45` that a real `a` needs; its estimate is multiplied by 16.
+  without the limits `abs(a ln z) <= 2` and `abs(z - 1) <= 0.45` that a real `a` needs; its estimate is multiplied by 16;
+- in `float`, the estimate of `mellin_barnes` multiplied by 16 (this one changes the answers for a real `a` too).
 
-The public functions still declare `a` real: the program calls `detail::lerch_impl`. Answers for a real `a` are identical to those of
-`lerch-phi` (e84bbac06) on all the points below.
+The public functions still declare `a` real: the program calls `detail::lerch_impl`. For `double` and `long double` the answers for a real `a` are
+identical to those of `lerch-phi` (e84bbac06) on all the points below; for `float` they are not (see below).
 
 ## Measured, against Arb
 
@@ -22,19 +23,19 @@ Complex `a`, `double`, seed 2327, one change after the other: PR 1314, truncated
 
 | Seed | `double`: answered | above tolerance | `long double`: answered | above tolerance | `float`: answered | above tolerance |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2327 | 1425 | 0 | 1428 | 0 | 1253 of 1492 | 9 (worst 1.2e-4) |
-| 5151 | 1424 | 0 | 1433 | 0 | 1256 of 1483 | 5 (worst 4.8e-5) |
-| 7777 | 1443 | 1 (1.2e-10) | 1441 | 0 | 1264 of 1484 | 9 (worst 1.2e-4) |
+| 2327 | 1425 | 0 | 1428 | 0 | 1159 of 1492 | 0 |
+| 5151 | 1424 | 0 | 1433 | 0 | 1187 of 1483 | 0 |
+| 7777 | 1443 | 1 (1.2e-10) | 1441 | 0 | 1184 of 1484 | 0 |
+| 9999 | 1433 | 0 | 1438 | 1 (3.0e-12) | 1216 of 1491 | 0 |
 
 No answer was lost with any change. The factor 16 was chosen on seeds 2327 and 5151 (the estimate of the expansion was up to 4 times
-too low where it is under the tolerance: 4 wrong of 1600) and checked on seed 7777. The `double` point above the tolerance of
-seed 7777 is from `mellin_barnes` with a complex `a` (1.2e-10 against 1.0e-10); the code of `lerch-phi` has a point of the same
-kind on this seed (2.1e-10), out of reach of the public functions, which take a real `a`.
+too low where it is under the tolerance: 4 wrong of 1600) and checked on seed 7777. Above the tolerance, on the four seeds (24000 answers per type and kind of `a`, `double` and `long double`): all from `mellin_barnes`. With a complex `a`, after the shift of a small `Re a`: one `double` point (seed 7777, 1.2e-10 against 1.0e-10) and one `long double` point (seed 9999, 3.0e-12 against 1.0e-12). With a real `a`: one `double` point (seed 9999, 1.04e-10 against 1.01e-10), which is also in the code of `lerch-phi`; that code has, on seed 7777, a point of the same kind for a complex `a` (2.1e-10), out of reach of the public functions, which take a real `a`.
+In `float` the estimate of `mellin_barnes` was too low: of its answers, 39 on seeds 2327, 5151 and 7777 were above the tolerance, 16 with a real `a` and 23 with a complex `a` (the same defect is in the code of `lerch-phi`), and the error was 3 times the estimate in the median and up to 33 times. The estimate is now multiplied by 16 in `float`. The factor was chosen on seeds 2327 and 5151 and checked on 7777 and 9999: with 8 five answers stayed above the tolerance on the checking seeds, with 16 none. The cost is coverage: for a real `a` 10 to 27 answers of 1500 are lost (1 to 2 points), for a complex `a` 69 to 94 (5 to 6 points), none are gained; `double` and `long double` do not change by a bit. Real `a`, `float`, seeds 2327, 5151, 7777 and 9999: 1297, 1286, 1324 and 1344 answers of about 1490, all with 0 above the tolerance (before: 7, 2, 7 and 0).
 `test_lerch_phi.cpp` passes. Compiled with Clang (`zig c++ -O2`, Windows).
 
 ## Open
 
-- 57 to 76 `double` points of 1500 are still refused for complex `a`, most of them with `abs(z) > 1`.
+- 75, 76, 57 and 67 `double` points of 1500 (seeds 2327, 5151, 7777, 9999) are refused for complex `a`, most of them with `abs(z) > 1` (62, 59, 42 and 55).
 - The inversion through two contour integrals does not help there: its arguments have modulus `exp(2 pi abs(Im a))`.
 - The reflection formula cannot take a complex `a` as it is: one of its two series has `abs(u) = exp(2 pi abs(Im a)) > 1` and diverges.
 - The public interface, tests and documentation.
