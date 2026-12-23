@@ -1,0 +1,137 @@
+diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
+index 08b117aa4..e9efd8cfd 100644
+--- a/include/boost/math/special_functions/lerch_phi.hpp
++++ b/include/boost/math/special_functions/lerch_phi.hpp
+@@ -527,10 +527,10 @@ struct lerch_impl
+    }
+ 
+    // ---------------------------------------------------------------------------
+-   // euler_maclaurin: Navas-Palencia, arXiv:2302.05928, Proposition 2.1, for abs(ln z) < 2 pi and real a. With w = a + N,
++   // euler_maclaurin: Navas-Palencia, arXiv:2302.05928, Proposition 2.1, for abs(ln z) < 2 pi. With w = a + N,
+    //   Phi = sum_{k<N} z^k (a+k)^(-s) + (-ln z)^(s-1) z^(-a) Gamma(1-s, -w ln z)
+    //         + z^N w^(-s) (1/2 + sum_k B_2k/(2k)! U(-2k+1, 2-2k-s, -w ln z) w^(1-2k)).
+-   // Tried last. The region abs(z) <= 6, abs(s) <= 60, 0.1 <= a <= 30 is the measured one.
++   // Tried last. The region abs(z) <= 6, abs(s) <= 60, 0.1 <= Re a <= 30, abs(Im a) <= 30 is the measured one.
+    // ---------------------------------------------------------------------------
+ 
+    // Gamma(a, x) by the series of the lower function or by Legendre's continued fraction; kappa of the subtraction.
+@@ -593,7 +593,7 @@ struct lerch_impl
+    }
+ 
+    // The value with N terms summed: true when two corrections in a row and the estimate reach the tolerance.
+-   static bool lp_euler_maclaurin_n(cd z, cd s, T a, cd ln_z, int N, T tol, lp_result& out)
++   static bool lp_euler_maclaurin_n(cd z, cd s, cd a, cd ln_z, int N, T tol, lp_result& out)
+    {
+       BOOST_MATH_STD_USING
+       // B_2k / (2k)! is formed in double for float, where (2k)! overflows
+@@ -604,18 +604,33 @@ struct lerch_impl
+       T abs_sum = 0;
+       for (int k = 0; k < N; ++k)
+       {
+-         const cd term = zk * exp(-s * log(a + T(k)));
++         const cd term = zk * (a.imag() == T(0.0) ? cd(exp(-s * log(a.real() + T(k)))) : cd(exp(-s * log(a + T(k)))));
+          head += term;
+          abs_sum += abs(term);
+          zk *= z;
+       }
+-      const T w = a + T(N);
++      const cd w = a + T(N);
+       cd g;
+       T gk = 1;
+       if (!lp_gamma_upper(cd(T(1)) - s, -w * ln_z, g, gk))
+       {
+          return false;
+       }
++      // For complex a the argument of -w ln z can pass pi: Gamma(alpha, x e^(2 pi i m)) = e^(2 pi i m alpha) Gamma(alpha, x)
++      // + (1 - e^(2 pi i m alpha)) Gamma(alpha) takes the principal value back to the sheet of the integral
++      if (a.imag() != T(0.0))
++      {
++         const T angle = arg(w) + arg(-ln_z);
++         if (fabs(angle) > lp_pi_f())
++         {
++            const cd alpha = cd(T(1)) - s;
++            const cd turn = exp(cd(T(0), angle > T(0) ? T(2) * lp_pi_f() : T(-2) * lp_pi_f()) * alpha);
++            const cd rest = (cd(T(1)) - turn) * lp_tgamma(alpha);
++            const cd moved = turn * g + rest;
++            gk = (abs(turn * g) * (std::max)(T(1), gk) + abs(rest) * T(4)) / abs(moved);
++            g = moved;
++         }
++      }
+       const cd integral = exp((s - T(1)) * log(-ln_z) - a * ln_z) * g;
+       abs_sum += abs(integral) * (std::max)(T(1), gk);
+       const cd pref = exp(T(N) * ln_z - s * log(w));
+@@ -670,11 +685,11 @@ struct lerch_impl
+       return false;
+    }
+ 
+-   static lp_result lp_euler_maclaurin(cd z, cd s, T a, T tol)
++   static lp_result lp_euler_maclaurin(cd z, cd s, cd a, T tol)
+    {
+       BOOST_MATH_STD_USING
+       const cd ln_z = lp_log(z);
+-      if (!(abs(z) <= T(6) && abs(ln_z) < T(6.2) && ln_z != cd(T(0)) && abs(s) <= T(60) && a >= T(0.1) && a <= T(30)))
++      if (!(abs(z) <= T(6) && abs(ln_z) < T(6.2) && ln_z != cd(T(0)) && abs(s) <= T(60) && a.real() >= T(0.1) && a.real() <= T(30) && fabs(a.imag()) <= T(30)))
+       {
+          return lp_fail();
+       }
+@@ -711,7 +726,7 @@ struct lerch_impl
+    // abs(remainder) <= abs(z)^N (a + N)^(-sigma) Gamma(sigma) / (abs(Gamma(s)) d), sigma = Re s, d the distance from 1 to the
+    // segment [0, z].
+    // ---------------------------------------------------------------------------
+-   static lp_result lp_truncated(cd z, cd s, T a, T tol)
++   static lp_result lp_truncated(cd z, cd s, cd a, T tol)
+    {
+       BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
+       const T sigma = s.real(), az = abs(z);
+@@ -729,7 +744,8 @@ struct lerch_impl
+       T abs_sum = T(0.0);
+       for (int k = 0; k < 2000 * lerch_limit_scale<T>(); ++k)
+       {
+-         const T ak = a + static_cast<T>(k);
++         // for complex a the bound holds with Re a: abs(exp(-(a + N) t)) = exp(-(Re a + N) t) under the integral
++         const T ak = a.real() + static_cast<T>(k);
+          if (k > 0 && sum != cd(T(0.0), T(0.0)))
+          {
+             const T size = abs(sum), kappa = abs_sum / size;
+@@ -747,7 +763,7 @@ struct lerch_impl
+                break; // the bound grows from here on
+             }
+          }
+-         const cd term = zk * exp(-s * log(ak));
++         const cd term = zk * (a.imag() == T(0.0) ? cd(exp(-s * log(ak))) : cd(exp(-s * log(a + static_cast<T>(k)))));
+          sum += term;
+          abs_sum += abs(term);
+          zk *= z;
+@@ -895,6 +911,16 @@ struct lerch_impl
+                return best;
+             }
+          }
++         const lp_result em = lp_euler_maclaurin(z, s, a, tol);
++         if (em.ok && em.est <= tol)
++         {
++            return em;
++         }
++         const lp_result series = lp_truncated(z, s, a, tol);
++         if (series.ok)
++         {
++            return series;
++         }
+          lp_result none = lp_fail();
+          none.est = best.est;
+          none.kappa = best.kappa;
+@@ -943,13 +969,13 @@ struct lerch_impl
+             }
+          }
+       }
+-      const lp_result em = lp_euler_maclaurin(z, s, a.real(), tol);
++      const lp_result em = lp_euler_maclaurin(z, s, cd(a.real()), tol);
+       if (em.ok && em.est <= tol)
+       {
+          return em;
+       }
+       // for large abs(s), where the methods above refuse
+-      const lp_result tail = s.real() > T(0.0) ? lp_truncated(z, s, a.real(), tol) : lp_reflection(z, s, a.real(), tol);
++      const lp_result tail = s.real() > T(0.0) ? lp_truncated(z, s, a, tol) : lp_reflection(z, s, a.real(), tol);
+       if (tail.ok)
+       {
+          return tail;
