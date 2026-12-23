@@ -1,0 +1,67 @@
+"""Table (modified_clenshaw.csv) and figure of docs/modified_clenshaw.md: errors of the values printed by measure.cpp against mpmath."""
+import pathlib
+import sys
+
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from mpmath import mp, mpf, mpc, legendre, chebyt, hermite, laguerre, besselj, jacobi, fsum
+
+mp.dps = 60
+here = pathlib.Path(__file__).resolve().parent
+val = {}
+for line in open(sys.argv[1], encoding='utf-8'):
+    p = line.split()
+    val[p[0]] = mpc(mpf(p[1]), mpf(p[2])) if len(p) == 3 else mpf(p[1])
+
+
+def series(f, n=60):
+    return fsum(mpf(1.0 / (k + 1.0)) * f(k) for k in range(n + 1))
+
+
+def err(v, r):
+    return float(abs(v - r) / abs(r))
+
+
+xm, xp, xj = mpf(-1.0 + 1e-14), mpf(1.0 - 1e-14), mpf(1.0 - 1e-13)
+leg = series(lambda k: legendre(k, xm))
+ref = {
+    'legc': leg, 'legm': leg,
+    'chp': series(lambda k: chebyt(k, xp)), 'chm': series(lambda k: chebyt(k, xm)),
+    'her': series(lambda k: hermite(k, mpf('3.5'))), 'lag': series(lambda k: laguerre(k, 0, mpf(2.2))),
+    'bes': series(lambda k: besselj(k, mpf('4.5'))), 'tur': series(lambda k: besselj(k, 12)),
+    'jac': series(lambda k: jacobi(k, mpf('1.5'), mpf('0.5'), xj)),
+    'che': series(lambda k: chebyt(k, mpc(0.8, 0.4))),
+    'tail': mpf(1e-300) * chebyt(100, 3) + mpf(1e100) * chebyt(40, 3),
+}
+with open(here / 'modified_clenshaw.csv', 'w', encoding='utf-8', newline='\n') as f:
+    f.write('case,relative_error,abs_value\n')
+    for name, r in ref.items():
+        f.write('%s,%.2e,%s\n' % (name, err(val[name], r), mp.nstr(abs(r), 3)))
+        print(name, '%.2e' % err(val[name], r), mp.nstr(abs(r), 3))
+
+eps = [10.0 ** -e for e in range(1, 16)]
+x, refc = 0.1, []
+for i in range(1, 16):
+    xx = mpf(1.0 - x)
+    refc.append(series(lambda k: chebyt(k, xx), 80))
+    x /= 10
+ns = list(range(10, 111, 10))
+refh = [series(lambda k: hermite(k, mpf('3.5')), n) for n in ns]
+floor = 1e-17
+fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.5))
+for key, label, style in (('figc', 'classic Clenshaw', 'o--'), ('figm', 'modified', 's-')):
+    a.loglog(eps, [max(err(val['%s%d' % (key, i + 1)], refc[i]), floor) for i in range(15)], style, label=label)
+a.invert_xaxis()
+a.set_title(r'Chebyshev series, $x = 1 - \varepsilon$, N = 80')
+a.set_xlabel(r'$\varepsilon$')
+for key, label, style in (('herc', 'classic Clenshaw', 'o--'), ('herm', 'modified', 's-')):
+    b.semilogy(ns, [max(err(val['%s%d' % (key, n)], r), floor) for n, r in zip(ns, refh)], style, label=label)
+b.set_title('Hermite series, x = 3.5')
+b.set_xlabel('N')
+for ax in (a, b):
+    ax.set_ylabel('relative error (double against mpmath)')
+    ax.grid(alpha=0.3)
+    ax.legend()
+fig.tight_layout()
+fig.savefig(here.parent.parent / 'docs' / 'assets' / 'modified_clenshaw_precision.png', dpi=150)

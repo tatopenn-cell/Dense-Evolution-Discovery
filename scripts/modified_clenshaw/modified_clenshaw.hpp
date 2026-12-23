@@ -20,6 +20,20 @@ inline double scalar_abs(const T& x) {
     using std::abs;
     return static_cast<double>(abs(x));
 }
+// x * 2^e, in steps that fit every floating type, for real, complex and multiprecision T
+template <typename T>
+inline T scale_pow2(T x, long long e) {
+    while (e > 100) { x *= T(std::ldexp(1.0, 100)); e -= 100; }
+    while (e < -100) { x *= T(std::ldexp(1.0, -100)); e += 100; }
+    return x * T(std::ldexp(1.0, static_cast<int>(e)));
+}
+
+template <typename T>
+inline int binary_exponent(const T& x) {
+    int e = 0;
+    std::frexp(scalar_abs(x), &e);
+    return e;
+}
 } // namespace detail
 
 // Universal Modified Clenshaw recurrence for P_{k+1} = alpha(k)*P_k + beta(k)*P_{k-1}
@@ -63,24 +77,38 @@ T modified_clenshaw(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, 
         return static_cast<T>(c[0]) * p0 + b1 * p1 + beta(1) * (s1 - b1) * p0;
     }
 
-    // Regime C: Variable-coefficient recurrence with power-of-2 dynamic renormalization
-    T b1(0), b2(0), global_scale(1), inv_global_scale(1);
+    // Regime C: variable coefficients. The state is kept near 1 and its power of two in an integer, so that neither the
+    // state nor a scale factor can leave the range of T before the sum does.
+    T b1(0), b2(0);
+    long long exponent = 0;
+    // c[k] / 2^exponent; a coefficient much larger than the state raises the exponent first
+    const auto scaled_coefficient = [&](const T& ck) {
+        if (detail::scalar_abs(ck) == 0.0) return T(0);
+        const long long excess = detail::binary_exponent(ck) - exponent;
+        if (excess > 16) {
+            b1 = detail::scale_pow2(b1, -excess);
+            b2 = detail::scale_pow2(b2, -excess);
+            exponent += excess;
+        }
+        return detail::scale_pow2(ck, -exponent);
+    };
     for (std::ptrdiff_t k = n; k >= 1; --k) {
         const int ik = static_cast<int>(k);
-        T b0 = static_cast<T>(c[k]) * inv_global_scale + alpha(ik) * b1 + beta(ik + 1) * b2;
+        const T ck = scaled_coefficient(static_cast<T>(c[k]));
+        const T b0 = ck + alpha(ik) * b1 + beta(ik + 1) * b2;
         b2 = b1;
         b1 = b0;
         const double mag = detail::scalar_abs(b1);
-        if (mag > 65536.0) {
-            b1 *= T(1.0 / 65536.0); b2 *= T(1.0 / 65536.0);
-            global_scale *= T(65536.0); inv_global_scale *= T(1.0 / 65536.0);
-        } else if (mag > 0.0 && mag < (1.0 / 65536.0)) {
-            b1 *= T(65536.0); b2 *= T(65536.0);
-            global_scale *= T(1.0 / 65536.0); inv_global_scale *= T(65536.0);
+        if (mag > 65536.0 || (mag > 0.0 && mag < (1.0 / 65536.0))) {
+            const int shift = detail::binary_exponent(b1);
+            b1 = detail::scale_pow2(b1, -shift);
+            b2 = detail::scale_pow2(b2, -shift);
+            exponent += shift;
         }
     }
-    T tail = (b2 != T(0)) ? (beta(1) * b2 * p0) : T(0);
-    return (static_cast<T>(c[0]) * inv_global_scale * p0 + b1 * p1 + tail) * global_scale;
+    const T c0 = scaled_coefficient(static_cast<T>(c[0]));
+    const T tail = (b2 != T(0)) ? (beta(1) * b2 * p0) : T(0);
+    return detail::scale_pow2(T(c0 * p0 + b1 * p1 + tail), exponent);
 }
 
 
