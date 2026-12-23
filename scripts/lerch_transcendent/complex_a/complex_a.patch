@@ -27,7 +27,7 @@ index b94012d17..9ce0eec78 100644
        {
           return r;
 diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
-index 08b117aa4..86746f34e 100644
+index 08b117aa4..491de67ea 100644
 --- a/include/boost/math/special_functions/lerch_phi.hpp
 +++ b/include/boost/math/special_functions/lerch_phi.hpp
 @@ -184,7 +184,7 @@ struct lerch_impl
@@ -39,7 +39,7 @@ index 08b117aa4..86746f34e 100644
        {
           return lp_fail();
        }
-@@ -339,15 +339,17 @@ struct lerch_impl
+@@ -339,15 +339,19 @@ struct lerch_impl
     // ---------------------------------------------------------------------------
     // mellin_barnes: the contour integral of detail/lerch_mellin_barnes.hpp.
     // ---------------------------------------------------------------------------
@@ -55,12 +55,14 @@ index 08b117aa4..86746f34e 100644
        }
 -      return {r.value, r.trunc_est + lp_eps_f() * r.kappa, r.kappa, 0, 3, true};
 +      // in single precision the error of the integral reaches 33 times this estimate (measured on 4 samples, 39 answers above the tolerance); 16 leaves none above it
-+      const T margin = std::numeric_limits<T>::digits <= 24 ? T(16.0) : T(1.0);
++      // with the shift of a small Re a, in the other precisions, up to 2.9 times the tolerance was measured on 24000 answers; 8 leaves none
++      const bool shifted = shift_small_a && a.real() < T(1.5);
++      const T margin = std::numeric_limits<T>::digits <= 24 ? T(16.0) : (shifted ? T(8.0) : T(1.0));
 +      return {r.value, margin * (r.trunc_est + lp_eps_f() * r.kappa), r.kappa, 0, 3, true};
     }
  
     // ---------------------------------------------------------------------------
-@@ -441,7 +443,7 @@ struct lerch_impl
+@@ -441,7 +445,7 @@ struct lerch_impl
        const auto integral = [&](cd u, cd t, cd w) {
           if (std::numeric_limits<T>::digits <= 24 || a.imag() != T(0.0) || !(w.real() < T(0.5)))
           {
@@ -69,7 +71,7 @@ index 08b117aa4..86746f34e 100644
           }
           lp_result r = lp_mellin_barnes(u, t, w + T(1.0));
           if (r.ok)
-@@ -527,10 +529,10 @@ struct lerch_impl
+@@ -527,10 +531,10 @@ struct lerch_impl
     }
  
     // ---------------------------------------------------------------------------
@@ -82,7 +84,7 @@ index 08b117aa4..86746f34e 100644
     // ---------------------------------------------------------------------------
  
     // Gamma(a, x) by the series of the lower function or by Legendre's continued fraction; kappa of the subtraction.
-@@ -593,7 +595,7 @@ struct lerch_impl
+@@ -593,7 +597,7 @@ struct lerch_impl
     }
  
     // The value with N terms summed: true when two corrections in a row and the estimate reach the tolerance.
@@ -91,7 +93,7 @@ index 08b117aa4..86746f34e 100644
     {
        BOOST_MATH_STD_USING
        // B_2k / (2k)! is formed in double for float, where (2k)! overflows
-@@ -604,18 +606,33 @@ struct lerch_impl
+@@ -604,18 +608,33 @@ struct lerch_impl
        T abs_sum = 0;
        for (int k = 0; k < N; ++k)
        {
@@ -127,7 +129,7 @@ index 08b117aa4..86746f34e 100644
        const cd integral = exp((s - T(1)) * log(-ln_z) - a * ln_z) * g;
        abs_sum += abs(integral) * (std::max)(T(1), gk);
        const cd pref = exp(T(N) * ln_z - s * log(w));
-@@ -670,11 +687,11 @@ struct lerch_impl
+@@ -670,11 +689,11 @@ struct lerch_impl
        return false;
     }
  
@@ -141,7 +143,7 @@ index 08b117aa4..86746f34e 100644
        {
           return lp_fail();
        }
-@@ -711,7 +728,7 @@ struct lerch_impl
+@@ -711,7 +730,7 @@ struct lerch_impl
     // abs(remainder) <= abs(z)^N (a + N)^(-sigma) Gamma(sigma) / (abs(Gamma(s)) d), sigma = Re s, d the distance from 1 to the
     // segment [0, z].
     // ---------------------------------------------------------------------------
@@ -150,7 +152,7 @@ index 08b117aa4..86746f34e 100644
     {
        BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
        const T sigma = s.real(), az = abs(z);
-@@ -729,7 +746,8 @@ struct lerch_impl
+@@ -729,7 +748,8 @@ struct lerch_impl
        T abs_sum = T(0.0);
        for (int k = 0; k < 2000 * lerch_limit_scale<T>(); ++k)
        {
@@ -160,7 +162,7 @@ index 08b117aa4..86746f34e 100644
           if (k > 0 && sum != cd(T(0.0), T(0.0)))
           {
              const T size = abs(sum), kappa = abs_sum / size;
-@@ -747,7 +765,7 @@ struct lerch_impl
+@@ -747,7 +767,7 @@ struct lerch_impl
                 break; // the bound grows from here on
              }
           }
@@ -169,7 +171,7 @@ index 08b117aa4..86746f34e 100644
           sum += term;
           abs_sum += abs(term);
           zk *= z;
-@@ -883,7 +901,7 @@ struct lerch_impl
+@@ -883,7 +903,7 @@ struct lerch_impl
           {
              return best;
           }
@@ -178,7 +180,7 @@ index 08b117aa4..86746f34e 100644
           {
              return best;
           }
-@@ -895,6 +913,23 @@ struct lerch_impl
+@@ -895,6 +915,23 @@ struct lerch_impl
                 return best;
              }
           }
@@ -202,7 +204,7 @@ index 08b117aa4..86746f34e 100644
           lp_result none = lp_fail();
           none.est = best.est;
           none.kappa = best.kappa;
-@@ -943,13 +978,13 @@ struct lerch_impl
+@@ -943,13 +980,13 @@ struct lerch_impl
              }
           }
        }
