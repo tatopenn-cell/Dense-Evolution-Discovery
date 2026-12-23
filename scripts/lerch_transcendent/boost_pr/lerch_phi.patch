@@ -162,7 +162,7 @@ index 73c833db9..610db135a 100644
  #include <boost/math/special_functions/round.hpp>
 diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 new file mode 100644
-index 000000000..85ac6247e
+index 000000000..b94012d17
 --- /dev/null
 +++ b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 @@ -0,0 +1,421 @@
@@ -473,31 +473,31 @@ index 000000000..85ac6247e
 +      };
 +      // the step is a power of two, 2 v_lim / step >= 128, so that the nodes are the same in every call
 +      const long limit = static_cast<long>(ceil(v_lim * T(4096)));
-+      long step = 4096;
-+      while (step > 1 && (2 * limit) / step < 128)
++      long stride = 4096;
++      while (stride > 1 && (2 * limit) / stride < 128)
 +      {
-+         step /= 2;
++         stride /= 2;
 +      }
-+      const long m = (limit + step - 1) / step;
-+      T h = static_cast<T>(step) / T(4096);
++      const long m = (limit + stride - 1) / stride;
++      T h = static_cast<T>(stride) / T(4096);
 +      cd sum(T(0.0), T(0.0));
 +      for (long k = -m; k <= m; ++k)
 +      {
-+         sum += value_at(k * step);
++         sum += value_at(k * stride);
 +      }
 +      long n = 2 * m;
 +      cd prev = head + h * sum;
 +      T disagree = std::numeric_limits<T>::infinity(), kappa_t = T(0.0);
 +      for (int level = 0; level < 10; ++level)
 +      {
-+         if (step == 1)
++         if (stride == 1)
 +         {
 +            break;
 +         }
-+         step /= 2;
++         stride /= 2;
 +         for (long k = 0; k < n; ++k)
 +         {
-+            sum += value_at((2 * (k - n / 2) + 1) * step);
++            sum += value_at((2 * (k - n / 2) + 1) * stride);
 +         }
 +         n *= 2;
 +         h /= T(2.0);
@@ -1901,7 +1901,7 @@ index bd72073aa..4f8eb903e 100644
     [ run  compile_test/test_sf_fibonacci_incl.cpp compile_test_main  : : : [ requires cxx17_std_apply cxx17_if_constexpr ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
 diff --git a/test/compile_test/test_sf_lerch_phi_incl.cpp b/test/compile_test/test_sf_lerch_phi_incl.cpp
 new file mode 100644
-index 000000000..b410ab9a1
+index 000000000..146e21611
 --- /dev/null
 +++ b/test/compile_test/test_sf_lerch_phi_incl.cpp
 @@ -0,0 +1,24 @@
@@ -1922,12 +1922,12 @@ index 000000000..b410ab9a1
 +
 +void compile_and_link_test()
 +{
-+   const std::complex<double> v = boost::math::lerch_phi(std::complex<double>(0.5, 0.25), std::complex<double>(2.0, 1.0), 1.5);
-+   check_result<double>(v.real());
-+   const std::complex<float> f = boost::math::lerch_phi(std::complex<float>(0.5f, 0.25f), std::complex<float>(2.0f, 1.0f), 1.5f);
-+   check_result<float>(f.real());
-+   const std::complex<double> p = boost::math::lerch_polylog(std::complex<double>(2.0, 0.0), std::complex<double>(0.5, 0.0));
-+   check_result<double>(p.real());
++   const std::complex<double> phi_d = boost::math::lerch_phi(std::complex<double>(0.5, 0.25), std::complex<double>(2.0, 1.0), 1.5);
++   check_result<double>(phi_d.real());
++   const std::complex<float> phi_f = boost::math::lerch_phi(std::complex<float>(0.5f, 0.25f), std::complex<float>(2.0f, 1.0f), 1.5f);
++   check_result<float>(phi_f.real());
++   const std::complex<double> li_d = boost::math::lerch_polylog(std::complex<double>(2.0, 0.0), std::complex<double>(0.5, 0.0));
++   check_result<double>(li_d.real());
 +}
 diff --git a/test/lerch_phi_data.ipp b/test/lerch_phi_data.ipp
 new file mode 100644
