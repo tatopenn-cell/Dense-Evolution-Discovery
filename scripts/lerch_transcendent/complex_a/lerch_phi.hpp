@@ -184,7 +184,7 @@ struct lerch_impl
       BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
       const int max_k = 120 * lerch_limit_scale<T>();
       const cd ln_z = lp_log(z);
-      if (abs(a * ln_z) > T(2.0) || abs(z - T(1.0)) > T(0.45))
+      if (!(abs(ln_z) < T(6.2)))
       {
          return lp_fail();
       }
@@ -915,6 +915,13 @@ struct lerch_impl
          if (em.ok && em.est <= tol)
          {
             return em;
+         }
+         // the expansion in ln z, valid for abs(ln z) < 2 pi, without the limits that a real a needs
+         lp_result ex = lp_erdelyi(z, s, a);
+         ex.est *= T(16.0); // measured: the estimate of the expansion is up to 4 times too low where it is below the tolerance
+         if (consider(ex))
+         {
+            return best;
          }
          const lp_result series = lp_truncated(z, s, a, tol);
          if (series.ok)

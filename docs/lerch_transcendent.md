@@ -416,7 +416,7 @@ What is not done for the types: `mellin_barnes` at 100 digits and more, a deeper
 ### Complex a in the Boost.Math engine (work in progress)
 
 The pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) takes a real `a`. For a later one, the
-truncated series and the Euler-Maclaurin formula also take a complex `a`, and a small `Re a` is shifted, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`, as it already is in `float`, only when the caller has a complex `a`: the answers for a real `a` do not change by a bit. In the Euler-Maclaurin formula the argument of `-w ln z`,
+truncated series and the Euler-Maclaurin formula also take a complex `a`, and a small `Re a` is shifted, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`, as it already is in `float`, only when the caller has a complex `a`: the answers for a real `a` do not change by a bit. The expansion in `ln z` (Erdelyi et al., vol. 1, section 1.11) is tried last, without the limits `abs(a ln z) <= 2` and `abs(z - 1) <= 0.45` that a real `a` needs, for `abs(ln z) < 6.2`; its estimate is multiplied by 16. In the Euler-Maclaurin formula the argument of `-w ln z`,
 with `w = a + N`, can pass pi: `Gamma(1 - s, -w ln z)` is then taken back to the sheet of the integral.
 
 Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in [0.05, 20], `abs(z)` in [0.05, 20]:
@@ -424,11 +424,21 @@ Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in 
 | Type | `a` | Answered before | Answered now | Above tolerance now |
 | --- | --- | --- | --- | --- |
 | `float` | complex | 1224 | 1253 of 1492 in range | 9 (worst 1.2e-4) |
-| `double` | complex | 1314 | 1374 of 1500 | 0 |
+| `double` | complex | 1314 | 1425 of 1500 | 0 |
 | `double` | real | 1484 | 1484 | 0 |
-| `long double` (x87) | complex | 1312 | 1374 of 1500 | 0 |
+| `long double` (x87) | complex | 1312 | 1428 of 1500 | 0 |
 
 The two changes do not weigh the same. In `double` the truncated series alone moved the count from 1314 to 1318 (+4; `float`: 1224 to 1244, +20), and Euler-Maclaurin from 1318 to 1356 (+38; `float`: +9). The jump is almost all Euler-Maclaurin. The shift of a small `Re a` then adds 18 (`double` and `long double`: 1356 to 1374; `float` does not change): 25 answers of `mellin_barnes` over the two types and 11 of `inversion_general`, whose inner integrals are shifted too. The truncated series and Euler-Maclaurin refuse the remaining points of those two branches on their error estimate, not on their region: the terms `(a + k)^(-s)` with a large `abs(Im a)` have moduli growing like `exp(Im s arg(a + k))`.
+
+The expansion in `ln z` adds 51 in `double` (1374 to 1425). It answers 7 of the 16 points with `abs(z) < 1` that the direct series cannot sum: there `Re s` is between -13 and -37, and the terms `z^k (a + k)^(-s)` grow to about 1e77 before they decay, a cancellation index of 1e8 to 1e15 and an error up to 1e53. The limits that the code had were for a real `a`; `ln z` is small only when `arg z` is small too, and `abs(ln z) < 2 pi` is what the formula asks. Where its estimate is under the tolerance it was up to 4 times too low (4 wrong of 1600 points of two samples), so the estimate is multiplied by 16; three samples of 1500 points (`gen_points.py`, seeds 2327, 5151, 7777), the answers for a real `a` identical to those of `lerch-phi`:
+
+| Seed | `double`: answered | above tolerance | `long double`: answered | above tolerance | `float`: answered | above tolerance |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2327 | 1425 | 0 | 1428 | 0 | 1253 of 1492 | 9 (worst 1.2e-4) |
+| 5151 | 1424 | 0 | 1433 | 0 | 1256 of 1483 | 5 (worst 4.8e-5) |
+| 7777 | 1443 | 1 (1.2e-10) | 1441 | 0 | 1264 of 1484 | 9 (worst 1.2e-4) |
+
+The `double` point of seed 7777 above the tolerance comes from `mellin_barnes` with a complex `a` (1.2e-10 against 1.0e-10); the code of `lerch-phi` has a point of the same kind on that seed (2.1e-10), out of reach of the public functions, which take a real `a`.
 
 Where the gap with a real `a` comes from: after the truncated series, 182 `double` points were still refused for complex `a`. With a real `a` the same points are answered by
 
@@ -447,7 +457,7 @@ So the reflection formula alone, with 19 points, would not cover the remaining o
 
 Open:
 
-- 126 `double` points are refused for complex `a`, 106 of them with `abs(z) > 1`.
+- 75, 76 and 57 `double` points of 1500 (seeds 2327, 5151, 7777) are refused for complex `a`, most of them with `abs(z) > 1` (62, 59 and 42).
 - The reflection formula takes only a real `a`: it sums `u^k (k + w)^(-t)` with `u = exp(-+2 pi i a)`, and for a complex `a` one of the two has modulus `exp(2 pi abs(Im a))`, above 1, so the series diverges (on the 18 points that it answered, from 1.8 to 2.8e16).
 - The public interface, the tests and the documentation are to be written.
 
