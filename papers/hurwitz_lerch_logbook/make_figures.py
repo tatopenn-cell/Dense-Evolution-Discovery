@@ -1,7 +1,7 @@
 """Makes the figure of Section 7 of the paper from the points of the Python blind test of the Hurwitz zeta function
 (scripts/hurwitz_zeta/python_blind_points_5701-5703.csv) and copies the region map of the Lerch page.
 
-    python papers/hurwitz_lerch/make_figures.py
+    python papers/hurwitz_lerch_logbook/make_figures.py
 """
 
 import csv

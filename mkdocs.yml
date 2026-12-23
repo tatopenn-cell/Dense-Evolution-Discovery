@@ -65,6 +65,7 @@ nav:
       - "Variance in float32: the paper": papers/float32_variance.md
       - "Padua points: the paper": papers/padua_points.md
       - "Hurwitz zeta and Lerch transcendent: the paper": papers/hurwitz_lerch.md
+      - "Hurwitz zeta and Lerch transcendent: the logbook": papers/hurwitz_lerch_logbook.md
       - "Variance in float32: Shift, Centring and Compensated Tree Sum": dense_armor_float32_variance.md
       - "Making the offline split of a regression tree online": ebst_lagrange_reference.md
   - Numerics:

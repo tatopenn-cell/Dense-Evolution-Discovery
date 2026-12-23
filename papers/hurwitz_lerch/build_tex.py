@@ -17,17 +17,20 @@ SRC = REPO / "docs" / "papers" / "hurwitz_lerch.md"
 ASSETS = REPO / "docs" / "papers" / "assets" / "hurwitz_lerch"
 
 BIB = [
-    ("boost303", "misc", {"title": r"{Boost.Math}, issue 303, wish list: the item ``make further progress on zeta, phi and friends (Lerch phi transcendent, polylog, and more)''", "howpublished": r"\url{https://github.com/boostorg/math/issues/303}", "year": "2026"}),
+    ("dlmf25", "misc", {"title": "{NIST} Digital Library of Mathematical Functions, Sections 25.11, 25.12 and 25.14 (Lerch's transcendent)", "howpublished": r"\url{https://dlmf.nist.gov/25.14}", "year": "2026"}),
+    ("erdelyi1953", "book", {"author": r"Erd{\'e}lyi, A. and Magnus, W. and Oberhettinger, F. and Tricomi, F. G.", "title": "Higher Transcendental Functions, Volume {I}", "publisher": "McGraw-Hill", "year": "1953"}),
     ("johansson2017", "article", {"author": "Johansson, F.", "title": "Arb: efficient arbitrary-precision midpoint-radius interval arithmetic", "journal": "IEEE Transactions on Computers", "volume": "66", "pages": "1281--1292", "year": "2017"}),
     ("johansson2013", "article", {"author": "Johansson, F.", "title": "Rigorous high-precision computation of the {Hurwitz} zeta function and its derivatives", "journal": "Numerical Algorithms", "note": "arXiv:1309.2877, doi 10.1007/s11075-014-9893-1", "year": "2013"}),
-    ("dekker1971", "article", {"author": "Dekker, T. J.", "title": "A floating-point technique for extending the available precision", "journal": "Numerische Mathematik", "volume": "18", "pages": "224--242", "year": "1971"}),
-    ("dlmf1", "misc", {"title": "{NIST} Digital Library of Mathematical Functions, Sections 25.14 and 25.12", "howpublished": r"\url{https://dlmf.nist.gov/25}", "year": "2026"}),
-    ("erdelyi1953", "book", {"author": r"Erd{\'e}lyi, A. and Magnus, W. and Oberhettinger, F. and Tricomi, F. G.", "title": "Higher Transcendental Functions, Volume {I}", "publisher": "McGraw-Hill", "year": "1953"}),
-    ("hasse1930", "article", {"author": "Hasse, H.", "title": r"Ein {Summierungsverfahren} f{\"u}r die {Riemannsche} $\zeta$-{Reihe}", "journal": "Mathematische Zeitschrift", "volume": "32", "pages": "458--464", "year": "1930"}),
-    ("dlmf2", "misc", {"title": "{NIST} Digital Library of Mathematical Functions, Section 25.12: the functional equation of the polylogarithm", "howpublished": r"\url{https://dlmf.nist.gov/25.12}", "year": "2026"}),
     ("navas2023", "misc", {"author": "Navas-Palencia, G.", "title": "Numerical methods and arbitrary-precision computation of the Lerch transcendent", "howpublished": "arXiv:2302.05928", "year": "2023"}),
-    ("coffey2009", "article", {"author": "Coffey, M. W.", "title": "An efficient algorithm for the {Hurwitz} zeta and related functions", "journal": "Journal of Computational and Applied Mathematics", "volume": "225", "pages": "338--346", "year": "2009", "note": "doi 10.1016/j.cam.2008.07.040"}),
-    ("vepstas2008", "article", {"author": r"Vep{\v s}tas, L.", "title": "An efficient algorithm for accelerating the convergence of oscillatory series, useful for computing the polylogarithm and {Hurwitz} zeta functions", "journal": "Numerical Algorithms", "volume": "47", "year": "2008", "note": "arXiv:math/0702243"}),
+    ("hardy1940", "book", {"author": "Hardy, G. H.", "title": "Ramanujan: Twelve Lectures on Subjects Suggested by His Life and Work", "publisher": "Cambridge University Press", "year": "1940", "note": "chapter XI"}),
+    ("mpmath", "misc", {"title": "mpmath, {\\texttt{lerchphi}}", "howpublished": r"\url{https://mpmath.org/doc/current/functions/zeta.html}", "year": "2026"}),
+    ("wolfram", "misc", {"title": "Wolfram Language documentation, {\\texttt{LerchPhi}}", "howpublished": r"\url{https://reference.wolfram.com/language/ref/LerchPhi.html}", "year": "2026"}),
+    ("boost1722", "misc", {"title": "{Boost.Math}, pull request 1722, ``Add complex Hurwitz zeta and complex gamma functions'', merged on 2026-12-17", "howpublished": r"\url{https://github.com/boostorg/math/pull/1722}", "year": "2026"}),
+    ("boost1748", "misc", {"title": "{Boost.Math}, pull request 1748, ``Add the Lerch transcendent and the polylogarithm'', open", "howpublished": r"\url{https://github.com/boostorg/math/pull/1748}", "year": "2026"}),
+    ("boost1731", "misc", {"title": "{Boost.Math}, issue 1731, ``Lerch transcendent and polylogarithm''", "howpublished": r"\url{https://github.com/boostorg/math/issues/1731}", "year": "2026"}),
+    ("boost303", "misc", {"title": r"{Boost.Math}, issue 303, wish list: the item ``make further progress on zeta, phi and friends (Lerch phi transcendent, polylog, and more)''", "howpublished": r"\url{https://github.com/boostorg/math/issues/303}", "year": "2026"}),
+    ("cppdraft", "misc", {"title": r"{C++} working draft, [sf.cmath] and [sf.cmath.riemann.zeta], read on 2026-12-23", "howpublished": r"\url{https://eel.is/c++draft/}", "year": "2026"}),
+    ("logbook", "misc", {"author": "Pennacchio, S.", "title": "The {Hurwitz} zeta function and the {Lerch} transcendent for complex arguments in double-double arithmetic, in {C++17}, with an estimate of their own error (the logbook of the first implementation)", "howpublished": r"\url{https://tatopenn-cell.github.io/Dense-Evolution-Discovery/papers/hurwitz_lerch_logbook/}", "year": "2026"}),
 ]
 KEYS = [b[0] for b in BIB]
 
