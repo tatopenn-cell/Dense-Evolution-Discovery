@@ -1,0 +1,315 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\newcommand{\cpp}{C\texttt{++}}
+\newcommand{\Li}{\operatorname{Li}}
+\newcommand{\Lerch}{\Phi}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\note}[1]{\par\smallskip\noindent\textit{[#1]}\par\smallskip}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\title{Complex Hurwitz zeta function, Lerch transcendent and polylogarithm}
+\author{Salvatore Pennacchio}
+\date{}
+
+\begin{document}
+
+\begin{center}
+{\LARGE \bfseries Complex Hurwitz zeta function, Lerch transcendent and polylogarithm}
+\end{center}
+
+\begin{center}
+\begin{tabular}{@{}lp{11.5cm}@{}}
+\toprule
+Document number: & D\,????\,R0 (draft; the number is to be assigned) \\
+Date: & 2026-12-23 \\
+Project: & ISO/IEC 14882 Programming Languages --- \cpp, ISO/IEC JTC1/SC22/WG21 \\
+Audience: & LEWG \\
+Target: & \cpp29 \\
+Reply-to: & Salvatore Pennacchio \\
+Source: & \url{https://github.com/tatopenn-cell/Dense-Evolution-Discovery}, \code{papers/lerch\_wg21} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{abstract}
+\noindent
+This paper proposes three functions of complex arguments for the \cpp{} standard library: the Hurwitz zeta function
+$\zeta(s,a)$, the Lerch transcendent $\Phi(z,s,a)$ and the polylogarithm $\Li_s(z)$. The first is already in Boost.Math
+(merged on 2026-12-17); the other two are in a pull request of Boost.Math that is under review. The paper gives the design, the questions
+that the committee has to decide (where the functions live, what happens outside their domain, what accuracy is required), what was
+measured in the implementation, and draft wording. This is a first revision: the wording has not been reviewed, and nothing here
+has been presented to the committee.
+\end{abstract}
+
+\tableofcontents
+
+%--------------------------------------------------------------------------------------------------
+\section{Introduction}
+
+The Hurwitz zeta function and the polylogarithm are two special cases of one function, the Lerch transcendent~\cite{dlmf}:
+\begin{equation}\label{eq:lerch}
+\Lerch(z,s,a) = \sum_{k=0}^{\infty} \frac{z^k}{(a+k)^s},
+\end{equation}
+which converges for $|z|<1$ and is continued analytically to the rest of the complex plane. DLMF §25.14 gives
+\begin{align}
+\zeta(s,a) &= \Lerch(1,s,a), & \Re s > 1,\ a \ne 0,-1,-2,\dots && \text{(DLMF 25.14.2)} \label{eq:hurwitz}\\
+\Li_s(z) &= z\,\Lerch(z,s,1), & \Re s > 1,\ |z| \le 1 && \text{(DLMF 25.14.3)} \label{eq:polylog}
+\end{align}
+and the recurrence $\Lerch(z,s,a) = z^m \Lerch(z,s,a+m) + \sum_{n=0}^{m-1} z^n (a+n)^{-s}$ (DLMF 25.14.4).
+
+The standard has the Riemann zeta function, $\zeta(x)$ for a real $x$, in \code{<cmath>} (the working draft, [sf.cmath.riemann.zeta]).
+It has none of the three functions above, and it has no mathematical special function of a complex argument: the general paragraph of
+[sf.cmath] makes a domain error of an argument value for which ``the corresponding mathematical function value has a nonzero imaginary
+component''. This paper proposes the three functions with arguments of type \code{complex<T>}.
+
+\paragraph{Status of the implementation.}
+The complex \code{hurwitz\_zeta} is in Boost.Math, together with the complex \code{lgamma}, \code{tgamma} and \code{digamma}
+(pull request 1722, merged on 2026-12-17). \code{lerch\_phi} and \code{lerch\_polylog} are in pull request 1748 of Boost.Math, which is
+open; the numbers of Section~\ref{sec:experience} are those of its commit \code{08f1c7f46}.
+The implementation is header-only, needs \cpp17 and has no double-word arithmetic.
+
+\section{Revision history}
+
+R0: first revision, a draft.
+
+\section{Motivation}
+
+The three functions are related through~\eqref{eq:hurwitz} and~\eqref{eq:polylog}, and one algorithm that computes $\Phi$
+computes the other two: this is why they are proposed together. The paper does not argue the applications of the functions;
+that part is left to a later revision.
+
+\paragraph{Existing practice.}
+Boost.Math (\code{hurwitz\_zeta} merged; \code{lerch\_phi} and \code{lerch\_polylog} under review). The library mpmath has
+\code{lerchphi(z, s, a)}, defined for $|z|<1$ and $\Re a>0$ by~\eqref{eq:lerch} and in general by the recurrence of DLMF 25.14.4
+together with an integral representation~\cite{mpmath}. Mathematica has \code{LerchPhi}~\cite{wolfram}.
+No other library was checked for this revision.
+
+\section{Design}
+
+\subsection{Where the functions live}
+
+The special functions of \cpp17 are in \code{<cmath>}, and they are real-valued: for every function of [sf.cmath], a value with a
+nonzero imaginary component is a domain error. The new functions have complex values and complex arguments, so they cannot be added to
+[sf.cmath] without changing its general paragraph. The closest precedent is the subclause [complex.transcendentals] of \code{<complex>},
+in which functions such as \code{acos} take a \code{complex<T>}.
+
+\textbf{Proposal:} declare the three functions in \code{<complex>}, in a new subclause after [complex.transcendentals].
+A real-argument overload of \code{hurwitz\_zeta}, next to \code{riemann\_zeta} in \code{<cmath>}, is a possible second step
+(Section~\ref{sec:questions}, question~3).
+
+\subsection{Signatures}
+
+\begin{verbatim}
+namespace std {
+  template<class T>
+    complex<T> hurwitz_zeta(const complex<T>& s, const complex<T>& a);
+  template<class T>
+    complex<T> lerch_phi(const complex<T>& z, const complex<T>& s, const complex<T>& a);
+  template<class T>
+    complex<T> polylog(const complex<T>& s, const complex<T>& z);
+}
+\end{verbatim}
+
+The names follow Boost.Math, in which the polylogarithm is called \code{lerch\_polylog}; \code{polylog} is the usual name and
+is proposed here.
+
+\subsection{Domain and branch}
+
+For $\Re a>0$ the numbers $a+k$ ($k\ge0$) are in the right half-plane, and $(a+k)^{-s}=\exp(-s\,\mathrm{Log}(a+k))$ with the principal
+logarithm. This is the definition that Boost.Math uses. The sum~\eqref{eq:lerch} defines $\Phi$ for $|z|<1$; the analytic continuation
+has a branch cut on the real half-line $z\ge1$, which is the choice of Boost.Math: $\Phi$ is not defined there, and a domain error is raised.
+The Hurwitz zeta function is the analytic continuation of~\eqref{eq:hurwitz} in $s$ to $\mathbb{C}\setminus\{1\}$, with a pole at $s=1$.
+The condition $\Re a>0$ is the one of Boost.Math; the condition on $a$ in DLMF 25.14.1 is stated in the text of the section.
+
+\subsection{Outside the domain, and errors}
+
+The functions of [complex.transcendentals] do not report an error: they are specified through the functions of the C library.
+The new functions have no C counterpart. Boost.Math reports the error through a policy, and by default throws
+\code{std::domain\_error}; the functions of \code{<complex>} do not throw. Three possibilities:
+(a) a quiet NaN in both parts of the result; (b) the effect is implementation-defined, with the precedent of
+\code{assoc\_laguerre} in [sf.cmath.assoc.laguerre] (``the effect \dots{} is implementation-defined if $n\ge128$''); (c) an exception.
+The draft wording below uses~(a) for the points where the function is not defined, and~(b) for a box of arguments that an implementation
+may refuse. This is question~4.
+
+\subsection{Accuracy}
+
+The wording of \code{riemann\_zeta} in [sf.cmath.riemann.zeta] gives the value by a formula and states no accuracy. The same
+style is the simplest for the new functions, but the implementation experience below says that it hides a decision. The functions of
+Boost.Math do not work to a few ulp: \code{lerch\_phi} works to a relative tolerance of $0.25\,\eps^{0.6}$, which is
+$1.7\cdot10^{-5}$ in \code{float}, $1.0\cdot10^{-10}$ in \code{double}, $1.0\cdot10^{-12}$ in 80-bit \code{long double},
+$1.5\cdot10^{-21}$ in quadruple precision, $1.7\cdot10^{-31}$ with 50 decimal digits and $1.8\cdot10^{-61}$ with 100. Each
+branch estimates its own error and refuses when the estimate is above the tolerance. The paper does not propose a number; it proposes
+that the accuracy is not specified, as for the functions of [sf.cmath], and asks the committee (question~5).
+
+\section{Implementation experience}\label{sec:experience}
+
+\subsection{\code{hurwitz\_zeta}}
+
+Boost.Math accepts $s$ and $a$ complex with $\Re a>0$, $|s|\le400$ and $s\ne1$; $\zeta(1,a)$ is a pole. It computes with
+the Euler-Maclaurin formula, with the functional equation of the Riemann zeta function for $\Re s<0$ and small $a$ in \code{float},
+\code{double} and \code{long double}, and with an integral of Hermite for other values of $a$. A second function,
+\code{hurwitz\_zeta\_1p(eps, a)}, takes $\zeta(1+\varepsilon,a)$ with the offset $\varepsilon$ exact, for use near the pole.
+The accuracy in the manual, in units of $\eps\kappa$ with $\kappa$ the condition number of the function with respect to $s$ and $a$, for
+\code{double}, over a $64^3$ grid of $\Re s\in[-13,30]$, $\Im s\in[0,40]$ and $\Re a\in[0.05,100]$, against the same function at 50 digits:
+
+\begin{center}
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$\Im a$ & answered & within $4\eps\kappa$ & within $10\eps\kappa$ & worst \\
+\midrule
+0 & 100\% & 99.98\% & 99.99\% & 30.5 \\
+2 & 100\% & 99.2\% & 99.7\% & 350 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{\code{lerch\_phi} and the polylogarithm}
+
+The function chooses between nine branches and takes the first whose own estimate of the error is within the tolerance:
+the defining series for $|z|<1$; the expansion in $\ln z$ of Erd\'elyi et al.\ (1.11) near $z=1$, and again, last, for
+$|\ln z|<2\pi$ without its limits; a uniform expansion for a large $a$; a Mellin-Barnes contour integral
+(with the trapezoidal rule above 64 bits of mantissa); the inversion formula for $|z|>1$; the Euler-Maclaurin formula with an
+incomplete gamma function (Navas-Palencia~\cite{navas}); the series stopped where its remainder is bounded, for $\Re s>1$; and Lerch's
+transformation formula for $\Re s<-0.5$ (not in \code{float}). For a complex $a$ the transformation and the inversion formulas are not
+usable: they work at the arguments $\exp(\mp2\pi i a)$, of modulus $\exp(2\pi|\Im a|)$, where the series of the first diverges and
+the integrals of the second lose all the digits.
+
+Types: \code{complex} of \code{float}, \code{double}, 80-bit and quadruple \code{long double}, and the binary complex types of
+Boost.Multiprecision up to 100 decimal digits. Measured against Arb~\cite{arb} (commit \code{08f1c7f46}):
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+real $a$ & \code{float} & \code{double} & 80-bit \code{long double} \\
+\midrule
+6000 points: answered, above the tolerance & 3056 of 4700, 1 & 5724, 1 & 5709, 0 \\
+2500 points near the cut: answered & 1748 & 2500 & 2500 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With a complex $a$, on 7 samples of 1500 points ($|s|\le40$, $\Re a\in[0.1,30]$, $|\Im a|\in[0.05,20]$, $|z|\in[0.05,20]$):
+1423 to 1445 answered in \code{double}, 1428 to 1451 in 80-bit \code{long double} and 1159 to 1216 of about 1490 in \code{float},
+none above the tolerance. With Multiprecision: 260 of 260 real-$a$ points with 50 and with 100 digits and 259 in quadruple
+precision, none above the tolerance; with a complex $a$, 124 of 125 in quadruple precision, 100 of 100 with 50 digits and 63 of 64
+with 100 digits.
+
+The points where the function answers with a real $a$ and does not with a complex one are about 4\% in \code{double}
+(425 of 10500), 247 of them where the inversion formula would have answered. Figure~\ref{fig:map} shows which branch answers over the
+$z$ plane. About 2400 of its points, one in 48, were compared with Arb: none above the tolerance, the worst error being
+$7.0\cdot10^{-11}$ against $1.0\cdot10^{-10}$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/lerch_phi_boost_map.png}
+\caption{The branch that answers \code{lerch\_phi} in \code{double}, over the $z$ plane ($|z|$ from 0.05 to 20, logarithmic, and $\arg z$) for $s=0.5$, $20+2i$, $-12+4i$, $35+10i$; real $a=2$ above, complex $a=2+1.5i$ below. Grey is refused.}
+\label{fig:map}
+\end{figure}
+
+Time per point on a CI runner (GCC 15.2, \code{-O3}, 2.8\,GHz), mean over 256 points, in microseconds:
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+domain & \code{float} & \code{double} & 80-bit \code{long double} \\
+\midrule
+$|z|<0.9$ & 89 & 4.4 & 22 \\
+near $z=1$ & 825 & 775 & 5640 \\
+$|z|$ near 1 & 423 & 382 & 3623 \\
+$|z|\in[1.2,4]$ & 646 & 512 & 5620 \\
+large $a$ & 22 & 18 & 2195 \\
+large $s$ & 317 & 14 & 134 \\
+polylogarithm & 312 & 175 & 1570 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With Multiprecision the median of a point is 36 ms with 50 digits and 0.7\,s with 100, and the slowest point of 260 takes 5\,s and 33\,s.
+
+\paragraph{What the implementation says about the standard.}
+(i) The function cannot answer everywhere. With a real $a$ and $|s|\le40$, 0.1\% to 0.6\% of the points of the samples are refused in \code{double}; in the wider sample of 6000 points ($|s|$ up to 100, $|z|$ up to 100, $a$ up to 100) 4.6\%; in \code{float} about 10\%; and with a complex $a$ about 4\% of the points more. A specification that says ``returns $\Phi(z,s,a)$'' hides this.
+(ii) Its error estimates are measured on samples, not bounds, and in \code{float} and with a complex $a$ they had to be multiplied by a
+factor that was found by measurement (16): before it, the error was up to 33 times the estimate in \code{float} and up to 2.9 times with a complex $a$ in \code{double} and \code{long double}.
+(iii) Two answers of 10500 with a real $a$ are above the tolerance (in \code{double} $1.0\cdot10^{-10}$ against $1.01\cdot10^{-10}$, in
+80-bit \code{long double} $2.9\cdot10^{-12}$ against $1.04\cdot10^{-12}$).
+
+\section{Questions for the committee}\label{sec:questions}
+
+\begin{enumerate}
+\item Is there interest in special functions of a complex argument in the standard library?
+\item Should they be in \code{<complex>} (proposed) or in \code{<cmath>}, which would need a change of [sf.cmath.general]?
+\item Should a real-argument \code{hurwitz\_zeta(double s, double a)} be added to \code{<cmath>} next to \code{riemann\_zeta}, as a
+first step? The Hurwitz zeta function of a real $s$ and a real $a>0$ is real.
+\item Outside the domain, a NaN, an implementation-defined effect or an exception? And for a point where the implementation cannot
+reach its accuracy?
+\item Should the standard state an accuracy, or none, as for [sf.cmath]?
+\item Names: \code{hurwitz\_zeta}, \code{lerch\_phi}, \code{polylog}; the alternative \code{lerch\_transcendent}.
+\item Should the polylogarithm of a real order and a real argument be proposed separately?
+\end{enumerate}
+
+\section{Draft wording}
+
+The wording is relative to the working draft of 2026-12-23 (\url{https://eel.is/c++draft/}); it follows the style of
+[sf.cmath.riemann.zeta] and [complex.transcendentals]. It is a draft, to be checked before any submission.
+
+\textbf{Header \code{<complex>} synopsis.} Add, in the namespace \code{std}, after the declarations of [complex.transcendentals]:
+\begin{verbatim}
+  // [complex.special], special functions
+  template<class T> complex<T> hurwitz_zeta(const complex<T>& s, const complex<T>& a);
+  template<class T> complex<T> lerch_phi(const complex<T>& z, const complex<T>& s,
+                                         const complex<T>& a);
+  template<class T> complex<T> polylog(const complex<T>& s, const complex<T>& z);
+\end{verbatim}
+
+\textbf{Add a subclause [complex.special].}
+
+\begin{verbatim}
+template<class T> complex<T> hurwitz_zeta(const complex<T>& s, const complex<T>& a);
+\end{verbatim}
+\textit{Returns:} $\zeta(s,a)$, where $\zeta(s,a)=\sum_{k=0}^{\infty}(a+k)^{-s}$ for $\Re s>1$ and $\zeta(\cdot,a)$ is its analytic
+continuation to $\mathbb{C}\setminus\{1\}$, with $(a+k)^{-s}=\exp(-s\,\mathrm{Log}(a+k))$.\\
+\textit{Remarks:} The result has NaN in both parts if $\Re a\le0$ or if $s=1$.
+The effect is implementation-defined if $|s|>400$.
+
+\begin{verbatim}
+template<class T> complex<T> lerch_phi(const complex<T>& z, const complex<T>& s,
+                                       const complex<T>& a);
+\end{verbatim}
+\textit{Returns:} $\Phi(z,s,a)$, where $\Phi(z,s,a)=\sum_{k=0}^{\infty}z^k(a+k)^{-s}$ for $|z|<1$, with
+$(a+k)^{-s}=\exp(-s\,\mathrm{Log}(a+k))$, and $\Phi(\cdot,s,a)$ is its analytic continuation to $\mathbb{C}\setminus[1,\infty)$.\\
+\textit{Remarks:} The result has NaN in both parts if $\Re a\le0$ or if $z$ is real and $z\ge1$.
+
+\begin{verbatim}
+template<class T> complex<T> polylog(const complex<T>& s, const complex<T>& z);
+\end{verbatim}
+\textit{Returns:} $\Li_s(z)=z\,\Phi(z,s,1)$.\\
+\textit{Remarks:} The result has NaN in both parts if $z$ is real and $z\ge1$.
+
+\note{Open: what an implementation may refuse (question 4) and whether $\mathrm{Li}_s(1)$ for $\Re s>1$ is $\zeta(s)$, which Boost.Math reports as a domain error.}
+
+\section{Acknowledgements}
+
+The reviewers of Boost.Math pull requests 1722 and 1748 and of issue 1731 commented on the design of the functions.
+
+\begin{thebibliography}{99}
+\bibitem{dlmf} NIST Digital Library of Mathematical Functions, \S25.14 \emph{Lerch's Transcendent}, \url{https://dlmf.nist.gov/25.14}. See Erd\'elyi et al., \emph{Higher Transcendental Functions}, vol.~1, McGraw-Hill, 1953, \S1.11.
+\bibitem{draft} \cpp{} working draft, [sf.cmath], [sf.cmath.general], [sf.cmath.riemann.zeta], [complex.transcendentals], \url{https://eel.is/c++draft/}, read on 2026-12-23.
+\bibitem{b1722} Boost.Math, pull request 1722, ``Add complex Hurwitz zeta and complex gamma functions'', merged on 2026-12-17, \url{https://github.com/boostorg/math/pull/1722}.
+\bibitem{b1748} Boost.Math, pull request 1748, ``Add the Lerch transcendent and the polylogarithm'' (open), \url{https://github.com/boostorg/math/pull/1748}, and issue 1731, \url{https://github.com/boostorg/math/issues/1731}.
+\bibitem{mpmath} mpmath, \code{lerchphi}, \url{https://mpmath.org/doc/current/functions/zeta.html}.
+\bibitem{wolfram} Wolfram Language documentation, \code{LerchPhi}, \url{https://reference.wolfram.com/language/ref/LerchPhi.html}.
+\bibitem{navas} G.~Navas-Palencia, \emph{Numerical methods and arbitrary-precision computation of the Lerch transcendent}, arXiv:2302.05928, Proposition~2.1.
+\bibitem{arb} F.~Johansson, Arb: efficient arbitrary-precision midpoint-radius interval arithmetic, \emph{IEEE Transactions on Computers} 66 (2017) 1281--1292.
+\end{thebibliography}
+
+\end{document}
