@@ -1,6 +1,6 @@
 # Lerch transcendent for Boost.Math
 
-The files of the branch [`lerch-phi`](https://github.com/tatopenn-cell/math/tree/lerch-phi) (commit 3017dc918), with their paths in Boost.Math.
+The files of the branch [`lerch-phi`](https://github.com/tatopenn-cell/math/tree/lerch-phi) (commit 6952593c2), with their paths in Boost.Math.
 `lerch_phi.patch` is the whole difference from `develop` at af3753de1, including `test/Jamfile.v2` and `doc/math.qbk`.
 `gen_lerch_phi_data.py` writes `test/lerch_phi_data.ipp` from Arb (python-flint, seed 2612).
 
