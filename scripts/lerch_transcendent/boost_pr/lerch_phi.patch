@@ -1880,14 +1880,14 @@ index 000000000..5bde1f117
 +   return 0;
 +}
 diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
-index bd72073aa..697feaa3b 100644
+index bd72073aa..4f8eb903e 100644
 --- a/test/Jamfile.v2
 +++ b/test/Jamfile.v2
 @@ -606,6 +606,7 @@ test-suite special_fun :
     [ run test_zeta.cpp /boost/test//boost_unit_test_framework test_instances//test_instances pch_light  ]
     [ run test_zeta_non_trivial_type.cpp ]
     [ run test_hurwitz_zeta.cpp : : : [ requires cxx17_if_constexpr ] ]
-+   [ run test_lerch_phi.cpp : : : [ requires cxx17_if_constexpr cxx17_structured_bindings ] ]
++   [ run test_lerch_phi.cpp : : : [ requires cxx17_if_constexpr cxx17_structured_bindings ] $(float128_type) ]
     [ run test_sinc.cpp /boost/test//boost_unit_test_framework pch_light ]
     [ run test_fibonacci.cpp ]
     [ run test_prime.cpp /boost/test//boost_unit_test_framework ]
