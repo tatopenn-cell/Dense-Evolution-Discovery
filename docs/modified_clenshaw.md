@@ -58,13 +58,35 @@ The Hermite functions $\psi_k(x) = H_k(x)\,e^{-x^2/2} / \sqrt{2^k k! \sqrt\pi}$,
 All rows are in `modified_clenshaw_hermite.csv`.
 
 - At $x = 38$, $\psi_0$ is a subnormal number with few digits, which limits the error to about $10^{-10}$.
-- Beyond $x \approx 38.6$, $\psi_0$ is zero in `double` and both recurrences fail.
+- Beyond $x \approx 38.6$, $\psi_0$ is zero in `double`: the logarithms of the starting values are needed.
 - With the classic recurrence the coefficients can be scaled by hand, for example by $2^{-600}$, if the need is known in advance.
 - The two boundary regimes near $\pm 1$ do not rescale: the protection is that of the general regime.
+
+## Starting values outside the range of `double`
+
+`modified_clenshaw_log` takes $\ln P_0$ and $\ln P_1$ in place of $P_0$ and $P_1$, with two optional signs for real types:
+
+```cpp
+modified_clenshaw_log(c, alpha, beta, ln_p0, ln_p1, sign0, sign1);
+```
+
+| $x$ | $N$ | $c_k$ | Exact sum | With logarithms | With $p_0$, $p_1$ |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| 38 | 800 | $1/(k+1)$ | 0.00809 | $2.2 \times 10^{-14}$ | $8.3 \times 10^{-11}$ |
+| 40 | 1200 | $1$ | 6.34 | $2.5 \times 10^{-14}$ | $1.0$ |
+| 100 | 6000 | $1$ | 9.78 | $7.9 \times 10^{-13}$ | $1.0$ |
+| 100 | 10000 | $1$ | 10.1 | $7.7 \times 10^{-13}$ | `nan` |
+| 500 | 130000 | $1/(k+1)$ | 0.000182 | $1.2 \times 10^{-11}$ | $1.0$ |
+| 500 | 130000 | $1$ | 22.7 | $1.2 \times 10^{-11}$ | $1.0$ |
+
+Relative errors; all rows are in `modified_clenshaw_log.csv`.
+
+- The terms that matter reach about $N = x^2/2$: with fewer, the sum is far below the range of `double`.
+- The error grows with $x$ because $\ln \psi_0 \approx -x^2/2$ is itself a rounded `double`.
 
 ## Details & Limits
 
 - **Scope:** Standalone header-only C++17 (`scripts/modified_clenshaw/modified_clenshaw.hpp`, Boost Software License 1.0) templated over real, complex, and multiprecision types with $O(1)$ auxiliary memory.
 - **Near $x = \pm 1$:** on these series at $N \le 80$ the classic and the modified recurrence both stay near $10^{-15}$ (left panel); the Hermite series up to $N = 110$ gives the same values with both (right panel). The difference shows where a scale leaves the range of `double`.
 - **Limits:** Regime switching between $+1$ Reinsch, $-1$ Reinsch, and dynamic power-of-2 renormalization currently inspects midpoint recurrence coefficients $(\alpha_{N/2}, \beta_{N/2+1})$; recurrences with turning points inside $[1, N]$ (such as oscillatory-to-evanescent Bessel transitions at large order) benefit from per-step local regime selection.
-- **Files:** `scripts/modified_clenshaw/modified_clenshaw.hpp`, `scripts/modified_clenshaw/test_universal_clenshaw.cpp`, `arb_reference.hpp`, `test_arb_suite.cpp`, `measure.cpp`, `make_page.py`, `modified_clenshaw.csv`, `modified_clenshaw_hermite.csv`. The figures above come from Clang (`zig c++ -O3`, Windows).
+- **Files:** `scripts/modified_clenshaw/modified_clenshaw.hpp`, `scripts/modified_clenshaw/test_universal_clenshaw.cpp`, `arb_reference.hpp`, `test_arb_suite.cpp`, `measure.cpp`, `make_page.py`, `modified_clenshaw.csv`, `modified_clenshaw_hermite.csv`, `modified_clenshaw_log.csv`. The figures above come from Clang (`zig c++ -O3`, Windows).

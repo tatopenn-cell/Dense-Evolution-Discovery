@@ -75,4 +75,21 @@ int main()
             std::printf("hfc_%g_%d_%d %.17g\nhfm_%g_%d_%d %.17g\n", x, n, unit, classic(co, al, be, p0, p1), x, n, unit,
                         modified_clenshaw(co, al, be, p0, p1));
          }
+   // the same functions from the logarithms of psi_0 and psi_1
+   const int large[][2] = {{38, 800}, {40, 1200}, {100, 6000}, {100, 10000}, {500, 130000}};
+   for (const auto& run : large)
+      for (int unit = 0; unit < 2; ++unit)
+      {
+         const double x = run[0];
+         const int n = run[1];
+         std::vector<double> co(n + 1);
+         for (int k = 0; k <= n; ++k) co[k] = unit ? 1.0 : 1.0 / (k + 1.0);
+         const auto al = [x](int k) { return x * std::sqrt(2.0 / (k + 1.0)); };
+         const auto be = [](int k) { return -std::sqrt(k / (k + 1.0)); };
+         const double l0 = -x * x / 2 - std::log(3.14159265358979323846) / 4;
+         const double p0 = std::exp(l0);
+         std::printf("lgl_%d_%d_%d %.17g\nlgp_%d_%d_%d %.17g\n", run[0], n, unit,
+                     boost::math::modified_clenshaw_log(co, al, be, l0, l0 + std::log(std::sqrt(2.0) * x)), run[0], n, unit,
+                     modified_clenshaw(co, al, be, p0, std::sqrt(2.0) * x * p0));
+      }
 }

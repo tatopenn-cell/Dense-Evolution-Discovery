@@ -68,6 +68,20 @@ with open(here / 'modified_clenshaw_hermite.csv', 'w', encoding='utf-8', newline
                 f.write(row + '\n')
                 print(row)
 
+with open(here / 'modified_clenshaw_log.csv', 'w', encoding='utf-8', newline='\n') as f:
+    f.write('x,N,c_k,exact,log_error,plain_error\n')
+    for x, n in ((38, 800), (40, 1200), (100, 6000), (100, 10000), (500, 130000)):
+        psi = hermite_functions(mpf(x), n)
+        for unit in (0, 1):
+            r = fsum(psi) if unit else fsum(psi[k] * mpf(1.0 / (k + 1.0)) for k in range(n + 1))
+            e = []
+            for kind in ('lgl', 'lgp'):
+                v = val['%s_%d_%d_%d' % (kind, x, n, unit)]
+                e.append('nan' if v is None else '%.1e' % err(v, r))
+            row = '%d,%d,%s,%s,%s,%s' % (x, n, '1' if unit else '1/(k+1)', mp.nstr(r, 3), e[0], e[1])
+            f.write(row + '\n')
+            print(row)
+
 eps = [10.0 ** -e for e in range(1, 16)]
 x, refc = 0.1, []
 for i in range(1, 16):

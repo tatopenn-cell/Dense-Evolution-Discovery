@@ -34,6 +34,44 @@ inline int binary_exponent(const T& x) {
     std::frexp(scalar_abs(x), &e);
     return e;
 }
+// The backward recurrence with the state kept near 1 and its power of two in an integer: b_1, b_2 and c_0, all divided
+// by 2^exponent.
+template <typename T>
+struct scaled_state { T b1, b2, c0; long long exponent; };
+
+template <typename T, typename RandomAccessContainer, typename AlphaFn, typename BetaFn>
+scaled_state<T> scaled_backward(const RandomAccessContainer& c, AlphaFn& alpha, BetaFn& beta) {
+    const std::ptrdiff_t n = static_cast<std::ptrdiff_t>(c.size()) - 1;
+    T b1(0), b2(0);
+    long long exponent = 0;
+    // c[k] / 2^exponent; a coefficient much larger than the state raises the exponent first
+    const auto scaled_coefficient = [&](const T& ck) {
+        if (scalar_abs(ck) == 0.0) return T(0);
+        const long long excess = binary_exponent(ck) - exponent;
+        if (excess > 16) {
+            b1 = scale_pow2(b1, -excess);
+            b2 = scale_pow2(b2, -excess);
+            exponent += excess;
+        }
+        return scale_pow2(ck, -exponent);
+    };
+    for (std::ptrdiff_t k = n; k >= 1; --k) {
+        const int ik = static_cast<int>(k);
+        const T ck = scaled_coefficient(static_cast<T>(c[k]));
+        const T b0 = ck + alpha(ik) * b1 + beta(ik + 1) * b2;
+        b2 = b1;
+        b1 = b0;
+        const double mag = scalar_abs(b1);
+        if (mag > 65536.0 || (mag > 0.0 && mag < (1.0 / 65536.0))) {
+            const int shift = binary_exponent(b1);
+            b1 = scale_pow2(b1, -shift);
+            b2 = scale_pow2(b2, -shift);
+            exponent += shift;
+        }
+    }
+    const T c0 = scaled_coefficient(static_cast<T>(c[0]));
+    return {b1, b2, c0, exponent};
+}
 } // namespace detail
 
 // Universal Modified Clenshaw recurrence for P_{k+1} = alpha(k)*P_k + beta(k)*P_{k-1}
@@ -77,38 +115,42 @@ T modified_clenshaw(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, 
         return static_cast<T>(c[0]) * p0 + b1 * p1 + beta(1) * (s1 - b1) * p0;
     }
 
-    // Regime C: variable coefficients. The state is kept near 1 and its power of two in an integer, so that neither the
-    // state nor a scale factor can leave the range of T before the sum does.
-    T b1(0), b2(0);
+    // Regime C: variable coefficients
+    const auto st = detail::scaled_backward<T>(c, alpha, beta);
+    const T tail = (st.b2 != T(0)) ? (beta(1) * st.b2 * p0) : T(0);
+    return detail::scale_pow2(T(st.c0 * p0 + st.b1 * p1 + tail), st.exponent);
+}
+
+// The same sum from the logarithms of p0 and p1, for starting values outside the range of T: p0 = sign0 * exp(ln_p0) and
+// p1 = sign1 * exp(ln_p1), with ln_p1 = -infinity for p1 = 0; for complex T the logarithms are complex.
+template <typename T, typename RandomAccessContainer, typename AlphaFn, typename BetaFn>
+T modified_clenshaw_log(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, T ln_p0, T ln_p1, int sign0 = 1,
+                        int sign1 = 1) {
+    using std::exp;
+    using std::log;
+    using std::real;
+    const std::ptrdiff_t n = static_cast<std::ptrdiff_t>(c.size()) - 1;
+    if (n < 0) return T(0);
+    T u(0), v(0);
     long long exponent = 0;
-    // c[k] / 2^exponent; a coefficient much larger than the state raises the exponent first
-    const auto scaled_coefficient = [&](const T& ck) {
-        if (detail::scalar_abs(ck) == 0.0) return T(0);
-        const long long excess = detail::binary_exponent(ck) - exponent;
-        if (excess > 16) {
-            b1 = detail::scale_pow2(b1, -excess);
-            b2 = detail::scale_pow2(b2, -excess);
-            exponent += excess;
-        }
-        return detail::scale_pow2(ck, -exponent);
-    };
-    for (std::ptrdiff_t k = n; k >= 1; --k) {
-        const int ik = static_cast<int>(k);
-        const T ck = scaled_coefficient(static_cast<T>(c[k]));
-        const T b0 = ck + alpha(ik) * b1 + beta(ik + 1) * b2;
-        b2 = b1;
-        b1 = b0;
-        const double mag = detail::scalar_abs(b1);
-        if (mag > 65536.0 || (mag > 0.0 && mag < (1.0 / 65536.0))) {
-            const int shift = detail::binary_exponent(b1);
-            b1 = detail::scale_pow2(b1, -shift);
-            b2 = detail::scale_pow2(b2, -shift);
-            exponent += shift;
-        }
+    if (n == 0) {
+        u = static_cast<T>(c[0]);
+    } else {
+        const auto st = detail::scaled_backward<T>(c, alpha, beta);
+        u = st.c0 + ((st.b2 != T(0)) ? T(beta(1) * st.b2) : T(0));
+        v = st.b1;
+        exponent = st.exponent;
     }
-    const T c0 = scaled_coefficient(static_cast<T>(c[0]));
-    const T tail = (b2 != T(0)) ? (beta(1) * b2 * p0) : T(0);
-    return detail::scale_pow2(T(c0 * p0 + b1 * p1 + tail), exponent);
+    const auto r0 = real(ln_p0);
+    const auto r1 = real(ln_p1);
+    const auto top = r0 > r1 ? r0 : r1;
+    if (top + 1 == top && top < 0) return T(0); // p0 = p1 = 0
+    const T inner = T(sign0) * u * exp(T(ln_p0 - T(top))) + T(sign1) * v * exp(T(ln_p1 - T(top)));
+    // inner * 2^exponent * exp(top), with the two large logarithms added before the exponential
+    const T ln2 = log(T(2));
+    const T t = T(top) + T(static_cast<double>(exponent)) * ln2;
+    const long long j = std::llround(static_cast<double>(real(t)) / 0.69314718055994530942);
+    return detail::scale_pow2(T(inner * exp(T(t - T(static_cast<double>(j)) * ln2))), j);
 }
 
 
