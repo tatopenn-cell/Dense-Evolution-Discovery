@@ -24,10 +24,10 @@ index 9a35c4975..7b3e4683c 100644
  [@https://github.com/boostorg/math/issues/1211 1211].  `long double` is x87 on x86 and software emulated on
 diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
 new file mode 100644
-index 000000000..191cd1a22
+index 000000000..a81d52ddc
 --- /dev/null
 +++ b/doc/sf/lerch_phi.qbk
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,116 @@
 +[section:lerch_phi Lerch Transcendent and Polylogarithm]
 +
 +[h4 Synopsis]
@@ -122,7 +122,8 @@ index 000000000..191cd1a22
 +* the defining series, for `abs(z) < 1`;
 +* an expansion in `ln z` with [link math_toolkit.zetas.hurwitz_zeta Hurwitz zeta] coefficients, for `z` near 1;
 +* a uniform expansion for large `a` (`a >= 250` and `abs(s) <= a / 4`);
-+* a Mellin-Barnes contour integral with 64-point Gauss-Legendre panels, checked on a finer grid;
++* a Mellin-Barnes contour integral with 64-point Gauss-Legendre panels, checked on a finer grid; above 64 bits of mantissa,
++with the trapezoidal rule, where a halving of the step keeps the values already computed;
 +* for `abs(z) > 1`, the inversion formula that maps the point to two evaluations on the unit circle;
 +* where all of these refuse, the Euler-Maclaurin formula with an incomplete gamma function, checked with two numbers of terms;
 +* then, for `Re s > 1`, the series stopped at the term where its remainder is bounded below the tolerance. From the integral
@@ -159,10 +160,10 @@ index 73c833db9..610db135a 100644
  #include <boost/math/special_functions/round.hpp>
 diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 new file mode 100644
-index 000000000..616c8d91e
+index 000000000..31a7e9b41
 --- /dev/null
 +++ b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
-@@ -0,0 +1,317 @@
+@@ -0,0 +1,368 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -411,6 +412,57 @@ index 000000000..616c8d91e
 +   // shifted contour the integrand is smoother and the length grows as (abs(s) / 10)^(2/3).
 +   const T step = lever ? T(4.0) * pow(abs(s) / T(10.0), T(2.0) / T(3.0)) : T(4.0);
 +   const int n_panels = (std::max)(16, (std::min)(256 * lerch_limit_scale<T>(), static_cast<int>(ceil((T(2.0) * y_lim) / step))));
++
++   // Above 64 bits: the trapezoidal rule, which converges exponentially on a line where the integrand is analytic and decays. A
++   // halving of the step keeps the nodes already summed, while a finer grid of Gauss panels computes all of them again.
++   if (std::numeric_limits<T>::digits > 64)
++   {
++      T node_abs = T(0.0);
++      const auto value_at = [&](const T& y) {
++         const cd u(c, y);
++         const cd f = lever ? mb_integrand_shifted(u, s, a, ln_neg_z, lever_sign) : mb_integrand(u, s, a, ln_neg_z, c);
++         const cd val = -T(0.5) * f;
++         if (!((BOOST_MATH_NAMESPACE::isfinite)(val.real()) && (BOOST_MATH_NAMESPACE::isfinite)(val.imag())))
++         {
++            return cd(T(0.0), T(0.0));
++         }
++         node_abs += abs(val);
++         return val;
++      };
++      int n = (std::max)(64, static_cast<int>(ceil(T(4.0) * y_lim)));
++      T h = T(2.0) * y_lim / n;
++      cd sum(T(0.0), T(0.0));
++      for (int k = 0; k <= n; ++k)
++      {
++         sum += value_at(-y_lim + k * h);
++      }
++      cd prev = head + h * sum;
++      T disagree = std::numeric_limits<T>::infinity(), kappa_t = T(0.0);
++      for (int level = 0; level < 7; ++level)
++      {
++         for (int k = 0; k < n; ++k)
++         {
++            sum += value_at(-y_lim + (k + T(0.5)) * h);
++         }
++         n *= 2;
++         h /= T(2.0);
++         const cd cur = head + h * sum;
++         if (!(BOOST_MATH_NAMESPACE::isfinite)(cur.real()) || !(BOOST_MATH_NAMESPACE::isfinite)(cur.imag()) || cur == cd(T(0.0), T(0.0)))
++         {
++            return {cd(0, 0), T(0.0), T(0.0), false};
++         }
++         kappa_t = (head_abs + h * node_abs) / abs(cur);
++         disagree = abs(prev - cur) / abs(cur);
++         if (disagree <= lerch_default_tol<T>())
++         {
++            const cd f_hi = lever ? mb_integrand_shifted(cd(c, y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, y_lim), s, a, ln_neg_z, c);
++            const cd f_lo = lever ? mb_integrand_shifted(cd(c, -y_lim), s, a, ln_neg_z, lever_sign) : mb_integrand(cd(c, -y_lim), s, a, ln_neg_z, c);
++            return {cur, kappa_t, (abs(f_hi) + abs(f_lo)) * (T(2.0) * y_lim / n_panels) / abs(cur), true};
++         }
++         prev = cur;
++      }
++      return {cd(0, 0), kappa_t, disagree, false};
++   }
 +
 +   const mb_gl64<T>& gl = mb_gauss_legendre_64<T>();
 +   const T* gx = gl.x;
