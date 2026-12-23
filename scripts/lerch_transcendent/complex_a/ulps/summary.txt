@@ -1,0 +1,25 @@
+lerch_ulps_z_plane.svg
+double: 2400 pixels (600 probes): ok=2400 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2301 over_envelope=2299
+  Worst ulps:          640.1 at (2.0499999999999998, -0.22500000000000001)
+  Worst ulps/envelope: 1280 at (2.0499999999999998, -0.22500000000000001)
+
+lerch_ulps_z_plane_negative_s.svg
+double: 2400 pixels (600 probes): ok=2400 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2338 over_envelope=2244
+  Worst ulps:          3.046e+05 at (1.8999999999999999, -0.25)
+  Worst ulps/envelope: 8.44e+04 at (1.8999999999999999, -0.25)
+
+lerch_ulps_z_plane_complex_a.svg
+double: 2400 pixels (600 probes): ok=2400 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2329 over_envelope=2329
+  Worst ulps:          -7748 at (1.75, -0.074999999999999997)
+  Worst ulps/envelope: -1.55e+04 at (1.75, -0.074999999999999997)
+
+lerch_ulps_s_plane.svg
+double: 2400 pixels (600 probes): ok=2400 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2225 over_envelope=1746
+  Worst ulps:          -1.148e+04 at (-10.199999999999999, 10.5)
+  Worst ulps/envelope: -1337 at (-1.8, -2.7000000000000002)
+
+lerch_ulps_a_plane.svg
+double: 2400 pixels (600 probes): ok=2400 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2324 over_envelope=2159
+  Worst ulps:          77.2 at (0.33936747956659058, 5.6298835492845232)
+  Worst ulps/envelope: 58.67 at (0.33936747956659058, 5.6298835492845232)
+
