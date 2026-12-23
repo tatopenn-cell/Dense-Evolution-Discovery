@@ -19,7 +19,7 @@
 \maketitle
 
 \begin{abstract}
-We compute the Hurwitz zeta function $\zeta$(s, a) for complex s and a with Re a > 0, the Lerch transcendent $\Phi$(z, s, a) for complex z and s and real a > 0, and the polylogarithm Li\_s(z), in fixed precision (double, with double-double inside), in a C++17 header-only code that uses no library but the standard library and compiles without \texttt{-ffast-math}. Every call returns, or can return, an estimate of its relative error from a cancellation index $\kappa$, and the result is NaN when the estimate is above 1e-10; there is no fallback to a slower evaluation. On blind samples against arb at 800 bits (4,500 points for the Python version and 3,000 for the Hurwitz C++ header, 1,699 for the Lerch C++ header) no answered value has an error above 1e-10 and no answer is above its own estimate. The price of the rule is the coverage, which we report as it was measured: the Hurwitz function answers all 435 points of the sample with Re s in [0, 100] and abs(Im s) up to 100, about 11 \% of the points with Re s in [-20, 0) are NaN and nearly all of those with Re s below -60; the Lerch transcendent answers 40 \% to 93 \% of the points of the three domains and 81 \% of those of the polylogarithm. The remainder of the Euler--Maclaurin formula is bounded with the bound of Johansson (arXiv:1309.2877, Theorem 1) and with a tighter one that follows from its proof for complex a: on 593 points of the five domains tested the tighter bound is below 4e-21 of the value on 586 of them, and the other 7 are points where the theorem does not apply and where the measured remainder is below 3e-35 of the value. The estimate itself, which includes the cancellation and the arithmetic, and the five Lerch formulas are not proved.
+We compute the Hurwitz zeta function $\zeta$(s, a) for complex s and a with Re a > 0, the Lerch transcendent $\Phi$(z, s, a) for complex z and s and real a > 0, and the polylogarithm Li\_s(z), in fixed precision (double, with double-double inside), in a C++17 header-only code that uses no library but the standard library and compiles without \texttt{-ffast-math}. Every call returns, or can return, an estimate of its relative error from a cancellation index $\kappa$, and the result is NaN when the estimate is above 1e-10; there is no fallback to a slower evaluation. On blind samples against arb at 800 bits (4,500 points for the Python version and 3,000 for the Hurwitz C++ header, 1,699 for the Lerch C++ header) no answered value has an error above 1e-10 and no answer is above its own estimate. The price of the rule is the coverage, which we report as it was measured: the Hurwitz function answers all 435 points of the sample with Re s in [0, 100] and abs(Im s) up to 100, about 11 \% of the points with Re s in [-20, 0) are NaN and nearly all of those with Re s below -60; the Lerch transcendent answers 40 \% to 93 \% of the points of the three domains and 81 \% of those of the polylogarithm. The remainder of the Euler--Maclaurin formula is bounded with the bound of Johansson (arXiv:1309.2877, Theorem 1) and with a tighter one that follows from its proof for complex a: on 593 points of the five domains tested the tighter bound is below 4e-21 of the value on 586 of them, and the other 7 are points where the theorem does not apply and where the measured remainder is below 3e-35 of the value. The estimate itself, which includes the cancellation and the arithmetic, and the five Lerch formulas are not proved. Section 10 reports the later implementation of the same functions in Boost.Math, without double-double arithmetic and with a complex a, and its measurements.
 \end{abstract}
 
 \section{The problem and what exists}
@@ -276,7 +276,7 @@ Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is ans
 \item \textbf{Precision.} \texttt{float} and \texttt{double} only; the header is not accurate beyond about 1e-16 (the result is rounded to a double), and \texttt{uniform\_ml} is accurate to 1e-13 (C++; the Python version of the page still has the old tail).
 \item \textbf{Compiler.} Not \texttt{-ffast-math}. The tests ran on gcc and clang on one cloud machine; Microsoft Visual C++ was not tried, and \texttt{/fp:fast} would break the arithmetic.
 \item \textbf{The samples.} The domains are uniform samples that the author chose, not a survey of the uses of the functions; the reference arb gave less than 60 bits for 277 of the 1,200 points of the Large a domain of the Lerch tests and these were dropped.
-\item \textbf{Boost.Math.} The Hurwitz zeta function and the double-word functions that it needs are in the pull request boostorg/math\#1722 (issue 1716), in the type-agnostic form; the Lerch transcendent and the polylogarithm are only in this repository.
+\item \textbf{Boost.Math.} The Hurwitz zeta function and the complex gamma functions that it needs are in Boost.Math (pull request boostorg/math\#1722, merged on 2026-12-17, in the type-agnostic form and without double-word arithmetic); the Lerch transcendent and the polylogarithm are in the pull request boostorg/math\#1748, which is open, and Section 10 gives its results.
 \item \textbf{Prior work on the Lerch transcendent.} The uniform expansion of the branch \texttt{uniform\_ml} is, in structure, Proposition 2.3 of Navas-Palencia \cite{navas2023}, found after the code was written (it was checked against arb, not term by term against the paper); the same paper applies the Euler--Maclaurin formula to the Lerch transcendent with a rigorous remainder bound, for abs(log z) < 2 pi, which is a candidate for the region around abs(z) = 1 where Section 7 shows NaN, and was not tried here. For the Hurwitz function, Coffey \cite{coffey2009} gives Borwein-type algorithms (a weighted sum of the terms (j + a)\textasciicircum{}(-s), with a polynomial of degree n) whose propositions are stated for Re s > 1 (Proposition 2) and Re s > 0 (Proposition 3), and Vep\v{s}tas \cite{vepstas2008} finds the Euler--Maclaurin series "a clear performance winner" for the Hurwitz function; neither covers the region Re s < 0 where the sum refuses.
 \item \textbf{Re s < 0 in plain double, after the pull request.} The refusal at Re s < 0 above is that of the double-word header of this paper. In plain \texttt{double} the region was studied later, in the note "The Hurwitz zeta function for Re s < 0" (\texttt{docs/hurwitz\_negative\_re\_s.md}, https://tatopenn-cell.github.io/Dense-Evolution-Discovery/hurwitz\_negative\_re\_s/), with three pieces suggested by N. Thompson in the discussion of boostorg/math\#1722 (the Taylor series about a = 1, the asymptotic expansion with the stopping rule of Nemes [arXiv:1702.05316], the forward sum) and with the functional equation of the Riemann zeta function. For s and a real the three pieces are inside 4 $\varepsilon$ $\kappa$ at 99.4 \% and 99.2 \% of the points of two samples of 6,000 (100 \% for s < 0 and a $\geq$ 1), and the functional equation at 96 \% of 3,000 points for a = 1 and Re s $\leq$ -1. What stays open: for s < 0 and a < 1, 4 to 5 \% of the points are above 4 $\varepsilon$ $\kappa$, and for complex a no method in plain double was found that holds. The double-word is still the only one that is inside the envelope everywhere on the samples.
 \item \textbf{The neighbourhood of abs(z) = 1 for $\Phi$, closed, but only there.} The gap noted in §7 was closed in the repository, after this paper, by a seventh branch: the Euler-Maclaurin formula of Navas-Palencia \cite{navas2023} (Proposition 2.1), $\Phi$(z, s, a) = S + I + T, proved for abs(log z) < 2$\pi$, in double-word arithmetic, with the two building blocks it needs (the terminating polynomial U(-n, b, x) of DLMF 13.2.9, and the complex upper incomplete gamma function) written from scratch and the Bernoulli ratio B\_2k/(2k)! taken from the Riemann zeta function of this paper rather than formed from B\_2k and (2k)! on their own, which overflow a double. N and M are grown together with a cancellation-index check, because the formula itself can lose all its digits to cancellation for some parameters [9, §4]; a point where that happens is refused, not answered wrongly. On a grid of 18,648 points around abs(z) = 1 (any angle, a in \{0.3, 1, 5, 50\}), the branch answers 6,105 of the points that no other branch did, within 1.73e-11 of arb (none above 1e-10), and every point still NaN is on the cut [1, $\infty$), where $\Phi$ is not defined. A wider check on the Moderate domain of §6 (abs(z) up to 3, any angle) found the branch answering 22 of 146 points above 1e-10, one off by a factor of 1.7e5, with a confident estimate: the cancellation-index check does not hold outside abs(z) in [0.8, 1.2], for a reason not yet found. The branch is restricted to that interval, where it was actually measured; the formula's own proved domain is wider, but the code does not trust it there yet. Described in \texttt{docs/lerch\_transcendent.md}, section "The branch \texttt{euler\_maclaurin} in C++".
@@ -288,6 +288,88 @@ Every one of the 435 points with Re s in [0, 100] and Im s in [-100, 100] is ans
 \section{Reproduction}
 
 All the files are in \texttt{scripts/hurwitz\_zeta/} and \texttt{scripts/lerch\_transcendent/} of the repository. The Python version of the Hurwitz zeta is \texttt{hurwitz\_zeta\_dd.py} (it imports the double-double functions of \texttt{scripts/lerch\_transcendent/lerch\_phi.py}), and the Python blind test is \texttt{python benchmark\_hurwitz.py --seeds 5701,5702,5703} (it needs \texttt{python-flint}). The C++ headers are \texttt{hurwitz\_zeta.hpp} and \texttt{lerch\_phi.hpp}, the test of the first is \texttt{test\_hurwitz\_zeta.cpp} with its table \texttt{hurwitz\_zeta\_data.ipp} (written by \texttt{gen\_cpp\_tables.py} from exact fractions and arb), and the C++ blind tests are \texttt{gen\_cpp\_blind.py} with \texttt{cpp\_blind.cpp} and \texttt{gen\_cpp\_lerch\_blind.py} with \texttt{cpp\_lerch\_blind.cpp}; the points and the error of every point are in the files \texttt{python\_blind\_points\_5701-5703.csv}, \texttt{cpp\_blind\_points\_5801-5803.csv} and \texttt{cpp\_lerch\_blind\_points\_9301-9303.csv}. A compile line is \texttt{g++ -std=c++17 -O2 -Wall -Wextra -Werror -I<boost> test\_hurwitz\_zeta.cpp} with the headers copied to \texttt{boost/math/special\_functions/}. The runs were made on a Kaggle machine (g++ and clang++ of its image, numpy 2.1.3, scipy 1.16.3 for the Python parts). The plain-double code for Re s < 0 is in \texttt{scripts/hurwitz\_zeta\_plain/} (README and results files there). The LaTeX source of this paper is in \texttt{papers/hurwitz\_lerch/} and compiles with \texttt{tectonic main.tex}.
+
+\section{The implementation in Boost.Math, December 2026}
+
+The code of Sections 2 to 9 was rewritten for Boost.Math after this paper. The differences are these: there is no double-word arithmetic (it was removed following the review of boostorg/math\#1722); the engine is generic on the complex type, so \texttt{float}, \texttt{double}, \texttt{long double} (80-bit or IEEE quadruple) and the complex types of Boost.Multiprecision up to 100 decimal digits are supported; \texttt{a} is real or complex with Re a > 0; and a point where no branch reaches the tolerance raises an evaluation error through the policy of the library instead of returning NaN. The tolerance is 0.25 $\varepsilon$\textasciicircum{}0.6: 1.7e-5 for \texttt{float}, 1.0e-10 for \texttt{double}, 1.0e-12 for the 80-bit \texttt{long double}, 1.5e-21 in quadruple precision, 1.7e-31 with 50 digits and 1.8e-61 with 100. The Hurwitz zeta function is in the library (boostorg/math\#1722, merged on 2026-12-17, with the complex \texttt{lgamma}, \texttt{tgamma} and \texttt{digamma}); \texttt{lerch\_phi} and \texttt{lerch\_polylog} are in boostorg/math\#1748, open, and the numbers below are those of its commit \texttt{08f1c7f46}. The header is \texttt{lerch\_phi.hpp}; it is not the header of Sections 5 to 9.
+
+The selector has nine branches and takes the first whose own estimate is within the tolerance: the defining series for abs(z) < 1; the expansion in ln z near z = 1; a uniform expansion for a $\geq$ 250; a Mellin--Barnes contour integral (with the contour moved to Re u = N $-$ 1/2 for 15 < abs(s) $\leq$ 40, and the trapezoidal rule in v, with y = 2 sinh(v), above 64 bits); the inversion formula for abs(z) > 1; the Euler--Maclaurin formula of Navas-Palencia \cite{navas2023} (Proposition 2.1) with an incomplete gamma function; the series stopped where its remainder is bounded, for Re s > 1; Lerch's transformation formula \cite[Section 1.11, equation (7)]{erdelyi1953} for Re s < -0.5 (not in \texttt{float}); and, last, the expansion in ln z again, without the limits that it has near z = 1, for abs(ln z) < 2$\pi$. The branches \texttt{hasse\_dd} and \texttt{vepstas} of this paper are not in it. For a complex a the transformation and the inversion formulas are not used: they work at the arguments exp(∓2$\pi$i a), of modulus exp(2$\pi$ abs(Im a)), where the series of the first diverges and the integrals of the second lose all the digits.
+
+\textbf{Real a, against arb} (the 2,500 points are close to the cut, abs(arg z) < 0.05 and abs(z) in [0.8, 6]; the float sample of 3,000 points, seed 2701, was not used to set any limit; the points and the programs are in \texttt{scripts/lerch\_transcendent/complex\_a/real\_a}):
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllll}
+\toprule
+Sample & Type & In the range of the type & Answered & Above the tolerance & Largest error \\
+\midrule
+300 points & \texttt{double} & 300 & 299 & 0 & 2.7e-12 \\
+300 points & \texttt{long double} & 300 & 289 & 0 & 2.7e-14 \\
+3,000 points & \texttt{float} & 2,999 & 2,915 & 0 & 1.1e-5 \\
+2,500 near the cut & \texttt{float} & 2,500 & 1,748 & 2 & 3.1e-5 \\
+2,500 near the cut & \texttt{double} & 2,500 & 2,500 & 0 & 3.7e-11 \\
+2,500 near the cut & \texttt{long double} & 2,500 & 2,500 & 0 & 3.0e-13 \\
+6,000, abs(s) $\leq$ 100, abs(z) $\leq$ 100, a $\leq$ 100 & \texttt{float} & 4,700 & 3,056 & 1 & 1.9e-5 \\
+6,000, abs(s) $\leq$ 100, abs(z) $\leq$ 100, a $\leq$ 100 & \texttt{double} & 6,000 & 5,724 & 1 & 1.2e-10 \\
+6,000, abs(s) $\leq$ 100, abs(z) $\leq$ 100, a $\leq$ 100 & \texttt{long double} & 6,000 & 5,709 & 0 & 8.4e-13 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Table 7. The Lerch transcendent of Boost.Math, real a, against arb, commit \texttt{08f1c7f46}.}
+
+\textbf{Complex a, against arb}, on seven samples of 1,500 points (seeds 2327, 5151, 7777, 9999, 4242, 8888 and 1234; abs(s) $\leq$ 40, Re a in [0.1, 30], abs(Im a) in [0.05, 20], abs(z) in [0.05, 20]; the generator is \texttt{scripts/lerch\_transcendent/complex\_a/gen\_points.py}):
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Type & Answered, per sample & Above the tolerance \\
+\midrule
+\texttt{float} & 1,159 to 1,216 of about 1,490 & 0 \\
+\texttt{double} & 1,423 to 1,445 of 1,500 & 0 \\
+\texttt{long double} & 1,428 to 1,451 of 1,500 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Table 8. The Lerch transcendent of Boost.Math, complex a, against arb. With the same samples and a real a: 1,286 to 1,344 answered in \texttt{float}, 1,476 to 1,498 in \texttt{double} and 1,479 to 1,497 in \texttt{long double}; two answers of 10,500 are above the tolerance, one in \texttt{double} (1.0e-10 against 1.01e-10) and one in \texttt{long double} (2.9e-12 against 1.04e-12), both of the contour integral and both also in the first version of the pull request.}
+
+A real a answers and a complex a does not on 425 of 10,500 points in \texttt{double}, 393 in \texttt{long double}: 247 and 242 of them are points that the inversion formula answers, 84 and 67 the transformation formula, which cannot be used for a complex a for the reason above.
+
+\textbf{Multiprecision}, through the public functions, with the tolerance of the type:
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllll}
+\toprule
+Type & Real a, 260 points & Complex a & Median time of a point & Slowest point \\
+\midrule
+\texttt{cpp\_complex\_quad} & 259 answered & 124 of 125 & 8 ms & 3.6 s \\
+\texttt{cpp\_complex\_50} & 260 & 100 of 100 & 36 ms & 5.4 s \\
+\texttt{cpp\_complex\_100} & 260 & 63 of 64 & 0.7 s & 33 s \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\emph{Table 9. The Lerch transcendent of Boost.Math with Multiprecision; none above the tolerance. With 400 digits (the limit of the header raised in a copy) 6 points with complex a were answered with errors below 1e-389 in 4 to 273 s; the header keeps its limit of 100 digits.}
+
+For the Hurwitz zeta function the manual of Boost.Math gives the error in units of $\varepsilon$ $\kappa$, with $\kappa$ the condition number with respect to s and a, in \texttt{double}, on a 64$^{3}$ grid of Re s in [-13, 30], Im s in [0, 40] and Re a in [0.05, 100] against the same function at 50 digits: for Im a = 0, all points answered, 99.98 \% within 4 $\varepsilon$ $\kappa$, 99.99 \% within 10 $\varepsilon$ $\kappa$ and the worst 30.5 $\varepsilon$ $\kappa$; for Im a = 2, 100 \%, 99.2 \%, 99.7 \% and 350 $\varepsilon$ $\kappa$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/lerch_phi_boost_map.png}
+\caption{The branch that answers the Boost.Math \texttt{lerch\_phi} in \texttt{double} over the z plane (abs(z) from 0.05 to 20, logarithmic, and arg z) for s = 0.5, 20 + 2i, -12 + 4i and 35 + 10i, with a = 2 above and a = 2 + 1.5i below; 14,400 points per panel; grey is refused. With a real a every point is answered; with a complex a, 480 of 14,400 for s = 20 + 2i and 13 for s = -12 + 4i are refused. 2,390 of the points (one in 48) were compared with arb: none is above the tolerance, the worst error being 7.0e-11. The maps of Figure 1 are those of the double-word header.}
+\end{figure}
+
+\textbf{The estimate had to be corrected by measurement.} Where the estimate of a branch was within the tolerance, the error was larger than the estimate: in \texttt{float} the contour integral had 39 answers above the tolerance on three samples (16 with a real a, 23 with a complex one), the error being 3 times the estimate in the median and up to 33 times; with a complex a in \texttt{double} and \texttt{long double} 3 of 4,800 answers that use the shift of a small Re a were above it (up to 2.9 times), and on one more sample (seed 1234) 3 points of \texttt{long double}, 1.0 to 1.4 times the tolerance, two of them without the shift, which led to apply the factor to every complex a; and the last expansion in ln z was up to 4 times too low (4 wrong of 1,600 points). The estimate of the contour integral is now multiplied by 16 in \texttt{float} and for a complex a, and that of the last expansion by 16; the factors were chosen on two to six samples and checked on others, and with 8 some answers stayed above the tolerance. The cost is coverage: in \texttt{float}, 10 to 27 answers of 1,500 with a real a and 69 to 94 with a complex a; in \texttt{double} and \texttt{long double} with a complex a, 7 answers on seven samples. This is the same defect that Section 4 describes for the double-word code, an estimate that is an empirical one and not a bound, and the same remedy.
+
+\textbf{Limits of this implementation.} abs(s) > 40 is refused, and so is abs(s) > 15 unless Re s > 0 and abs(z) $\leq$ 1.2; the points that a complex a refuses and a real a answers are about 4 \% in \texttt{double}; more than 100 digits is rejected at compile time; the error estimates are measured on samples and are not bounds. The programs and the points are in \texttt{scripts/lerch\_transcendent/complex\_a} (\texttt{gen\_points.py}, \texttt{v.cpp}, \texttt{chk.py}, \texttt{map\_branches.cpp}, \texttt{check\_map.py}), and a draft of a proposal for the C++ standard library that uses these results is in \texttt{papers/lerch\_wg21}.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
