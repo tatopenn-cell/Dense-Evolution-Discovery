@@ -413,6 +413,30 @@ Regression for `double`, after the change, with the same compiler before and aft
 
 What is not done for the types: `mellin_barnes` at 100 digits and more, a deeper correction of `uniform_ml`, the Bernoulli terms of the Euler-Maclaurin sums for more than 50 digits, and more points for the multiprecision types than the 36 and 18 above.
 
+### Complex a in the Boost.Math engine (work in progress)
+
+The pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) takes a real `a`. For a later one, the
+truncated series and the Euler-Maclaurin formula also take a complex `a`. In the second one the argument of `-w ln z`,
+with `w = a + N`, can pass pi: `Gamma(1 - s, -w ln z)` is then taken back to the sheet of the integral.
+
+Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in [0.05, 20], `abs(z)` in [0.05, 20]:
+
+| Type | `a` | Answered before | Answered now | Above tolerance now |
+| --- | --- | --- | --- | --- |
+| `float` | complex | 1224 | 1253 of 1492 in range | 9 (worst 1.2e-4) |
+| `double` | complex | 1314 | 1356 of 1500 | 0 |
+| `double` | real | 1484 | 1484 | 0 |
+| `long double` (x87) | complex | 1312 | 1356 of 1500 | 0 |
+
+Open:
+
+- 144 `double` points are refused for complex `a`, 124 of them with `abs(z) > 1`.
+- The inversion through two contour integrals does not help there: its arguments have modulus `exp(2 pi abs(Im a))`.
+- The reflection formula takes only a real `a`; the public interface, the tests and the documentation are to be written.
+
+The files and the program that measures the table are in
+[`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).
+
 ### The Python program
 
 Save as `lerch_phi.py` (needs `python-flint` for the coefficients of `erdelyi`, nothing else).
