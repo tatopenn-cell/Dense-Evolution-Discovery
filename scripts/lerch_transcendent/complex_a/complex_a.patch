@@ -1,3 +1,84 @@
+diff --git a/doc/sf/lerch_phi.qbk b/doc/sf/lerch_phi.qbk
+index d97d2f1cf..4cc9757e7 100644
+--- a/doc/sf/lerch_phi.qbk
++++ b/doc/sf/lerch_phi.qbk
+@@ -14,6 +14,12 @@
+    template <class C, class ``__Policy``>
+    C lerch_phi(const C& z, const C& s, const typename C::value_type& a, const ``__Policy``&);
+ 
++   template <class C>
++   C lerch_phi(const C& z, const C& s, const C& a);
++
++   template <class C, class ``__Policy``>
++   C lerch_phi(const C& z, const C& s, const C& a, const ``__Policy``&);
++
+    template <class C>
+    C lerch_polylog(const C& s, const C& z);
+ 
+@@ -22,7 +28,7 @@
+ 
+    }} // namespaces
+ 
+-`z` and `s` are of a complex type `C` and `a` of the type `T` of its parts. `C` is `std::complex<float>`,
++`z` and `s` are of a complex type `C`; `a` is of the type `T` of its parts, or of the type `C` with `Re a > 0`. `C` is `std::complex<float>`,
+ `std::complex<double>`, `std::complex<long double>` (a mantissa of at most 64 bits, or IEEE quadruple precision) or a binary
+ complex type of Boost.Multiprecision of up to 100 decimal digits, such as `cpp_complex_50` or `cpp_complex_100`; the double-double `long double` of
+ PowerPC is not supported. The arguments are not promoted by default; a policy with `promote_float<true>` or `promote_double<true>`
+@@ -36,10 +42,10 @@ The Lerch transcendent
+ 
+ [expression Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s)]
+ 
+-for complex `z` and `s` and real `a > 0`, continued analytically off the unit disc with a branch cut on the real `z >= 1`,
++for complex `z` and `s` and `a` with `Re a > 0`, continued analytically off the unit disc with a branch cut on the real `z >= 1`,
+ and the polylogarithm `Li_s(z) = z Phi(z, s, 1)`.
+ 
+-A domain error is raised for arguments that are not finite, for `a <= 0` and for a real `z >= 1`; this includes
++A domain error is raised for arguments that are not finite, for `Re a <= 0` and for a real `z >= 1`; this includes
+ `Li_s(1)` for `Re s > 1`, which is `zeta(s)`. An overflow or underflow error is raised when the value is outside
+ the range of `T`.
+ 
+@@ -58,6 +64,12 @@ contour integral.
+ 
+ [h4 Accuracy]
+ 
++With a complex `a` the function answers fewer points than with a real one. On six samples of 1500 random points
++(`abs(s)` up to 40, `Re a` in [0.1, 30], `abs(Im a)` in [0.05, 20], `abs(z)` in [0.05, 20]), against Arb: 1424 to 1446 are answered in `double`
++and 1428 to 1451 in 80-bit `long double`, none above the tolerance; in `float`, 1159 to 1216 of about 1490 in its range, none above it.
++The points that are refused are mostly those with `abs(z) > 1`. The transformation formula sums series in `exp(-+2 pi i a)`, and the inversion formula integrals at the same arguments: for a complex `a`
++one of them has the modulus `exp(2 pi abs(Im a))`, above 1, where the series diverge and the integrals lose all digits, so they are not used.
++
+ Against [@https://arblib.org Arb] on 300 points with real `a`:
+ 
+ [table
+@@ -85,6 +97,9 @@ With Multiprecision, on 260 points (`abs(s)` up to 100, near `z = 1` and the pol
+ 50 digits and 259 in quadruple precision, none above the tolerance. The time grows quickly with the precision: the median
+ is some milliseconds, and a point that needs the contour integral takes up to 6 s with 50 digits and 35 s with 100.
+ 
++With a complex `a`, on 125 points (`abs(s)` up to 40): 124 are answered in quadruple precision and all 100 that were run with 50 digits,
++none above the tolerance, the slowest in 2 s.
++
+ [h4 Implementation]
+ 
+ The function chooses between:
+@@ -98,13 +113,17 @@ out on the tails, the step is a power of two, so the nodes are the same in every
+ kept, per thread and type, and a halving of the step keeps the values already computed;
+ * for `abs(z) > 1`, the inversion formula that maps the point to two evaluations on the unit circle;
+ * where all of these refuse, the Euler-Maclaurin formula with an incomplete gamma function, checked with two numbers of terms;
++* for a complex `a`, the expansion in `ln z` without the limits that it has for a real `a`, for `abs(ln z) < 2 pi`, and a small `Re a`
++shifted by one, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`;
+ * then, for `Re s > 1`, the series stopped at the term where its remainder is bounded below the tolerance. From the integral
+ representation of `Phi(z, s, a + N)`, the remainder after `N` terms is at most
+ `abs(z)^N (a + N)^(-Re s) Gamma(Re s) / (abs(Gamma(s)) d)`, with `d` the distance from 1 to the segment from 0 to `z`;
+ * for `Re s < -0.5` and a type other than `float`, Lerch's transformation formula, which gives `Phi` from two values of
+ `Phi` at `1 - s` with arguments on the unit circle, summed by their series.
+ 
+-A result is returned when its error estimate is within the tolerance.
++A result is returned when its error estimate is within the tolerance. The estimate of the contour integral is multiplied by 16 in `float`,
++and by 8 for a complex `a` with the shift, where errors up to 33 and 2.9 times the estimate were measured; the estimate of the expansion in `ln z` is multiplied by 16
++for a complex `a`.
+ 
+ [h4 References]
+ 
 diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
 index b94012d17..9ce0eec78 100644
 --- a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
@@ -27,7 +108,7 @@ index b94012d17..9ce0eec78 100644
        {
           return r;
 diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
-index 08b117aa4..491de67ea 100644
+index 08b117aa4..94d38b432 100644
 --- a/include/boost/math/special_functions/lerch_phi.hpp
 +++ b/include/boost/math/special_functions/lerch_phi.hpp
 @@ -184,7 +184,7 @@ struct lerch_impl
@@ -220,3 +301,159 @@ index 08b117aa4..491de67ea 100644
        if (tail.ok)
        {
           return tail;
+@@ -1134,7 +1171,7 @@ C lerch_polylog_c(const C& s, const C& z, const Policy& pol)
+ // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s) for complex z and s and a real a > 0, continued
+ // analytically off the unit disc with the branch cut on the real z >= 1, and the polylogarithm Li_s(z) = z Phi(z, s, 1).
+ // C is std::complex<float>, std::complex<double>, std::complex<long double> or a complex type of Multiprecision up to 100
+-// digits, and a has the type of its parts. The errors are those of the policy: a domain error for z or s that are not finite,
++// digits, and a has the type of its parts or the type C, with Re(a) > 0. The errors are those of the policy: a domain error for z or s that are not finite,
+ // a <= 0 and a real z >= 1; an evaluation error where no method reaches the tolerance 0.25 eps^0.6 (1.0e-10 for double);
+ // an overflow or underflow error where the value is beyond the range of T.
+ // ---------------------------------------------------------------------------
+@@ -1150,6 +1187,19 @@ C lerch_phi(const C& z, const C& s, const typename C::value_type& a)
+    return lerch_phi(z, s, a, detail::lerch_default_policy());
+ }
+ 
++// a complex a with Re(a) > 0: a real a above is the case Im(a) = 0
++BOOST_MATH_EXPORT template <class C, class Policy>
++C lerch_phi(const C& z, const C& s, const C& a, const Policy& pol)
++{
++   return detail::lerch_phi_c(z, s, a, pol);
++}
++
++BOOST_MATH_EXPORT template <class C>
++C lerch_phi(const C& z, const C& s, const C& a)
++{
++   return lerch_phi(z, s, a, detail::lerch_default_policy());
++}
++
+ BOOST_MATH_EXPORT template <class C, class Policy>
+ C lerch_polylog(const C& s, const C& z, const Policy& pol)
+ {
+diff --git a/test/test_lerch_phi.cpp b/test/test_lerch_phi.cpp
+index 4633e1738..860a62821 100644
+--- a/test/test_lerch_phi.cpp
++++ b/test/test_lerch_phi.cpp
+@@ -21,6 +21,7 @@
+ #include <boost/multiprecision/cpp_complex.hpp>
+ 
+ #include "lerch_phi_data.ipp"
++#include "lerch_phi_complex_a_data.ipp"
+ 
+ using boost::math::lerch_phi;
+ using boost::math::lerch_polylog;
+@@ -62,6 +63,53 @@ void test_table(const char* name, int min_answered)
+    std::cout << name << ": answered " << answered << " of " << sizeof(lerch_data) / sizeof(lerch_data[0]) << ", worst " << worst << "\n";
+ }
+ 
++// every value that is returned for a complex a is within the tolerance
++template <class T>
++void test_complex_a_table(const char* name, int min_answered)
++{
++   int answered = 0;
++   double worst = 0;
++   for (const auto& row : lerch_complex_a_data)
++   {
++      const std::complex<T> z(row.z_re, row.z_im), s(row.s_re, row.s_im), a(row.a_re, row.a_im);
++      const std::complex<T> ref(static_cast<T>(std::strtold(row.v_re, nullptr)), static_cast<T>(std::strtold(row.v_im, nullptr)));
++      const std::complex<T> v = lerch_phi(z, s, a, ignore_all());
++      if (std::isnan(v.real()))
++      {
++         continue;
++      }
++      ++answered;
++      const double err = static_cast<double>(std::abs(v - ref) / std::abs(ref));
++      worst = (std::max)(worst, err);
++      CHECK_LE(err, tolerance<T>());
++   }
++   CHECK_GE(answered, min_answered);
++   std::cout << name << ": answered " << answered << " of " << sizeof(lerch_complex_a_data) / sizeof(lerch_complex_a_data[0]) << ", worst " << worst << "\n";
++}
++
++// the overloads with a complex a: a real a is Im(a) = 0, the recurrence in a, the policy and the domain
++template <class T>
++void test_complex_a_interface()
++{
++   using C = std::complex<T>;
++   const C z(T(0.5), T(0.25)), s(T(2.5), T(-1));
++   CHECK_EQUAL(lerch_phi(z, s, T(1.25)), lerch_phi(z, s, C(T(1.25), T(0))));
++   // Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)
++   for (const C& b : {C(T(0.75), T(0.5)), C(T(2.5), T(-1.5)), C(T(1.5), T(3))})
++   {
++      const C lhs = lerch_phi(z, s, b);
++      const C rhs = std::exp(-s * std::log(b)) + z * lerch_phi(z, s, b + T(1));
++      CHECK_LE(static_cast<double>(std::abs(lhs - rhs) / std::abs(lhs)), 4 * tolerance<T>());
++   }
++   CHECK_EQUAL(lerch_phi(z, s, C(T(0.75), T(0.5))), lerch_phi(z, s, C(T(0.75), T(0.5)), ignore_all()));
++   CHECK_THROW(lerch_phi(z, s, C(T(0), T(1))), std::domain_error);
++   CHECK_THROW(lerch_phi(z, s, C(T(-0.5), T(2))), std::domain_error);
++   CHECK_THROW(lerch_phi(z, s, C(T(1), std::numeric_limits<T>::infinity())), std::domain_error);
++   CHECK_THROW(lerch_phi(z, s, C(std::numeric_limits<T>::quiet_NaN(), T(1))), std::domain_error);
++   CHECK_THROW(lerch_phi(C(T(2), T(0)), s, C(T(1), T(1))), std::domain_error);
++   CHECK_NAN(lerch_phi(z, s, C(T(-1), T(1)), ignore_all()).real());
++}
++
+ // with a policy that promotes float, a float result is the rounded double one
+ void test_promoted_float()
+ {
+@@ -193,6 +241,31 @@ void test_multiprecision()
+    CHECK_LE(static_cast<double>(T(abs(li - C(-pi * pi / 12, T(0))) / abs(li)) / tol), 4.0);
+ }
+ 
++// a complex a with Multiprecision: every stride-th row of the table, the values that are returned are within the tolerance
++template <class C>
++void test_complex_a_multiprecision(int stride, int min_answered)
++{
++   using T = typename C::value_type;
++   const T tol = boost::math::detail::lerch_default_tol<T>();
++   int answered = 0, index = 0;
++   for (const auto& r : lerch_complex_a_data)
++   {
++      if (index++ % stride != 0)
++      {
++         continue;
++      }
++      const C v = lerch_phi(C(T(r.z_re), T(r.z_im)), C(T(r.s_re), T(r.s_im)), C(T(r.a_re), T(r.a_im)), ignore_all());
++      if (isnan(v.real()))
++      {
++         continue;
++      }
++      ++answered;
++      const C ref(T(r.v_re), T(r.v_im));
++      CHECK_LE(static_cast<double>(T(abs(v - ref) / abs(ref)) / tol), 1.01);
++   }
++   CHECK_GE(answered, min_answered);
++}
++
+ template <class T>
+ void test_identities()
+ {
+@@ -232,7 +305,11 @@ void test_errors()
+ int main()
+ {
+    test_table<float>("float", 105);
++   test_complex_a_table<float>("float, complex a", 100);
++   test_complex_a_interface<float>();
+    test_table<double>("double", 105);
++   test_complex_a_table<double>("double, complex a", 118);
++   test_complex_a_interface<double>();
+    test_promoted_float();
+    test_float_regressions();
+    test_euler_maclaurin<double>();
+@@ -244,12 +321,16 @@ int main()
+    test_errors<double>();
+ #if LDBL_MANT_DIG <= 64 || LDBL_MANT_DIG == 113
+    test_table<long double>("long double", 105);
++   test_complex_a_table<long double>("long double, complex a", 118);
++   test_complex_a_interface<long double>();
+    test_identities<long double>();
+    test_errors<long double>();
+    test_large_s<long double>();
+ #endif
+    test_multiprecision<boost::multiprecision::cpp_complex_quad>();
++   test_complex_a_multiprecision<boost::multiprecision::cpp_complex_quad>(5, 20);
+    test_multiprecision<boost::multiprecision::cpp_complex_50>();
++   test_complex_a_multiprecision<boost::multiprecision::cpp_complex_50>(10, 10);
+    test_multiprecision<boost::multiprecision::cpp_complex_100>();
+    return boost::math::test::report_errors();
+ }

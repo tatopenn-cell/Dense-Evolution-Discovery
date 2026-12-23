@@ -1171,7 +1171,7 @@ C lerch_polylog_c(const C& s, const C& z, const Policy& pol)
 // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s) for complex z and s and a real a > 0, continued
 // analytically off the unit disc with the branch cut on the real z >= 1, and the polylogarithm Li_s(z) = z Phi(z, s, 1).
 // C is std::complex<float>, std::complex<double>, std::complex<long double> or a complex type of Multiprecision up to 100
-// digits, and a has the type of its parts. The errors are those of the policy: a domain error for z or s that are not finite,
+// digits, and a has the type of its parts or the type C, with Re(a) > 0. The errors are those of the policy: a domain error for z or s that are not finite,
 // a <= 0 and a real z >= 1; an evaluation error where no method reaches the tolerance 0.25 eps^0.6 (1.0e-10 for double);
 // an overflow or underflow error where the value is beyond the range of T.
 // ---------------------------------------------------------------------------
@@ -1183,6 +1183,19 @@ C lerch_phi(const C& z, const C& s, const typename C::value_type& a, const Polic
 
 BOOST_MATH_EXPORT template <class C>
 C lerch_phi(const C& z, const C& s, const typename C::value_type& a)
+{
+   return lerch_phi(z, s, a, detail::lerch_default_policy());
+}
+
+// a complex a with Re(a) > 0: a real a above is the case Im(a) = 0
+BOOST_MATH_EXPORT template <class C, class Policy>
+C lerch_phi(const C& z, const C& s, const C& a, const Policy& pol)
+{
+   return detail::lerch_phi_c(z, s, a, pol);
+}
+
+BOOST_MATH_EXPORT template <class C>
+C lerch_phi(const C& z, const C& s, const C& a)
 {
    return lerch_phi(z, s, a, detail::lerch_default_policy());
 }
