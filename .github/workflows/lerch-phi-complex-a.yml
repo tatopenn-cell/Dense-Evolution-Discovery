@@ -1,0 +1,57 @@
+name: lerch_phi with complex a in Boost.Math
+
+on:
+  push:
+    paths:
+      - scripts/lerch_transcendent/complex_a/**
+      - .github/workflows/lerch-phi-complex-a.yml
+  workflow_dispatch:
+
+jobs:
+  b2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, toolset: msvc, cxxstd: "17,20" }
+          - { os: ubuntu-latest, toolset: gcc, cxxstd: "17,20" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Boost develop with the branch lerch-phi of Boost.Math
+        shell: bash
+        run: |
+          git clone -q --depth 1 -b develop https://github.com/boostorg/boost.git boost
+          cd boost
+          git submodule update -q --init --depth 1 --jobs 8
+          rm -rf libs/math
+          git clone -q --depth 1 -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
+      - uses: actions/checkout@v4
+        with:
+          path: discovery
+      - name: Overlay the files of complex_a
+        shell: bash
+        run: |
+          for d in include test doc; do cp -r discovery/scripts/lerch_transcendent/complex_a/$d/. boost/libs/math/$d/; done
+      - name: Build and run (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cd boost
+          call bootstrap.bat
+          b2 headers
+          cd libs\math\test
+          ..\..\..\b2 toolset=${{ matrix.toolset }} cxxstd=${{ matrix.cxxstd }} address-model=64 test_lerch_phi test_sf_lerch_phi_incl
+      - name: Build and run (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cd boost
+          ./bootstrap.sh
+          ./b2 headers
+          cd libs/math/test
+          ../../../b2 toolset=${{ matrix.toolset }} cxxstd=${{ matrix.cxxstd }} test_lerch_phi test_sf_lerch_phi_incl
+          ../../../b2 toolset=${{ matrix.toolset }} cxxstd=17 cxxstd-dialect=gnu test_lerch_phi test_sf_lerch_phi_incl
+      - name: Compile test with the warnings of the CMake CI (GCC)
+        if: runner.os == 'Linux'
+        run: |
+          cd boost
+          g++ -std=gnu++17 -Wall -Wextra -Wshadow=local -Werror -Wno-deprecated-declarations -I. -Ilibs/math/test/compile_test -c libs/math/test/compile_test/test_sf_lerch_phi_incl.cpp -o w.o
