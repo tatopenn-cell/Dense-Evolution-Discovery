@@ -5,14 +5,17 @@ import sys
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from mpmath import mp, mpf, mpc, legendre, chebyt, hermite, laguerre, besselj, jacobi, fsum
+from mpmath import mp, mpf, mpc, legendre, chebyt, hermite, laguerre, besselj, jacobi, fsum, sqrt, exp, pi
 
 mp.dps = 60
 here = pathlib.Path(__file__).resolve().parent
 val = {}
 for line in open(sys.argv[1], encoding='utf-8'):
     p = line.split()
-    val[p[0]] = mpc(mpf(p[1]), mpf(p[2])) if len(p) == 3 else mpf(p[1])
+    if 'nan' in p[1] or 'inf' in p[1]:
+        val[p[0]] = None
+    else:
+        val[p[0]] = mpc(mpf(p[1]), mpf(p[2])) if len(p) == 3 else mpf(p[1])
 
 
 def series(f, n=60):
@@ -39,6 +42,31 @@ with open(here / 'modified_clenshaw.csv', 'w', encoding='utf-8', newline='\n') a
     for name, r in ref.items():
         f.write('%s,%.2e,%s\n' % (name, err(val[name], r), mp.nstr(abs(r), 3)))
         print(name, '%.2e' % err(val[name], r), mp.nstr(abs(r), 3))
+
+
+
+def hermite_functions(x, n):
+    v = [exp(-x * x / 2) / sqrt(sqrt(pi))]
+    v.append(sqrt(2) * x * v[0])
+    for k in range(1, n):
+        v.append(x * sqrt(mpf(2) / (k + 1)) * v[k] - sqrt(mpf(k) / (k + 1)) * v[k - 1])
+    return v
+
+
+with open(here / 'modified_clenshaw_hermite.csv', 'w', encoding='utf-8', newline='\n') as f:
+    f.write('x,N,c_k,exact,classic_error,modified_error\n')
+    for x in ('37.6', '38'):
+        for n in (800, 2000):
+            psi = hermite_functions(mpf(float(x)), n)
+            for unit in (0, 1):
+                r = fsum((mpf(1) if unit else mpf(1.0 / (k + 1.0))) * psi[k] for k in range(n + 1))
+                e = []
+                for kind in ('hfc', 'hfm'):
+                    v = val['%s_%s_%d_%d' % (kind, x, n, unit)]
+                    e.append('nan' if v is None else '%.1e' % err(v, r))
+                row = '%s,%d,%s,%s,%s,%s' % (x, n, '1' if unit else '1/(k+1)', mp.nstr(r, 3), e[0], e[1])
+                f.write(row + '\n')
+                print(row)
 
 eps = [10.0 ** -e for e in range(1, 16)]
 x, refc = 0.1, []

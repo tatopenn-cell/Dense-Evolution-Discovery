@@ -1,6 +1,7 @@
 // Values of the page table and figure; make_page.py compares them with mpmath.
 // g++ -O3 -std=c++17 measure.cpp -o measure && ./measure > measure.txt && python make_page.py measure.txt
 #include "modified_clenshaw.hpp"
+#include <cmath>
 #include <complex>
 #include <cstdio>
 #include <utility>
@@ -60,4 +61,18 @@ int main()
       const auto be = [](int k) { return -2.0 * k; };
       std::printf("herc%d %.17g\nherm%d %.17g\n", n, classic(series(n), al, be, 1.0, 7.0), n, modified_clenshaw(series(n), al, be, 1.0, 7.0));
    }
+   // Hermite functions psi_k(x): classic against modified, c_k = 1 / (k + 1) or 1
+   for (double x : {37.6, 38.0})
+      for (int n : {800, 2000})
+         for (int unit = 0; unit < 2; ++unit)
+         {
+            std::vector<double> co(n + 1);
+            for (int k = 0; k <= n; ++k) co[k] = unit ? 1.0 : 1.0 / (k + 1.0);
+            const auto al = [x](int k) { return x * std::sqrt(2.0 / (k + 1.0)); };
+            const auto be = [](int k) { return -std::sqrt(k / (k + 1.0)); };
+            const double p0 = std::exp(-x * x / 2) / std::sqrt(std::sqrt(3.14159265358979323846));
+            const double p1 = std::sqrt(2.0) * x * p0;
+            std::printf("hfc_%g_%d_%d %.17g\nhfm_%g_%d_%d %.17g\n", x, n, unit, classic(co, al, be, p0, p1), x, n, unit,
+                        modified_clenshaw(co, al, be, p0, p1));
+         }
 }
