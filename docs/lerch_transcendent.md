@@ -416,7 +416,7 @@ What is not done for the types: `mellin_barnes` at 100 digits and more, a deeper
 ### Complex a in the Boost.Math engine (work in progress)
 
 The pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) takes a real `a`. For a later one, the
-truncated series and the Euler-Maclaurin formula also take a complex `a`. In the second one the argument of `-w ln z`,
+truncated series and the Euler-Maclaurin formula also take a complex `a`, and a small `Re a` is shifted, `Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1)`, as it already is in `float`, only when the caller has a complex `a`: the answers for a real `a` do not change by a bit. In the Euler-Maclaurin formula the argument of `-w ln z`,
 with `w = a + N`, can pass pi: `Gamma(1 - s, -w ln z)` is then taken back to the sheet of the integral.
 
 Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in [0.05, 20], `abs(z)` in [0.05, 20]:
@@ -424,11 +424,11 @@ Against Arb on 1500 points, `abs(s) <= 40`, `Re a` in [0.1, 30], `abs(Im a)` in 
 | Type | `a` | Answered before | Answered now | Above tolerance now |
 | --- | --- | --- | --- | --- |
 | `float` | complex | 1224 | 1253 of 1492 in range | 9 (worst 1.2e-4) |
-| `double` | complex | 1314 | 1356 of 1500 | 0 |
+| `double` | complex | 1314 | 1374 of 1500 | 0 |
 | `double` | real | 1484 | 1484 | 0 |
-| `long double` (x87) | complex | 1312 | 1356 of 1500 | 0 |
+| `long double` (x87) | complex | 1312 | 1374 of 1500 | 0 |
 
-The two changes do not weigh the same. In `double` the truncated series alone moved the count from 1314 to 1318 (+4; `float`: 1224 to 1244, +20), and Euler-Maclaurin from 1318 to 1356 (+38; `float`: +9). The jump is almost all Euler-Maclaurin.
+The two changes do not weigh the same. In `double` the truncated series alone moved the count from 1314 to 1318 (+4; `float`: 1224 to 1244, +20), and Euler-Maclaurin from 1318 to 1356 (+38; `float`: +9). The jump is almost all Euler-Maclaurin. The shift of a small `Re a` then adds 18 (`double` and `long double`: 1356 to 1374; `float` does not change): 25 answers of `mellin_barnes` over the two types and 11 of `inversion_general`, whose inner integrals are shifted too. The truncated series and Euler-Maclaurin refuse the remaining points of those two branches on their error estimate, not on their region: the terms `(a + k)^(-s)` with a large `abs(Im a)` have moduli growing like `exp(Im s arg(a + k))`.
 
 Where the gap with a real `a` comes from: after the truncated series, 182 `double` points were still refused for complex `a`. With a real `a` the same points are answered by
 
@@ -447,8 +447,9 @@ So the reflection formula alone, with 19 points, would not cover the remaining o
 
 Open:
 
-- 144 `double` points are refused for complex `a`, 124 of them with `abs(z) > 1`.
-- The reflection formula takes only a real `a`; the public interface, the tests and the documentation are to be written.
+- 126 `double` points are refused for complex `a`, 106 of them with `abs(z) > 1`.
+- The reflection formula takes only a real `a`: it sums `u^k (k + w)^(-t)` with `u = exp(-+2 pi i a)`, and for a complex `a` one of the two has modulus `exp(2 pi abs(Im a))`, above 1, so the series diverges (on the 18 points that it answered, from 1.8 to 2.8e16).
+- The public interface, the tests and the documentation are to be written.
 
 The files and the program that measures the table are in
 [`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).

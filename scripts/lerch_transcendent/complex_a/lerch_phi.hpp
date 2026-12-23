@@ -339,10 +339,10 @@ struct lerch_impl
    // ---------------------------------------------------------------------------
    // mellin_barnes: the contour integral of detail/lerch_mellin_barnes.hpp.
    // ---------------------------------------------------------------------------
-   static lp_result lp_mellin_barnes(cd z, cd s, cd a)
+   static lp_result lp_mellin_barnes(cd z, cd s, cd a, bool shift_small_a = false)
    {
       BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
-      const mb_result_t<C> r = lerch_mellin_barnes(z, s, a);
+      const mb_result_t<C> r = lerch_mellin_barnes(z, s, a, shift_small_a);
       if (!r.ok)
       {
          return lp_fail();
@@ -441,7 +441,7 @@ struct lerch_impl
       const auto integral = [&](cd u, cd t, cd w) {
          if (std::numeric_limits<T>::digits <= 24 || a.imag() != T(0.0) || !(w.real() < T(0.5)))
          {
-            return lp_mellin_barnes(u, t, w);
+            return lp_mellin_barnes(u, t, w, a.imag() != T(0.0));
          }
          lp_result r = lp_mellin_barnes(u, t, w + T(1.0));
          if (r.ok)
@@ -899,7 +899,7 @@ struct lerch_impl
          {
             return best;
          }
-         if (consider(lp_mellin_barnes(z, s, a)))
+         if (consider(lp_mellin_barnes(z, s, a, true)))
          {
             return best;
          }

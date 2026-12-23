@@ -1,7 +1,57 @@
+diff --git a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
+index b94012d17..9ce0eec78 100644
+--- a/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
++++ b/include/boost/math/special_functions/detail/lerch_mellin_barnes.hpp
+@@ -189,7 +189,7 @@ template <class T> inline const mb_node<T>& mb_node_at(long j)
+ }
+ 
+ template <class C>
+-inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a)
++inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a, bool shift_small_a = false)
+ {
+    BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
+    using cd = C;
+@@ -198,11 +198,11 @@ inline mb_result_t<C> lerch_mellin_barnes(C z, C s, C a)
+    {
+       return {cd(0, 0), T(0.0), T(0.0), false};
+    }
+-   // In single precision a small a is shifted first, Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1): the contour at c = -a/2 passes
++   // In single precision, or when the caller asks for it (a complex a), a small Re a is shifted first, Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1): the contour at c = -a/2 passes
+    // close to the singularity of (a + u)^(-s) at u = -a, and the quadrature loses digits there.
+-   if (std::numeric_limits<T>::digits <= 24 && a.real() < T(1.5))
++   if ((std::numeric_limits<T>::digits <= 24 || shift_small_a) && a.real() < T(1.5))
+    {
+-      const mb_result_t<C> r = lerch_mellin_barnes(z, s, C(a + T(1)));
++      const mb_result_t<C> r = lerch_mellin_barnes(z, s, C(a + T(1)), shift_small_a);
+       if (!r.ok)
+       {
+          return r;
 diff --git a/include/boost/math/special_functions/lerch_phi.hpp b/include/boost/math/special_functions/lerch_phi.hpp
-index 08b117aa4..e9efd8cfd 100644
+index 08b117aa4..ca039bffc 100644
 --- a/include/boost/math/special_functions/lerch_phi.hpp
 +++ b/include/boost/math/special_functions/lerch_phi.hpp
+@@ -339,10 +339,10 @@ struct lerch_impl
+    // ---------------------------------------------------------------------------
+    // mellin_barnes: the contour integral of detail/lerch_mellin_barnes.hpp.
+    // ---------------------------------------------------------------------------
+-   static lp_result lp_mellin_barnes(cd z, cd s, cd a)
++   static lp_result lp_mellin_barnes(cd z, cd s, cd a, bool shift_small_a = false)
+    {
+       BOOST_MATH_STD_USING using std::log1p; using std::lround; using std::round;
+-      const mb_result_t<C> r = lerch_mellin_barnes(z, s, a);
++      const mb_result_t<C> r = lerch_mellin_barnes(z, s, a, shift_small_a);
+       if (!r.ok)
+       {
+          return lp_fail();
+@@ -441,7 +441,7 @@ struct lerch_impl
+       const auto integral = [&](cd u, cd t, cd w) {
+          if (std::numeric_limits<T>::digits <= 24 || a.imag() != T(0.0) || !(w.real() < T(0.5)))
+          {
+-            return lp_mellin_barnes(u, t, w);
++            return lp_mellin_barnes(u, t, w, a.imag() != T(0.0));
+          }
+          lp_result r = lp_mellin_barnes(u, t, w + T(1.0));
+          if (r.ok)
 @@ -527,10 +527,10 @@ struct lerch_impl
     }
  
@@ -102,6 +152,15 @@ index 08b117aa4..e9efd8cfd 100644
           sum += term;
           abs_sum += abs(term);
           zk *= z;
+@@ -883,7 +899,7 @@ struct lerch_impl
+          {
+             return best;
+          }
+-         if (consider(lp_mellin_barnes(z, s, a)))
++         if (consider(lp_mellin_barnes(z, s, a, true)))
+          {
+             return best;
+          }
 @@ -895,6 +911,16 @@ struct lerch_impl
                 return best;
              }
