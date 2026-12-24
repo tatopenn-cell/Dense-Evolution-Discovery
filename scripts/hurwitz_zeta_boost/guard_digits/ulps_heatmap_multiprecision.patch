@@ -1,0 +1,57 @@
+diff --git a/include/boost/math/tools/ulps_heatmap.hpp b/include/boost/math/tools/ulps_heatmap.hpp
+index b42b75f..62beb8a 100644
+--- a/include/boost/math/tools/ulps_heatmap.hpp
++++ b/include/boost/math/tools/ulps_heatmap.hpp
+@@ -820,12 +820,12 @@ void ulps_heatmap<F, PreciseReal, CoarseReal>::write_svg(std::ostream & fs, std:
+     int const function_gap = 66;
+     int const function_top = margin_top + H + function_gap;
+     int const total_height = show_function_ ? function_top + H + margin_bottom : margin_top + H + margin_bottom;
+-    auto x_pos = [&](double x) {
+-        double u = log_x_ ? std::log(x/x_min_)/std::log(double(x_max_)/x_min_) : (x - x_min_)/(double(x_max_) - x_min_);
++    auto x_pos = [&](auto xv) { const double x = static_cast<double>(xv);
++        double u = log_x_ ? std::log(x/double(x_min_))/std::log(double(x_max_)/double(x_min_)) : (double(x) - double(x_min_))/(double(x_max_) - double(x_min_));
+         return u*W;
+     };
+-    auto y_pos = [&](double y) {
+-        double u = log_y_ ? std::log(y/y_min_)/std::log(double(y_max_)/y_min_) : (y - y_min_)/(double(y_max_) - y_min_);
++    auto y_pos = [&](auto yv) { const double y = static_cast<double>(yv);
++        double u = log_y_ ? std::log(y/double(y_min_))/std::log(double(y_max_)/double(y_min_)) : (double(y) - double(y_min_))/(double(y_max_) - double(y_min_));
+         return margin_top + (1 - u)*H;
+     };
+     auto rgb_string = [](std::array<std::uint8_t, 3> const & c) {
+@@ -992,7 +992,7 @@ void ulps_heatmap<F, PreciseReal, CoarseReal>::write_svg(std::ostream & fs, std:
+             fs << "<line x1='" << px << "' y1='" << margin_top + H << "' x2='" << px << "' y2='" << margin_top + H + 5
+                << "' stroke='gray'/>\n"
+                << "<text x='" << px << "' y='" << margin_top + H + 20 << "' text-anchor='middle' font-size='13'>"
+-               << (log_x_ ? detail::tick_label(x, true) : detail::axis_label(static_cast<double>(x), static_cast<double>(x_min_), static_cast<double>(x_max_), x_ticks, false)) << "</text>\n";
++               << (log_x_ ? detail::tick_label(static_cast<double>(x), true) : detail::axis_label(static_cast<double>(x), static_cast<double>(x_min_), static_cast<double>(x_max_), x_ticks, false)) << "</text>\n";
+         }
+         if (!show_function_)
+         {
+@@ -1011,7 +1011,7 @@ void ulps_heatmap<F, PreciseReal, CoarseReal>::write_svg(std::ostream & fs, std:
+                 fs << "<line x1='" << px << "' y1='" << function_top + H << "' x2='" << px << "' y2='" << function_top + H + 5
+                    << "' stroke='gray'/>\n"
+                    << "<text x='" << px << "' y='" << function_top + H + 20 << "' text-anchor='middle' font-size='13'>"
+-                   << (log_x_ ? detail::tick_label(x, true) : detail::axis_label(static_cast<double>(x), static_cast<double>(x_min_), static_cast<double>(x_max_), x_ticks, false)) << "</text>\n";
++                   << (log_x_ ? detail::tick_label(static_cast<double>(x), true) : detail::axis_label(static_cast<double>(x), static_cast<double>(x_min_), static_cast<double>(x_max_), x_ticks, false)) << "</text>\n";
+             }
+             fs << "<text x='" << left + W/2 << "' y='" << function_top + H + 45 << "' text-anchor='middle' font-size='15'>"
+                << x_label_ << "</text>\n";
+@@ -1025,7 +1025,7 @@ void ulps_heatmap<F, PreciseReal, CoarseReal>::write_svg(std::ostream & fs, std:
+         fs << "<line x1='" << margin_left - 5 << "' y1='" << py << "' x2='" << margin_left << "' y2='" << py
+            << "' stroke='gray'/>\n"
+            << "<text x='" << margin_left - 8 << "' y='" << py + 4 << "' text-anchor='end' font-size='13'>"
+-           << (log_y_ ? detail::tick_label(y, true) : detail::axis_label(static_cast<double>(y), static_cast<double>(y_min_), static_cast<double>(y_max_), y_ticks, false)) << "</text>\n";
++           << (log_y_ ? detail::tick_label(static_cast<double>(y), true) : detail::axis_label(static_cast<double>(y), static_cast<double>(y_min_), static_cast<double>(y_max_), y_ticks, false)) << "</text>\n";
+     }
+     fs << "<text x='" << 18 << "' y='" << margin_top + H/2 << "' text-anchor='middle' font-size='15' transform='rotate(-90 18 "
+        << margin_top + H/2 << ")'>" << y_label_ << "</text>\n";
+@@ -1037,7 +1037,7 @@ void ulps_heatmap<F, PreciseReal, CoarseReal>::write_svg(std::ostream & fs, std:
+             fs << "<line x1='" << margin_left - 5 << "' y1='" << py << "' x2='" << margin_left << "' y2='" << py
+                << "' stroke='gray'/>\n"
+                << "<text x='" << margin_left - 8 << "' y='" << py + 4 << "' text-anchor='end' font-size='13'>"
+-               << (log_y_ ? detail::tick_label(y, true) : detail::axis_label(static_cast<double>(y), static_cast<double>(y_min_), static_cast<double>(y_max_), y_ticks, false)) << "</text>\n";
++               << (log_y_ ? detail::tick_label(static_cast<double>(y), true) : detail::axis_label(static_cast<double>(y), static_cast<double>(y_min_), static_cast<double>(y_max_), y_ticks, false)) << "</text>\n";
+         }
+         fs << "<text x='" << 18 << "' y='" << function_top + H/2 << "' text-anchor='middle' font-size='15' transform='rotate(-90 18 "
+            << function_top + H/2 << ")'>" << y_label_ << "</text>\n";

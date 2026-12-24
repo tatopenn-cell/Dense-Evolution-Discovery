@@ -1,0 +1,16 @@
+hz_guard_s_plane.svg
+develop: 4800 pixels (1200 probes): ok=4800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=4796 over_envelope=4600
+  Worst ulps:          -1.675e+21 at (-11.84806524475618979587443480028241538093425333499908, -5.439780079707769999686206574551761150360107421875)
+  Worst ulps/envelope: -2.179e+20 at (-11.84806524475618979587443480028241538093425333499908, -5.439780079707769999686206574551761150360107421875)
+this branch: 4800 pixels (1200 probes): ok=4800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2125 over_envelope=40
+  Worst ulps:          -2.266 at (-5.881249999999999999913263826201159645279403775930405, 0.5)
+  Worst ulps/envelope: 3.202 at (-3.956250000000000000173472347597680709441192448139191, 0.5)
+
+hz_guard_a_plane.svg
+develop: 4800 pixels (1200 probes): ok=4800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=4800 over_envelope=4800
+  Worst ulps:          -5.922e+14 at (1.009062500000000002194425197110660974431084468960762, -0.4666666666666666666955787245996134515735320746898651)
+  Worst ulps/envelope: 1.639e+14 at (1.009062500000000002194425197110660974431084468960762, -0.3333333333333333332610531885009663710661698132753372)
+this branch: 4800 pixels (1200 probes): ok=4800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=2187 over_envelope=27
+  Worst ulps:          -2.06 at (4.535937500000000000260208521396521064161788672208786, -2.333333333333333333477893622998067257867660373449326)
+  Worst ulps/envelope: -3.06 at (1.380312500000000002007942423443154211781802587211132, -0.06666666666666666660884255080077309685293585062026978)
+

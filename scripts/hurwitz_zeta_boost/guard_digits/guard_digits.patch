@@ -1,0 +1,184 @@
+diff --git a/doc/sf/hurwitz_zeta.qbk b/doc/sf/hurwitz_zeta.qbk
+index 54334f762..c196640b9 100644
+--- a/doc/sf/hurwitz_zeta.qbk
++++ b/doc/sf/hurwitz_zeta.qbk
+@@ -71,12 +71,12 @@ For other `a` it also evaluates Hermite's integral
+ with [link math_toolkit.double_exponential.de_exp_sinh exp_sinh] along a ray turned towards the saddle point `t = -s/(2 pi)`
+ and clear of the branch points `t = +-i a`, and keeps the result whose terms cancel less.
+ 
+-For a real `a` and a negative `Re s` of at most `1 - ceil(log(1/epsilon) / log(128))` (-7 for `double`, -24 with 50 digits), the function first tries Hurwitz's formula
++For a real `a` and a negative `Re s` of at most `1 - ceil(log(1/epsilon) / log(128))` (-7 for `double`, -24 with 50 digits), the function first tries Hurwitz's formula
+ 
+ [expression zeta(s, a) = 2 Gamma(1 - s) (2 pi)^(s - 1) sum_{n >= 1} sin(2 pi n a + pi s / 2) n^(s - 1)   (0 < a <= 1)]
+ 
+-after the shift `zeta(s, a) = zeta(s, a - m) - sum_{j < m} (a - m + j)^(-s)`, for `a <= 100`: the sum has at most a few hundred terms, it does not cancel, and it is 40 to 100 times faster than Hermite's integral, which it also replaces where that one refuses for a large `abs(Im s)`. A complex `a` does not use it (its terms grow like `exp(2 pi n abs(Im a))`).
+-
+-Multiprecision types use the Euler-Maclaurin formula alone and raise an evaluation error where it cancels.
++after the shift `zeta(s, a) = zeta(s, a - m) - sum_{j < m} (a - m + j)^(-s)`, for `a <= 100`: the sum has at most a few hundred terms, it does not cancel, and it is 40 to 100 times faster than Hermite's integral, which it also replaces where that one refuses for a large `abs(Im s)`. A complex `a` does not use it (its terms grow like `exp(2 pi n abs(Im a))`).
++
++Multiprecision types use the Euler-Maclaurin formula alone. Where it cancels (a negative `Re s` with a complex `a`: the terms grow like `N^(1 - Re s)`, and the cancellation index is 1e10 to 1e14 at 100 digits for `Re s` between -4 and -8) and the estimated error is above a hundred unit roundoffs, a type with a wider mantissa is used when there is one (`cpp_bin_float` and `cpp_dec_float`): the function is evaluated again with 24 decimal digits more (64 if the estimate asks for more) and the result is rounded to the type. For any other type, and where the estimate is still above the tolerance, it raises an evaluation error.
+ 
+ [endsect]
+diff --git a/include/boost/math/special_functions/hurwitz_zeta.hpp b/include/boost/math/special_functions/hurwitz_zeta.hpp
+index 9c3272c65..83957b9c4 100644
+--- a/include/boost/math/special_functions/hurwitz_zeta.hpp
++++ b/include/boost/math/special_functions/hurwitz_zeta.hpp
+@@ -47,6 +47,14 @@
+ #include <boost/math/tools/complex.hpp>
+ #include <boost/math/tools/detail/complex_from_real.hpp>
+ 
++// The light header of forward declarations of Boost.Multiprecision, for the type with more digits of hzg_wider below; without Multiprecision there is no such type.
++#if defined(__has_include)
++#if __has_include(<boost/multiprecision/fwd.hpp>)
++#include <boost/multiprecision/fwd.hpp>
++#define BOOST_MATH_HZG_HAS_MULTIPRECISION_FWD 1
++#endif
++#endif
++
+ BOOST_MATH_NAMESPACE_BEGIN namespace detail {
+ 
+ // The complex type of the working arithmetic for a real type T. For float, double and long double it is std::complex<T>, and for a
+@@ -576,6 +584,76 @@ hzg_result<T> hzg_zeta(const detail::hzg_complex_t<T>& s, const detail::hzg_comp
+    return {z, kappa, est, 0, terms};
+ }
+ 
++// The type of the same kind with Extra decimal digits more, for the guard digits: the sum of Euler-Maclaurin cancels for a negative Re s (the terms grow like
++// N^(1 - Re s), and N of about 40 to 60 is needed for 100 digits), and the digits that it loses are recovered by working with more. cpp_bin_float and cpp_dec_float
++// have such a type; for any other type there is none, and the result is what the type gives.
++template <class T, int Extra>
++struct hzg_wider
++{
++   static constexpr bool value = false;
++   using type = T;
++};
++
++#ifdef BOOST_MATH_HZG_HAS_MULTIPRECISION_FWD
++template <unsigned D, ::boost::multiprecision::backends::digit_base_type DB, class A, class E, E MinE, E MaxE, ::boost::multiprecision::expression_template_option ET, int Extra>
++struct hzg_wider<::boost::multiprecision::number<::boost::multiprecision::backends::cpp_bin_float<D, DB, A, E, MinE, MaxE>, ET>, Extra>
++{
++   static constexpr bool value = true;
++   // the digits of a cpp_bin_float are decimal digits, or bits for digit_base_2
++   static constexpr unsigned more = DB == ::boost::multiprecision::backends::digit_base_10 ? static_cast<unsigned>(Extra) : static_cast<unsigned>((Extra * 10 + 2) / 3);
++   using type = ::boost::multiprecision::number<::boost::multiprecision::backends::cpp_bin_float<D + more, DB, A, E, MinE, MaxE>, ET>;
++};
++template <unsigned D, class E, class A, ::boost::multiprecision::expression_template_option ET, int Extra>
++struct hzg_wider<::boost::multiprecision::number<::boost::multiprecision::backends::cpp_dec_float<D, E, A>, ET>, Extra>
++{
++   static constexpr bool value = true;
++   using type = ::boost::multiprecision::number<::boost::multiprecision::backends::cpp_dec_float<D + static_cast<unsigned>(Extra), E, A>, ET>;
++};
++#endif
++
++// hzg_zeta<T>, and, if the estimated error is above a hundred unit roundoffs, again with the guard digits: Extra more decimal digits (24, and 64 if that is not enough),
++// as the digits that the estimate says are lost, and three more. The result is rounded to T. A larger error than the type's own is the cancellation of the
++// terms, not a failure of the method; a result that the wider type cannot give either is returned as it was.
++template <class T, int Extra>
++bool hzg_try_wider(const hzg_complex_t<T>& s, const hzg_complex_t<T>& a, const hzg_complex_t<T>* eps, double tol, hzg_result<T>& r)
++{
++   using W = typename hzg_wider<T, Extra>::type;
++   using CW = hzg_complex_t<W>;
++   const CW sw(W(s.real()), W(s.imag())), aw(W(a.real()), W(a.imag()));
++   const CW epsw = eps ? CW(W(eps->real()), W(eps->imag())) : CW();
++   const hzg_result<W> rw = hzg_zeta<W>(sw, aw, eps ? &epsw : nullptr, tol);
++   if (rw.status != 0)
++   {
++      return false;
++   }
++   r.value = hzg_complex_t<T>(static_cast<T>(rw.value.real()), static_cast<T>(rw.value.imag()));
++   r.kappa = rw.kappa;
++   r.error = rw.error + 0.55 * static_cast<double>(std::numeric_limits<T>::epsilon());
++   r.status = 0;
++   r.terms = rw.terms;
++   return true;
++}
++
++template <class T>
++hzg_result<T> hzg_zeta_guarded(const hzg_complex_t<T>& s, const hzg_complex_t<T>& a, const hzg_complex_t<T>* eps, double tol)
++{
++   hzg_result<T> r = hzg_zeta<T>(s, a, eps, tol);
++   if constexpr (hzg_wider<T, 24>::value)
++   {
++      const double unit = static_cast<double>(std::numeric_limits<T>::epsilon());
++      if ((r.status == 0 || r.status == 3) && std::isfinite(r.kappa) && std::isfinite(r.error) && r.error > 100 * unit)
++      {
++         const double digits = std::ceil(std::log10(r.error / unit)) + 3.0;
++         if (digits <= 24.0 && hzg_try_wider<T, 24>(s, a, eps, tol, r))
++         {
++            return r;
++         }
++         hzg_try_wider<T, 64>(s, a, eps, tol, r);
++      }
++   }
++   return r;
++}
++
+ template <class RealType, class Policy>
+ detail::hzg_complex_t<RealType> hzg_finish(const hzg_result<RealType>& r, const char* function, const RealType& s, const Policy& pol)
+ {
+@@ -623,12 +701,12 @@ T hurwitz_zeta(const T& s, const T& a, const Policy& pol)
+    if constexpr (tools::is_complex_type<T>::value)
+    {
+       using Real = tools::detail::real_from_complex_t<T>;
+-      return detail::hzg_finish<Real>(detail::hzg_zeta<Real>(s, a, nullptr, detail::hzg_default_tolerance<Real>()), function, Real(s.real()), pol);
++      return detail::hzg_finish<Real>(detail::hzg_zeta_guarded<Real>(s, a, nullptr, detail::hzg_default_tolerance<Real>()), function, Real(s.real()), pol);
+    }
+    else
+    {
+       using C = detail::hzg_complex_t<T>;
+-      return detail::hzg_finish<T>(detail::hzg_zeta<T>(C(s, T(0)), C(a, T(0)), nullptr, detail::hzg_default_tolerance<T>()), function, s, pol).real();
++      return detail::hzg_finish<T>(detail::hzg_zeta_guarded<T>(C(s, T(0)), C(a, T(0)), nullptr, detail::hzg_default_tolerance<T>()), function, s, pol).real();
+    }
+ }
+ 
+@@ -645,7 +723,7 @@ Complex hurwitz_zeta_1p(const Complex& eps, const Complex& a, const Policy& pol)
+ {
+    constexpr const char* function = "boost::math::hurwitz_zeta_1p<%1%>(%1%, %1%)";
+    using Real = tools::detail::real_from_complex_t<Complex>;
+-   return detail::hzg_finish<Real>(detail::hzg_zeta<Real>(Complex(Real(1) + eps), a, &eps, detail::hzg_default_tolerance<Real>()), function, Real(1 + eps.real()), pol);
++   return detail::hzg_finish<Real>(detail::hzg_zeta_guarded<Real>(Complex(Real(1) + eps), a, &eps, detail::hzg_default_tolerance<Real>()), function, Real(1 + eps.real()), pol);
+ }
+ 
+ BOOST_MATH_EXPORT template <class Complex>
+diff --git a/test/test_hurwitz_zeta.cpp b/test/test_hurwitz_zeta.cpp
+index 7ae7ce180..95267ee67 100644
+--- a/test/test_hurwitz_zeta.cpp
++++ b/test/test_hurwitz_zeta.cpp
+@@ -391,6 +391,31 @@ void test_plain_complex_infinities()
+    CHECK_EQUAL(log(P(0.0, 0.0)).re, -inf);
+ }
+ 
++// Complex s and a with a negative Re s, 100 digits: the terms of the Euler-Maclaurin formula grow like N^(1 - Re s) and cancel (the cancellation index is
++// 1e10 to 1e14 here), so that a computation at the digits of the type loses 11 to 15 of them. The function works with guard digits where the type has a wider one
++// (cpp_bin_float and cpp_dec_float), and returns the digits of the type. The six points are those of boostorg/math#1757 (a comment of ckormanyos), with the values
++// of a computer algebra system for the rational s and a, which Arb at 700 bits confirms to 1e-102.
++void test_complex_negative_re_s_100_digits()
++{
++   using R = boost::multiprecision::cpp_bin_float_100;
++   using CR = boost::multiprecision::cpp_complex_100;
++   struct row { const char* s_re; const char* s_im; const char* a_re; const char* a_im; const char* z_re; const char* z_im; };
++   static const row data[] = {
++      {"-6.84067103067275249547409296489549427833768870390815640155451728328338316239827722521550984345348717377e+00", "-5.20911628778508718184940856827861025466655658191332856498625952218882361867942479627990035637469567248e-01", "5.96996076498431926086295771996581709672068703478061698488114135641729978725052982379491663837602182934e-01", "9.47341713453982484330807237896361690945541380292560608438481065337553366313781775145603507028821735130e-01", "-2.01759387425415180924237166625362508055332116636150246898161311601908901020618298730390528077523502387e-01", "1.38312722542323520355511596531293459299867119917378405622949346971632103776937534913349957932787891050e-01"},
++      {"-4.27490447211713942311539270635465043415488568647467081125304750665934954651674282525193227632055152436e+00", "-1.52840278719832894813291657156442115006055123243662876171404959965610746334719395536409678432356104923e+00", "9.00122809515538293173328493353928283850878346314466797552959218624980763992467768747679337740992410109e-01", "9.78720537615059783879859963059125990164114624947547093988569864181913749435464476881294004818441126898e-01", "-4.50206156689078902599645479993202594462083951241003985095548395095392034157798041997359568980933075586e-02", "-2.59959420699515871080925784990792848453770540523306107807232704507723671957688042157264812692468815093e-02"},
++      {"-6.16271061647981644026211718037532614511207947365603172867051234763600051368517804392846651505075876049e+00", "1.70564251955048740725615492535115303493111163945395497364818597984233205752733284699713188781954995588e+00", "1.32457292152706867287348816820567501264703916060362170303137587660355034749917624451007389109646571538e-01", "-1.83381546365711732090108610340498102700128346583741430527936766366657984596301217109336498085495537325e+00", "-5.27572851158535245433569244068678991013190393779864349620260924797707822683170084280018953872032223786e-01", "8.30316826047202881241879037186668277599767652377185319711887467484310601332779856692339882742263729522e-01"},
++      {"-4.96083717376171324876534251145916130518112975631457032684736406323323340708031593994250575861573093096e+00", "-2.04109764520112009951800962896254420261537076209760382113802677674577857249635603675477778661559904674e+00", "1.14431516509288580093846256439613614500030511478419091679011708780696842108756283107289872617018655128e+00", "2.44016404765019538535974234080339886714502510632468621411906810738849997116947705350968976920372357639e-01", "-5.27288744617221654293100649069163267011224574293420385132321395968661082013674422982916817970961805085e-03", "-4.70589747976126298118346241206593350799969635612844654315003992477914128971546970867112304312325085991e-03"},
++      {"-7.58360307912331591291759103748644996937948089246328122722778842865544762992370014978843257356663918477e+00", "-1.03977121996015726032879028046839535392985600037191263612054484826061692811506021495405038525877182856e+00", "1.14913668495242508253387550093473611329339918292682317211433206927096845893659156039902308571694602736e+00", "-1.19005171449050301390628096730985131644080525358315935126656574997945104119629951443888423933212070637e+00", "1.37546246441878344777233230201443837343210691178688209630027153827311343396521485284853341081022158902e+01", "-5.02559817994603556536419929822134825786559830551505703428370731558061648729947993540196682348254161957e+00"},
++      {"-5.71313608596376500490042948562462716513497095337645639898807523705761512873587402077928944620118214251e+00", "-1.01414796005344579008798842577808933814821501219225800417086359606488524090584277946269581410037529726e+00", "1.00591849491831151441497383877078670435506490663169117131896149773217210063273634048793068870706641419e+00", "6.79705724201363137361590934021545073593601811463440539145869553364461803323231927926346531795582868607e-01", "-1.67970826341184918022412492486378214809700734305385102295950666312889992147026739765343575945248818613e-03", "-3.25392730154384627662604637065141982898896251920601188895293602404201086068413600208493179204324598202e-02"},
++   };
++   for (const row& d : data)
++   {
++      const CR s(R(d.s_re), R(d.s_im)), a(R(d.a_re), R(d.a_im)), ref(R(d.z_re), R(d.z_im));
++      const CR z = hurwitz_zeta(s, a);
++      CHECK_LE(static_cast<double>(abs(z - ref) / abs(ref)), 1e-96);
++   }
++}
++
+ int main()
+ {
+    test_functional_equation();
+@@ -410,5 +435,6 @@ int main()
+    test_mp_table<long double>("LONG DOUBLE", hz_mp_data, 9);
+    test_mp_table<boost::multiprecision::cpp_bin_float_50>("CPP_BIN_FLOAT_50", hz_mp_data, 9);
+    test_mp_table<boost::multiprecision::cpp_bin_float_100>("CPP_BIN_FLOAT_100", hz_mp_data, 9);
++   test_complex_negative_re_s_100_digits();
+    return boost::math::test::report_errors();
+ }
