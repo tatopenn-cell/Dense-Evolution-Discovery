@@ -31,7 +31,7 @@
 \begin{tabular}{@{}lp{11.5cm}@{}}
 \toprule
 Document number: & D\,????\,R0 (draft; the number is to be assigned) \\
-Date: & 2026-12-23 \\
+Date: & 2026-12-24 \\
 Project: & ISO/IEC 14882 Programming Languages --- \cpp, ISO/IEC JTC1/SC22/WG21 \\
 Audience: & LEWG \\
 Target: & \cpp29 \\
@@ -140,6 +140,15 @@ The new functions have no C counterpart. Boost.Math reports the error through a 
 \code{assoc\_laguerre} in [sf.cmath.assoc.laguerre] (``the effect \dots{} is implementation-defined if $n\ge128$''); (c) an exception.
 The draft wording below uses~(a) for the points where the function is not defined, and~(b) for a box of arguments that an implementation
 may refuse. This is question~4.
+
+\subsection{constexpr}
+
+In the working draft of 2026-12-24 the synopsis [cmath.syn] declares the functions of the C library \code{constexpr} (for example
+\code{tgamma} and \code{lgamma}), and does not declare the mathematical special functions of [sf.cmath] (\code{riemann\_zeta},
+\code{assoc\_laguerre}, \code{expint}, \code{hermite}, \code{comp\_ellint\_1} and the others) \code{constexpr}; the synopsis of
+\code{<complex>} has 53 \code{constexpr} declarations, for the operations and the transcendental functions. The new functions are proposed
+without \code{constexpr}, on the precedent of [sf.cmath]. The implementation of Boost.Math could not satisfy it as it is: it keeps tables
+and, for the contour integral, the nodes of the quadrature in static storage per thread. This is question~8.
 
 \subsection{Accuracy}
 
@@ -255,11 +264,12 @@ reach its accuracy?
 \item Should the standard state an accuracy, or none, as for [sf.cmath]?
 \item Names: \code{hurwitz\_zeta}, \code{lerch\_phi}, \code{polylog}; the alternative \code{lerch\_transcendent}.
 \item Should the polylogarithm of a real order and a real argument be proposed separately?
+\item Should the new functions be \code{constexpr}? The special functions of [sf.cmath] are not, and the proposal follows them.
 \end{enumerate}
 
 \section{Draft wording}
 
-The wording is relative to the working draft of 2026-12-23 (\url{https://eel.is/c++draft/}); it follows the style of
+The wording is relative to the working draft of 2026-12-24 (\url{https://eel.is/c++draft/}); it follows the style of
 [sf.cmath.riemann.zeta] and [complex.transcendentals]. It is a draft, to be checked before any submission.
 
 \textbf{Header \code{<complex>} synopsis.} Add, in the namespace \code{std}, after the declarations of [complex.transcendentals]:
