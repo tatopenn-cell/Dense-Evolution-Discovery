@@ -1,0 +1,25 @@
+hz_formula_s_plane.svg
+develop: 10800 pixels (2700 probes): ok=10800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=10255 over_envelope=2522
+  Worst ulps:          -6.466e+15 at (-29.887499999999999, 0.5)
+  Worst ulps/envelope: -5180 at (-29.212499999999999, 1.5)
+this branch: 10800 pixels (2700 probes): ok=10800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=10442 over_envelope=6689
+  Worst ulps:          -6.466e+15 at (-29.887499999999999, 0.5)
+  Worst ulps/envelope: -6.816e+04 at (-6.9375, 43.5)
+
+hz_formula_large_im.svg
+develop: 10800 pixels (2700 probes): ok=7271 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=3529 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=7195 over_envelope=3990
+  Green (NaN or domain error): first at (-29.908333333333335, 375.77777777777777); x in [-29.908333333333335, -8.0916666666666668], y in [-375.77777777777777, 375.77777777777777]
+  Worst ulps:          1.227e+06 at (-28.258333333333333, 333.55555555555554)
+  Worst ulps/envelope: 4.378e+04 at (-9.5583333333333336, 181.55555555555554)
+this branch: 10800 pixels (2700 probes): ok=10800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=10776 over_envelope=9102
+  Worst ulps:          -1899 at (-10.291666666666666, 358.88888888888891)
+  Worst ulps/envelope: -72.46 at (-10.291666666666666, 358.88888888888891)
+
+hz_formula_a_plane.svg
+develop: 10800 pixels (2700 probes): ok=10800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=10626 over_envelope=2816
+  Worst ulps:          218.7 at (-18.508699003846491, 6.2802066024406109)
+  Worst ulps/envelope: -20.66 at (-3.1894931751382787, 16.070803826995501)
+this branch: 10800 pixels (2700 probes): ok=10800 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=0 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=10672 over_envelope=3448
+  Worst ulps:          -1233 at (-18.508699003846491, 6.2802066024406109)
+  Worst ulps/envelope: -20.66 at (-3.1894931751382787, 16.070803826995501)
+
