@@ -2,7 +2,7 @@
 
 The Bernoulli numbers of Boost.Math are computed all at once, B_2 up to B_2n, from the tangent numbers, and kept in a cache. In January 2020 C. Kormanyos asked, in the wish list of [boostorg/math#303](https://github.com/boostorg/math/issues/303#issuecomment-573814617), whether the progress in the literature on Bernoulli numbers could "save memory and/or time compared with extracting Bn from tangent numbers". This page is a first, small experiment on that question: one B_2m, exact, from its residues modulo many primes, written in plain Python, against the tangent-number recurrence written in exact Python integers. Both give exactly the same fraction, checked against sympy for 44 values of m up to 250.
 
-On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. The question of #303 stays open until there is a C++ version of the congruence method.
+On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. A C++ version exists now (section "C++ against Boost.Math"): it uses less memory than Boost.Math from n of about 1000, 7 times less at n = 4000, and is 12 to 45 times slower.
 
 ## Step 1: the denominator
 
@@ -44,276 +44,7 @@ print(len(str(abs(n))), d, primes)
 
 For m = 500 it takes 530 primes and returns a numerator of 1,779 digits.
 
-A standalone C++17 prototype using 64/128-bit modular arithmetic (`bernoulli_crt_64.cpp`, compiled with `g++ -O3`) was subsequently tested on the same four indices (exact match with `sympy.bernoulli(2*m)`):
-
-- $m = 100$ ($B_{200}$, 222 digits): **4.73 ms** (91 primes)
-- $m = 250$ ($B_{500}$, 743 digits): **40.15 ms** (246 primes)
-- $m = 500$ ($B_{1000}$, 1,779 digits): **208.29 ms** (523 primes)
-- $m = 1000$ ($B_{2000}$, 4,152 digits): **1,065.30 ms** (1,104 primes)
-
-This reduces the runtime by roughly 85x–120x compared to the plain Python prototype while keeping the same low memory footprint, though for fixed-precision floating-point evaluation (50–100 digits) Boost.Math's cached tangent recurrence remains faster.
-in colab_ 
-```python
-%%bash
-set -e
-
-cat << 'EOF' > bernoulli_crt_64.cpp
-// Copyright Salvatore Pennacchio 2026.
-// Use, modification and distribution are subject to the
-// Boost Software License, Version 1.0. (See accompanying file
-// LICENSE_1_0.txt or copy at http://boost.org)
-
-// Exact single Bernoulli number B_{2m} = N / D via Von Staudt-Clausen,
-// Voronoi's congruence modulo primes p > 2m + 1, and incremental Chinese
-// Remainder Theorem (Garner's algorithm) in 64/128-bit hardware arithmetic.
-
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <cstdint>
-#include <iomanip>
-#include <iostream>
-#include <string>
-#include <vector>
-
-using u64 = uint64_t;
-using u128 = __uint128_t;
-
-inline u64 mul_mod(u64 a, u64 b, u64 m)
-{
-   return static_cast<u64>((static_cast<u128>(a) * b) % m);
-}
-
-u64 pow_mod(u64 base, u64 exp, u64 mod)
-{
-   u64 res = 1;
-   base %= mod;
-   while (exp > 0)
-   {
-      if (exp & 1)
-         res = mul_mod(res, base, mod);
-      base = mul_mod(base, base, mod);
-      exp >>= 1;
-   }
-   return res;
-}
-
-u64 inv_mod(u64 a, u64 p)
-{
-   return pow_mod(a, p - 2, p); // p is prime
-}
-
-bool is_prime(u64 n)
-{
-   if (n < 2)
-      return false;
-   if (n % 2 == 0)
-      return n == 2;
-   for (u64 d = 3; d * d <= n; d += 2)
-   {
-      if (n % d == 0)
-         return false;
-   }
-   return true;
-}
-
-// Step 1: Exact denominator D from the Von Staudt-Clausen theorem
-u64 von_staudt_clausen_den(u64 m)
-{
-   const u64 two_m = 2 * m;
-   u64 D = 1;
-   for (u64 d = 1; d <= two_m; ++d)
-   {
-      if (two_m % d == 0 && is_prime(d + 1))
-      {
-         D *= (d + 1);
-      }
-   }
-   return D;
-}
-
-// Step 2: Signed numerator N mod p via Voronoi's congruence
-// (b^(2m) - 1) N = 2m * b^(2m - 1) * D * sum_{k=1}^{p-1} k^(2m - 1) floor(k * b / p) (mod p)
-u64 bernoulli_num_mod_p_voronoi(u64 m, u64 p, u64 D_mod_p)
-{
-   const u64 two_m = 2 * m;
-   const u64 exp = two_m - 1;
-
-   // Smallest b >= 2 coprime to p such that b^(2m) != 1 (mod p)
-   u64 b = 2;
-   u64 b_2m_minus_1 = 0;
-   while (true)
-   {
-      if (b % p != 0)
-      {
-         const u64 b2m = pow_mod(b, two_m, p);
-         if (b2m != 1)
-         {
-            b_2m_minus_1 = (b2m > 1) ? (b2m - 1) : (p - 1);
-            break;
-         }
-      }
-      ++b;
-   }
-
-   u64 sum = 0;
-   for (u64 k = 1; k < p; ++k)
-   {
-      const u64 q = (k * b) / p;
-      if (q > 0)
-      {
-         const u64 kp = pow_mod(k, exp, p);
-         sum = (sum + mul_mod(kp, q % p, p)) % p;
-      }
-   }
-
-   const u64 b_2m_1 = pow_mod(b, exp, p);
-   u64 rhs = mul_mod(two_m % p, b_2m_1, p);
-   rhs = mul_mod(rhs, D_mod_p, p);
-   rhs = mul_mod(rhs, sum, p);
-
-   return mul_mod(rhs, inv_mod(b_2m_minus_1, p), p);
-}
-
-// Minimal little-endian base-2^64 big integer for the final CRT reconstruction
-struct BigInt
-{
-   std::vector<u64> d;
-   explicit BigInt(u64 v = 0)
-   {
-      if (v)
-         d.push_back(v);
-   }
-
-   void mul_add(u64 mul, u64 add)
-   {
-      u128 carry = add;
-      for (size_t i = 0; i < d.size(); ++i)
-      {
-         const u128 cur = static_cast<u128>(d[i]) * mul + carry;
-         d[i] = static_cast<u64>(cur);
-         carry = cur >> 64;
-      }
-      if (carry > 0)
-         d.push_back(static_cast<u64>(carry));
-   }
-
-   u64 mod_u64(u64 m) const
-   {
-      u128 rem = 0;
-      for (size_t i = d.size(); i > 0; --i)
-      {
-         rem = ((rem << 64) | d[i - 1]) % m;
-      }
-      return static_cast<u64>(rem);
-   }
-
-   std::string to_dec() const
-   {
-      if (d.empty())
-         return "0";
-      BigInt tmp = *this;
-      std::string s;
-      while (!tmp.d.empty())
-      {
-         u128 rem = 0;
-         for (size_t i = tmp.d.size(); i > 0; --i)
-         {
-            const u128 cur = (rem << 64) | tmp.d[i - 1];
-            tmp.d[i - 1] = static_cast<u64>(cur / 1000000000ULL);
-            rem = cur % 1000000000ULL;
-         }
-         while (!tmp.d.empty() && tmp.d.back() == 0)
-            tmp.d.pop_back();
-         std::string chunk = std::to_string(static_cast<u64>(rem));
-         if (!tmp.d.empty())
-            chunk = std::string(9 - chunk.size(), '0') + chunk;
-         s = chunk + s;
-      }
-      return s;
-   }
-};
-
-// Step 3: Exact reconstruction of |N| via incremental CRT (Garner's algorithm)
-void compute_bernoulli_crt(u64 m)
-{
-   constexpr double pi = 3.14159265358979323846;
-   const auto t0 = std::chrono::high_resolution_clock::now();
-
-   const u64 D = von_staudt_clausen_den(m);
-
-   // Bit-length upper bound: log2(2 * (2m)! / (2*pi)^(2m) * D * e^2) + 64
-   const double two_m = 2.0 * m;
-   const double log2_bound = (std::lgamma(two_m + 1.0) - two_m * std::log(2.0 * pi) + std::log(static_cast<double>(D)) + 2.0) / std::log(2.0) + 64.0;
-
-   BigInt N_acc(0);
-   BigInt M_prod(1);
-   double acc_bits = 0.0;
-   u64 p = 2 * m + 2;
-   if (p % 2 == 0)
-      ++p;
-   size_t prime_count = 0;
-
-   while (acc_bits < log2_bound)
-   {
-      if (is_prime(p))
-      {
-         u64 n_mod_p = bernoulli_num_mod_p_voronoi(m, p, D % p);
-         // B_{2m} < 0 for even m >= 2, so |N| = -N (mod p)
-         if (m % 2 == 0 && n_mod_p != 0)
-            n_mod_p = p - n_mod_p;
-
-         const u64 cur_mod = N_acc.mod_u64(p);
-         const u64 diff = (n_mod_p >= cur_mod) ? (n_mod_p - cur_mod) : (p - cur_mod + n_mod_p);
-         const u64 m_inv = inv_mod(M_prod.mod_u64(p), p);
-         const u64 k_step = mul_mod(diff, m_inv, p);
-
-         u128 carry = 0;
-         const size_t max_sz = (std::max)(N_acc.d.size(), M_prod.d.size());
-         N_acc.d.resize(max_sz, 0);
-         for (size_t i = 0; i < max_sz; ++i)
-         {
-            const u128 mp_val = (i < M_prod.d.size()) ? M_prod.d[i] : 0;
-            const u128 cur = static_cast<u128>(N_acc.d[i]) + mp_val * k_step + carry;
-            N_acc.d[i] = static_cast<u64>(cur);
-            carry = cur >> 64;
-         }
-         if (carry > 0)
-            N_acc.d.push_back(static_cast<u64>(carry));
-
-         M_prod.mul_add(p, 0);
-         acc_bits += std::log2(static_cast<double>(p));
-         ++prime_count;
-      }
-      p += 2;
-   }
-
-   const auto t1 = std::chrono::high_resolution_clock::now();
-   const double elapsed_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-
-   const std::string num_str = N_acc.to_dec();
-   std::cout << "m=" << m
-             << "  time=" << std::fixed << std::setprecision(2) << elapsed_ms << " ms"
-             << "  primes=" << prime_count
-             << "  digits=" << num_str.size()
-             << "  D=" << D << "\n";
-}
-
-int main()
-{
-   for (u64 m : {100ULL, 250ULL, 500ULL, 1000ULL})
-   {
-      compute_bernoulli_crt(m);
-   }
-   return 0;
-}
-EOF
-
-g++ -O3 -std=c++17 bernoulli_crt_64.cpp -o bernoulli_crt_64
-./bernoulli_crt_64
-
-```
-
+The same three steps in C++17 with 64/128-bit modular arithmetic and a small big-integer for the final reconstruction (Garner's algorithm), with no external library, are in `scripts/bernoulli_crt/bernoulli_crt_64.cpp`. It prints `RESULT m |N| D` with `--print`, and `check_crt64.py` compares them with `sympy.bernoulli(2 m)` (numerator, denominator and the sign rule, 47 values of m: 1 to 40, 50, 77, 100, 137, 250, 333 and 500): no difference. The comparison with Boost.Math, on the same machine, is in the section "C++ against Boost.Math".
 
 ## Step 4: the tangent numbers, for reference
 
@@ -361,16 +92,30 @@ These numbers cannot be set beside the table above:
 - **What is counted is not the same.** `tracemalloc` counts allocations of Python objects; the working set counts everything the process touched, the program and the libraries included.
 - **Boost.Math computes and keeps all of B_2 to B_2n** (the cache `bernoulli_numbers_cache` holds the vectors `bn`, `tn` and `m_intermediates`, each of about n values of the type, 64 or 80 bytes each here), while the congruence computes one number.
 
+## C++ against Boost.Math
+
+`bernoulli_crt_64 --mem m` (the congruence method with the CRT, exact B_2m) and `boost_bernoulli_b2n n 50` (`boost::math::bernoulli_b2n<cpp_bin_float_50>(n)`, develop `1757ade34`), m = n, clang at -O3 and -O2 (zig c++, MinGW), one value per process, median of three runs up to n = 1000 and one run beyond. The time is of one call; the memory is the growth of the peak working set of the process, which is coarse (pages) and includes about 170 KB that the first call of anything touches.
+
+| m = n | Congruence + CRT, time | Growth of the peak working set | Boost.Math, time | Growth of the peak working set | Time, congruence / Boost | Memory, Boost / congruence |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 9.1 ms | 168 KB | 0.8 ms | 124 KB | 12.0 | 0.7 |
+| 250 | 70.4 ms | 172 KB | 4.2 ms | 148 KB | 16.7 | 0.9 |
+| 500 | 359.7 ms | 172 KB | 16.8 ms | 196 KB | 21.4 | 1.1 |
+| 1000 | 1,846.6 ms | 188 KB | 66.7 ms | 292 KB | 27.7 | 1.6 |
+| 2000 | 9,304 ms | 208 KB | 258.7 ms | 564 KB | 36.0 | 2.7 |
+| 4000 | 46,224 ms | 260 KB | 1,025.7 ms | 1,824 KB | 45.1 | 7.0 |
+
+The outputs are not the same (the exact fraction, with 21,387 digits of the numerator at m = 4000, against 50 digits) and Boost.Math keeps all of B_2 to B_2n. The times on this machine are about 1.7 times those of the Colab run quoted before for the same code (4.7, 40, 208 and 1,065 ms). The raw lines are in `scripts/bernoulli_crt/results_cpp.txt`.
+
 ## For #303
 
-In exact integers, a single $B_{2m}$ can be computed with significantly less peak memory than the tangent triangle needs (up to 32.9x less at $m = 1000$). Moving the congruence and CRT steps to 64/128-bit modular arithmetic in C++ (`bernoulli_crt_64.cpp`, shown in Step 3) brings the exact computation down from 128.04 s in Python to 1.07 s at $m = 1000$ (4.73 ms at $m = 100$), without any external multiprecision library. For fixed-precision floating-point evaluation (50–100 digits), Boost.Math's cached tangent recurrence remains faster, while the multimodular approach offers a low-memory path when a single high-index exact value is needed.
-
+In exact integers, a single B_2m can be computed with much less peak memory than the tangent triangle needs (up to 32.9 times less at m = 1000, in Python). In C++ (`bernoulli_crt_64.cpp`, no external library) the exact value of one B_2m against `boost::math::bernoulli_b2n<cpp_bin_float_50>` of the same index: Boost.Math is 12 times faster at n = 100 and 45 times faster at n = 4000, and the congruence method uses less memory from n of about 1000 (1.6 times less at n = 1000, 2.7 times at 2000, 7.0 times at 4000). So for fixed-precision values Boost.Math's cached tangent recurrence is the right method; the multimodular method would only matter for a single high-index value, exact, where memory is the limit and time is not.
 
 ## Details
 
 ### Limits
 
-- Python only, one machine. The congruence method at m = 500 took 25.7 s in a first run and 24.5 s in the run of the table; the times of one run vary, and only the ratios are meant to be read.
+- Python for the tables above, C++ for the last section; one machine. The congruence method at m = 500 took 25.7 s in a first run and 24.5 s in the run of the table; the times of one run vary, and only the ratios are meant to be read.
 - The congruence method here is the plain one: every prime costs a loop of p - 1 modular powers. Whether there is a faster way of computing the residues, and what it would gain in this setting, was not looked at.
 - The memory of the congruence method does not stay constant: it holds the product of the primes and a sum of that size, about 6,000 bits at m = 500; it grows from 5.2 to 55.6 KB between m = 100 and m = 1000.
 - The comparison is with exact integers on both sides on purpose: that is the only comparison in which the two methods give the same answer. It says nothing on Boost.Math, which is the reason of the section on Boost.Math itself.
@@ -381,4 +126,4 @@ This experiment grew out of looking at modular projections before decimal carry 
 
 ### Files
 
-`scripts/bernoulli_crt/`: `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
+`scripts/bernoulli_crt/`: `bernoulli_crt_64.cpp` (the C++ version; `--print`, `--mem`), `check_crt64.py` (against sympy), `results_cpp.txt`, `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.

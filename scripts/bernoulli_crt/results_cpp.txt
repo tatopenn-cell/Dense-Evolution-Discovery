@@ -1,0 +1,31 @@
+# C++ prototype (bernoulli_crt_64 --mem m) and boost::math::bernoulli_b2n<cpp_bin_float_50> (boost_bernoulli_b2n n 50), one process per line, this PC, clang (zig c++), 2026-12-24
+# check_crt64.py against sympy: checked 47 values of m; mismatches: 0
+
+CRT 100 m=100  time=7.90 ms  primes=91  digits=222  D=1366530  peak working set grew by 168 KB  
+CRT 100 m=100  time=9.21 ms  primes=91  digits=222  D=1366530  peak working set grew by 168 KB  
+CRT 100 m=100  time=9.14 ms  primes=91  digits=222  D=1366530  peak working set grew by 168 KB  
+CRT 250 m=250  time=70.09 ms  primes=246  digits=743  D=8365830  peak working set grew by 172 KB  
+CRT 250 m=250  time=70.41 ms  primes=246  digits=743  D=8365830  peak working set grew by 172 KB  
+CRT 250 m=250  time=72.96 ms  primes=246  digits=743  D=8365830  peak working set grew by 172 KB  
+CRT 500 m=500  time=358.10 ms  primes=523  digits=1779  D=342999030  peak working set grew by 172 KB  
+CRT 500 m=500  time=361.88 ms  primes=523  digits=1779  D=342999030  peak working set grew by 172 KB  
+CRT 500 m=500  time=359.70 ms  primes=523  digits=1779  D=342999030  peak working set grew by 172 KB  
+CRT 1000 m=1000  time=1852.88 ms  primes=1104  digits=4152  D=2338224387510  peak working set grew by 188 KB  
+CRT 1000 m=1000  time=1842.09 ms  primes=1104  digits=4152  D=2338224387510  peak working set grew by 188 KB  
+CRT 1000 m=1000  time=1846.63 ms  primes=1104  digits=4152  D=2338224387510  peak working set grew by 188 KB  
+BOOST 100 cpp_bin_float_50   sizeof(T)= 64  B_200 = -3.647077264519e+215   time 0.77 ms   peak working set grew by 124 KB
+BOOST 100 cpp_bin_float_50   sizeof(T)= 64  B_200 = -3.647077264519e+215   time 0.76 ms   peak working set grew by 124 KB
+BOOST 100 cpp_bin_float_50   sizeof(T)= 64  B_200 = -3.647077264519e+215   time 0.76 ms   peak working set grew by 124 KB
+BOOST 250 cpp_bin_float_50   sizeof(T)= 64  B_500 = -1.983829535213e+735   time 4.22 ms   peak working set grew by 148 KB
+BOOST 250 cpp_bin_float_50   sizeof(T)= 64  B_500 = -1.983829535213e+735   time 4.36 ms   peak working set grew by 148 KB
+BOOST 250 cpp_bin_float_50   sizeof(T)= 64  B_500 = -1.983829535213e+735   time 4.14 ms   peak working set grew by 148 KB
+BOOST 500 cpp_bin_float_50   sizeof(T)= 64  B_1000 = -5.318704469416e+1769   time 16.72 ms   peak working set grew by 196 KB
+BOOST 500 cpp_bin_float_50   sizeof(T)= 64  B_1000 = -5.318704469416e+1769   time 16.77 ms   peak working set grew by 196 KB
+BOOST 500 cpp_bin_float_50   sizeof(T)= 64  B_1000 = -5.318704469416e+1769   time 18.32 ms   peak working set grew by 196 KB
+BOOST 1000 cpp_bin_float_50   sizeof(T)= 64  B_2000 = -2.896968870551e+4139   time 68.07 ms   peak working set grew by 292 KB
+BOOST 1000 cpp_bin_float_50   sizeof(T)= 64  B_2000 = -2.896968870551e+4139   time 66.03 ms   peak working set grew by 292 KB
+BOOST 1000 cpp_bin_float_50   sizeof(T)= 64  B_2000 = -2.896968870551e+4139   time 66.68 ms   peak working set grew by 292 KB
+CRT 2000 m=2000  time=9304.17 ms  primes=2312  digits=9497  D=9355235774427510  peak working set grew by 208 KB
+BOOST 2000 cpp_bin_float_50   sizeof(T)= 64  B_4000 = -6.977875873370e+9480   time 258.68 ms   peak working set grew by 564 KB
+CRT 4000 m=4000  time=46224.28 ms  primes=4809  digits=21387  D=14977732474858443510  peak working set grew by 260 KB
+BOOST 4000 cpp_bin_float_50   sizeof(T)= 64  B_8000 = -3.773664548056e+21367   time 1025.66 ms   peak working set grew by 1824 KB
