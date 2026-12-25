@@ -1,0 +1,108 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,graphicx,booktabs,float}
+\usepackage[numbers]{natbib}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\setlength{\parskip}{0.5em}\setlength{\parindent}{0pt}
+\sloppy\emergencystretch=3em
+\title{The Lerch transcendent as a sound source: one function for the spectrum, the stereo pair, the band limit and the sustain}
+\author{Salvatore Pennacchio}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A synthesizer is described in which every pitched and percussive source that is read from a wave table comes from one function, the Lerch transcendent $\Phi(z,s,a)=\sum_{k\ge0} z^k (a+k)^{-s}$ with complex $s$ and $a$, taken on a circle $z=re^{i\theta}$. The harmonic $k$ of the sound is the term $k$ of the series, so that the parameters of the function are the controls of the timbre; the real and imaginary parts give the left and right channels; the cutoff is the order at which the series is truncated; and the same terms can shape the held level of a note. On 200 random parameter sets the harmonics of the tables of the running engine differ from $r^k(a+k)^{-s}$ by at most $4.8\times10^{-9}$ of the largest harmonic. Closed-form synthesis with geometric weights is old (Moorer, 1976); in a limited search no earlier use of the Lerch transcendent with complex $s$ and $a$ as a sound source was found. No listening test was made.
+\end{abstract}
+
+\section{What exists}
+
+Moorer \cite{moorer1976} gave closed forms for finite and infinite sums of sinusoids with geometrically decaying amplitudes, such as
+\[ \sin\theta+\sum_{k\ge1}\alpha^k\{\sin(\theta+k\beta)+\sin(\theta-k\beta)\}=\frac{(1-\alpha^2)\sin\theta}{1+\alpha^2-2\alpha\cos\beta},\qquad \alpha<1 \]
+(his equation 4), and pointed out that the number of partials can then be limited exactly. Geometric weights are the case $s=0$ of the series used here. Amplitudes proportional to $k^{-s}$ with small integers $s$ are those of the classical waveforms of additive synthesis. The Riemann zeta function has been made audible \cite{collins2019}.
+
+A web search on 2026-12-25 for the Lerch transcendent, the polylogarithm and the Hurwitz zeta function together with sound synthesis, wave tables and software synthesizers found no other work using $\Phi(z,s,a)$ as a sound source; the only results were the project described here and pages about it. The search was short, in English, and did not cover patents, books or hardware systematically. It supports ``not found'', not ``new''.
+
+\section{The source}
+
+Let $z=re^{i\theta}$ with $0<r<1$, and remove the constant term. Then
+\[ x(\theta)=\Phi(re^{i\theta},s,a)-a^{-s}=\sum_{k\ge1} r^k (a+k)^{-s} e^{ik\theta}, \]
+a periodic signal whose harmonic $k$ is one term of the series. With $s=\sigma+i\tau$,
+\[ \bigl|r^k(a+k)^{-s}\bigr| = r^k\,|a+k|^{-\sigma}\,e^{\tau\arg(a+k)},\qquad \arg = k\theta-\tau\ln|a+k|-\sigma\arg(a+k). \]
+The parameters separate as follows.
+\begin{itemize}
+\item $r$ is an exponential decay of the harmonics.
+\item $\sigma$ is a power law: $6.02\,\sigma$ dB per octave for large $k$.
+\item $\tau$ disperses the phases as $\ln|a+k|$. It changes the shape of the wave and, for a real $a$, not the amplitude of any harmonic.
+\item $a$ shifts the index, and so changes the low harmonics more than the high ones; an imaginary part of $a$ together with $\tau$ changes the amplitudes through $e^{\tau\arg(a+k)}$.
+\end{itemize}
+The polylogarithm $\mathrm{Li}_s(z)=z\,\Phi(z,s,1)$ is used for one of the voices.
+
+\section{The stereo pair}
+
+The signal $x$ contains only positive frequencies, so it is analytic in the sense of signal processing: $\mathrm{Im}\,x$ is the Hilbert transform of $\mathrm{Re}\,x$. The engine sends $\mathrm{Re}\,x$ to the left channel and $\mathrm{Im}\,x$ to the right. The two channels have the same amplitude spectrum and differ by $90^\circ$ in every harmonic. This holds for the tables as defined in Section 2, not for the coupled tables of Section 5.
+
+\section{The cutoff is the order of truncation}
+
+A table of 1024 samples is a trigonometric polynomial whose coefficients are the terms of the series. A cutoff at the harmonic $K$ is therefore the partial sum of order $K$, with no filter in the signal path. The engine prepares 19 levels with $K_l=\lfloor 512\cdot 2^{-l/2}\rfloor$ and, for each, three windows: $w_k=1-k/(K+1)$ (Fej\'er, a positive kernel), $w_k=1$ (the partial sum, with its Gibbs overshoot) and $w_k=(k/K)^6$ (weight near the edge). One parameter $q\in[0,2]$ moves from the first to the second and then adds the third with gain $4(q-1)$, which makes a peak at the cutoff: the resonance. A voice reads the level whose highest harmonic stays under the cutoff and under the Nyquist frequency, and crossfades when the level changes. The aliasing that the interpolation between the samples of a table can add was not measured.
+
+\section{A coupling to the Riemann zeta function}
+
+For the pad, acid, bass and polylogarithm voices the table is changed by $\zeta_\tau=\zeta(\tfrac12+i\tau)$, computed by the Euler--Maclaurin formula, with $|\zeta_\tau|$ clamped to $[0.02,2.5]$:
+\[ x(\theta)\ \text{from}\ \ \Phi\bigl(re^{i(\theta+0.35\arg\zeta_\tau)},s,a\bigr)\quad\text{multiplied by}\quad e^{\,i\arg(\zeta_\tau)\sin\theta}, \]
+and for the acid and bass table $r$ is replaced by $r\,(0.72+0.28\tanh|\zeta_\tau|)$. The second factor is a phase modulation at the fundamental: it spreads each harmonic over its neighbours by the Bessel coefficients $J_n(\arg\zeta_\tau)$. The mean of the table is then removed and the peak normalised. As $\tau$ moves along the critical line the timbre follows $\arg\zeta$, which jumps at the zeros. This is a design choice; no property of $\zeta$ is claimed for the sound.
+
+\section{The sustain}
+
+An optional mode lets the held level of a note follow the modulus of the terms of the series, with the index replaced by the time $k$ in quarter notes:
+\[ h(k)=S\; r^{k}\,\Bigl|\frac{a+k}{a}\Bigr|^{-\sigma}\Bigl(1-0.15\,\bigl(1-\cos(\tau\ln|(a+k)/a|)\bigr)\Bigr), \]
+where $S$ is the sustain level. The first two factors are a geometric and a power-law decay, those of the spectrum; the last is a pulse of depth at most $0.3$ whose period grows with time. It is evaluated once every 128 samples. The factor $e^{\tau\arg(a+k)}$ of the modulus is left out, and the expression is inspired by the series rather than equal to a term of it. Attack, decay and release are first-order curves, $z^n$ with $z=e^{-1/(\tau_e f_s)}$, where $\tau_e$ is the time constant.
+
+\section{Implementation}
+
+On the circle the series has the same coefficients at every point. For $\theta_j=2\pi j/N$,
+\[ \Phi(re^{i(\theta_j+\delta)},s,a)=\sum_{m<N}\Bigl(\sum_{k\equiv m \ (\mathrm{mod}\ N)} (a+k)^{-s}r^ke^{ik\delta}\Bigr)e^{2\pi imj/N}, \]
+so that one pass over the terms and one FFT of length $N$ give the whole table. It is used for $r\le 0.995$ when the series converges without large cancellation; otherwise the points are computed one by one by the analytic branches of \cite{pennacchio2026}. The engine is C++17 compiled to WebAssembly, the voices run in an AudioWorklet at 48 kHz, and a change of table is crossfaded over 40 ms. Kick, hats (a table on the unit circle, $r=1$, the periodic zeta function, read at six incommensurate pitches), pad, acid, bass and polylogarithm voice all read such tables; the drum voices also use envelopes, a saturation and a high-pass filter, which are ordinary signal processing. Code: \url{https://github.com/tatopenn-cell/Lerch-soundsystem} (version 1.4.0).
+
+\section{Measurement}
+
+The script \texttt{scripts/lerch\_sound/measure.py} runs the released engine in a headless browser, reads its tables and compares their discrete Fourier transform with the series. Parameters: 200 sets drawn with seed 2026, $r\in[0.3,0.98]$, $\sigma\in[0.5,4]$, $\tau\in[-10,10]$, $\mathrm{Re}\,a\in[0.3,4]$, $\mathrm{Im}\,a\in[-1,1]$; uncoupled table; one common real factor (the normalisation) is fitted; the series is folded modulo 1024 as the table is.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+largest difference of a complex harmonic from $r^k(a+k)^{-s}$ & $4.8\times10^{-9}$ \\
+largest bin in the negative half of the spectrum of $L+iR$ & $2.2\times10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both are relative to the largest harmonic. The tables are stored in single precision.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/tables.png}
+\caption{Tables read from the engine. Left: one period of the two channels. Right: the first 64 harmonics and $r^k|(a+k)^{-s}|$. The second row differs from the first mainly in the phases. In the third row the harmonics fall under the precision of the stored table near $10^{-9}$.}
+\end{figure}
+
+\section{Limits}
+
+\begin{itemize}
+\item No listening test and no perceptual measurement: nothing here says that the sound is better than that of another method, or that a listener can tell it apart.
+\item Any periodic waveform can be built by additive synthesis or stored in a wave table. What the function gives is a small set of parameters that move a whole spectrum at once, not sounds that are out of reach otherwise.
+\item The measurement covers the uncoupled table only.
+\item Aliasing, CPU load and latency were not measured.
+\item The reference \cite{collins2019} was not opened; it is cited from the description returned by the search.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{moorer1976} J.~A. Moorer, \emph{The synthesis of complex audio spectra by means of discrete summation formulae}, Stanford University, CCRMA report STAN-M-5; J. Audio Eng. Soc. 24 (1976).
+\bibitem{collins2019} N. Collins, sonification of the Riemann zeta function, International Conference on Auditory Display, 2019.
+\bibitem{pennacchio2026} S. Pennacchio, \emph{The Hurwitz zeta function and the Lerch transcendent for complex arguments in generic C++17, with an estimate of their own error}, 2026, \texttt{papers/hurwitz\_lerch} of the Dense-Evolution-Discovery repository.
+\end{thebibliography}
+
+\end{document}

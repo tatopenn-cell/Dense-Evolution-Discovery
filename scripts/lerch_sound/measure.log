@@ -1,0 +1,3 @@
+200 random (r, s, a), seed 2026, slot 0:
+  largest difference of a complex harmonic from r^k (a+k)^-s, relative to the largest harmonic: 4.79e-09
+  largest bin in the negative half of the spectrum of L + iR, relative to the largest harmonic:   2.20e-08
