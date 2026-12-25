@@ -1,0 +1,145 @@
+//  Copyright Salvatore Pennacchio 2026.
+//  Use, modification and distribution are subject to the
+//  Boost Software License, Version 1.0. (See accompanying file
+//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
+//
+// Ulps heatmaps of |hurwitz_zeta(s, a)| in float with a complex a: develop (the namespace "before", before.cpp) and the branch of boostorg/math#1750
+// side by side on the same scale, with boost/math/tools/ulps_heatmap.hpp. The reference is the Euler-Maclaurin formula in 100 digits, at the
+// arguments rounded to float. Refused points are green. Two maps: s = x + i y, a = 7.03 - 0.001 i; s = x + 30 i, a = y - 0.001 i.
+
+#include <boost/math/special_functions/bernoulli.hpp>
+#include <boost/math/special_functions/hurwitz_zeta.hpp>
+#include <boost/math/tools/ulps_heatmap.hpp>
+#include <boost/multiprecision/cpp_bin_float.hpp>
+#include <boost/multiprecision/cpp_complex.hpp>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+
+float zeta_abs_before(float re_s, float im_s, float re_a, float im_a);
+
+using boost::math::tools::ulps_heatmap;
+using PreciseReal = boost::multiprecision::cpp_bin_float_100;
+using PreciseComplex = boost::multiprecision::cpp_complex_100;
+
+using ignore_all = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>, boost::math::policies::pole_error<boost::math::policies::ignore_error>,
+                                                 boost::math::policies::evaluation_error<boost::math::policies::ignore_error>, boost::math::policies::overflow_error<boost::math::policies::ignore_error>,
+                                                 boost::math::policies::underflow_error<boost::math::policies::ignore_error>>;
+
+// PNG from 8-bit RGB pixels, row-major from the top row; the deflate blocks are stored
+static std::vector<unsigned char> encode_png(std::vector<unsigned char> const& rgb, std::size_t width, std::size_t height)
+{
+   static std::uint32_t table[256];
+   if (table[1] == 0)
+   {
+      for (std::uint32_t n = 0; n < 256; ++n)
+      {
+         std::uint32_t c = n;
+         for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
+         table[n] = c;
+      }
+   }
+   const auto crc = [&](std::vector<unsigned char> const& v, std::size_t from) {
+      std::uint32_t c = 0xffffffffu;
+      for (std::size_t i = from; i < v.size(); ++i) c = table[(c ^ v[i]) & 255u] ^ (c >> 8);
+      return c ^ 0xffffffffu;
+   };
+   const auto put32 = [](std::vector<unsigned char>& v, std::uint32_t x) { for (int s = 24; s >= 0; s -= 8) v.push_back(static_cast<unsigned char>(x >> s)); };
+   const auto chunk = [&](std::vector<unsigned char>& out, const char* type, std::vector<unsigned char> const& data) {
+      put32(out, static_cast<std::uint32_t>(data.size()));
+      const std::size_t start = out.size();
+      for (int i = 0; i < 4; ++i) out.push_back(static_cast<unsigned char>(type[i]));
+      out.insert(out.end(), data.begin(), data.end());
+      put32(out, crc(out, start));
+   };
+   std::vector<unsigned char> raw;
+   for (std::size_t y = 0; y < height; ++y)
+   {
+      raw.push_back(0);
+      raw.insert(raw.end(), rgb.begin() + 3 * width * y, rgb.begin() + 3 * width * (y + 1));
+   }
+   std::vector<unsigned char> z = {0x78, 0x01};
+   for (std::size_t i = 0; i < raw.size(); i += 65535)
+   {
+      const std::size_t n = (std::min)(std::size_t(65535), raw.size() - i);
+      z.push_back(i + n == raw.size() ? 1 : 0);
+      z.push_back(static_cast<unsigned char>(n)); z.push_back(static_cast<unsigned char>(n >> 8));
+      z.push_back(static_cast<unsigned char>(~n)); z.push_back(static_cast<unsigned char>((~n) >> 8));
+      z.insert(z.end(), raw.begin() + i, raw.begin() + i + n);
+   }
+   std::uint32_t a = 1, b = 0;
+   for (unsigned char c : raw) { a = (a + c) % 65521u; b = (b + a) % 65521u; }
+   put32(z, (b << 16) | a);
+   std::vector<unsigned char> out = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}, head;
+   put32(head, static_cast<std::uint32_t>(width)); put32(head, static_cast<std::uint32_t>(height));
+   head.push_back(8); head.push_back(2); head.push_back(0); head.push_back(0); head.push_back(0);
+   chunk(out, "IHDR", head); chunk(out, "IDAT", z); chunk(out, "IEND", {});
+   return out;
+}
+
+// zeta(s, a) for Re a > 0 and s != 1 by the Euler-Maclaurin formula with n terms summed, in the complex type Complex whose real type is Real.
+template <class Complex, class Real>
+Complex hurwitz_reference_t(const Complex& s, const Complex& a, int n, const char* tolerance)
+{
+   Complex sum = 0;
+   for (int k = 0; k < n; ++k)
+   {
+      sum += exp(-s * log(a + Complex(k)));
+   }
+   const Complex w = a + Complex(n);
+   const Complex wms = exp(-s * log(w));
+   sum += w * wms / (s - Complex(1)) + wms / Complex(2);
+   Complex poch = s;
+   Complex wodd = Complex(1) / w;
+   const Complex winv2 = wodd * wodd;
+   Real fact = 1;
+   for (int j = 1; j < 400; ++j)
+   {
+      fact *= Real((2 * j - 1) * (2 * j));
+      const Complex term = boost::math::bernoulli_b2n<Real>(j) / fact * poch * wms * wodd;
+      sum += term;
+      if (abs(term) < Real(tolerance) * abs(sum))
+      {
+         break;
+      }
+      poch *= (s + Complex(2 * j - 1)) * (s + Complex(2 * j));
+      wodd *= winv2;
+   }
+   return sum;
+}
+
+
+static PreciseComplex reference(const PreciseComplex& s, const PreciseComplex& a)
+{
+   return hurwitz_reference_t<PreciseComplex, PreciseReal>(s, a, 70, "1e-90");
+}
+
+static float zeta_abs_after(float re_s, float im_s, float re_a, float im_a)
+{
+   return std::abs(boost::math::hurwitz_zeta(std::complex<float>(re_s, im_s), std::complex<float>(re_a, im_a), ignore_all()));
+}
+
+int main(int argc, char** argv)
+{
+   const std::size_t w = argc > 1 ? std::atoi(argv[1]) : 120, h = argc > 2 ? std::atoi(argv[2]) : 90;
+   const float a_re = 7.03f, a_im = -0.001f;
+   {
+      auto precise = [=](PreciseReal x, PreciseReal y) { return abs(reference(PreciseComplex(x, y), PreciseComplex(PreciseReal(a_re), PreciseReal(a_im)))); };
+      ulps_heatmap<decltype(precise), PreciseReal, float> heat(precise, -36.0f, -20.0f, -45.0f, 45.0f, w, h, false, false, 0, 0.25);
+      heat.add_fn([=](float x, float y) { return zeta_abs_before(x, y, a_re, a_im); }, "develop").add_fn([=](float x, float y) { return zeta_abs_after(x, y, a_re, a_im); }, "this branch");
+      heat.png_encoder(encode_png).log_scale(true).clip(1e6).title("|zeta(s, a)|, a = 7.03 - 0.001i, float").x_label("Re s").y_label("Im s");
+      heat.write_ulps("hz_float_complex_s_plane.svg");
+      std::cout << "hz_float_complex_s_plane\n" << heat.summary() << std::endl;
+   }
+   {
+      auto precise = [=](PreciseReal x, PreciseReal y) { return abs(reference(PreciseComplex(x, PreciseReal(30)), PreciseComplex(y, PreciseReal(a_im)))); };
+      ulps_heatmap<decltype(precise), PreciseReal, float> heat(precise, -36.0f, -20.0f, 1.0f, 8.0f, w, h, false, false, 0, 0.25);
+      heat.add_fn([=](float x, float y) { return zeta_abs_before(x, 30.0f, y, a_im); }, "develop").add_fn([=](float x, float y) { return zeta_abs_after(x, 30.0f, y, a_im); }, "this branch");
+      heat.png_encoder(encode_png).log_scale(true).clip(1e6).title("|zeta(s, a)|, Im s = 30, a = y - 0.001i, float").x_label("Re s").y_label("Re a");
+      heat.write_ulps("hz_float_complex_a_plane.svg");
+      std::cout << "hz_float_complex_a_plane\n" << heat.summary() << std::endl;
+   }
+}

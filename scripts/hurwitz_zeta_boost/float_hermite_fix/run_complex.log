@@ -1,0 +1,24 @@
+develop acc117f
+fix 03f25b3
+guard 0eb1b37
+hz_float_complex_s_plane
+develop: 10800 pixels (2700 probes): ok=3385 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=7415 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=3351 over_envelope=1359
+  Green (NaN or domain error): first at (-35.9333344, 44.5); x in [-35.9333344, -20.0666676], y in [-44.5, 44.5]
+  Worst ulps:          -1.675e+07 at (-29.6506557, -43.2200356)
+  Worst ulps/envelope: -4.355e+05 at (-25.3012505, 44.811161)
+this branch: 10800 pixels (2700 probes): ok=3169 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=7631 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=3135 over_envelope=1143
+  Green (NaN or domain error): first at (-35.9333344, 44.5); x in [-35.9333344, -20.0666676], y in [-44.5, 44.5]
+  Worst ulps:          72.07 at (-20.4666672, 31.5)
+  Worst ulps/envelope: 3.677 at (-20.4666672, 29.5)
+
+hz_float_complex_a_plane
+develop: 10800 pixels (2700 probes): ok=1386 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=9414 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=1339 over_envelope=125
+  Green (NaN or domain error): first at (-35.9333344, 7.96111107); x in [-35.9333344, -20.0666676], y in [1.03888893, 7.96111107]
+  Worst ulps:          -78.07 at (-20.8666668, 6.63888884)
+  Worst ulps/envelope: -2.862 at (-22.2000008, 5.23888874)
+this branch: 10800 pixels (2700 probes): ok=1386 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=9414 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=1339 over_envelope=125
+  Green (NaN or domain error): first at (-35.9333344, 7.96111107); x in [-35.9333344, -20.0666676], y in [1.03888893, 7.96111107]
+  Worst ulps:          -78.07 at (-20.8666668, 6.63888884)
+  Worst ulps/envelope: -2.862 at (-22.2000008, 5.23888874)
+
+
