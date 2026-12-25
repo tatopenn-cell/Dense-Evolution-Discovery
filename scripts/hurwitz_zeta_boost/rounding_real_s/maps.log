@@ -1,0 +1,16 @@
+Padua reference against the direct one at 200 points: largest difference 5.19678e-07 float ulp
+hz_rounding_float.svg
+develop: 540000 pixels (135000 probes): ok=472788 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=67212 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=455874 over_envelope=93572
+  Green (NaN or domain error): first at (-29.9850006, 1.49916661); x in [-29.9850006, -3.0150001], y in [0.500833333, 1.49916661]
+  Worst ulps:          -1.678e+07 at (-26.4449997, 1.00750005)
+  Worst ulps/envelope: 6.602e+06 at (-17.3850002, 1.00083339)
+this branch: 540000 pixels (135000 probes): ok=539065 undefined=0 overflow_handled=0 underflow_handled=0 green_nan_or_domain_error=935 cyan_spurious_overflow=0 mishandled=0 over_half_ulp=530086 over_envelope=86423
+  Green (NaN or domain error): first at (-9.94499969, 1.49916661); x in [-11.8649998, -3.0150001], y in [0.530833304, 1.49916661]
+  Worst ulps:          3096 at (-28.5799503, 0.64499414)
+  Worst ulps/envelope: -261.4 at (-3.70324445, 0.713973045)
+
+direct fallbacks 16
+
+real	3m12.202s
+user	0m0.015s
+sys	0m0.016s

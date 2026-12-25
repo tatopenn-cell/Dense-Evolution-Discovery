@@ -1,0 +1,16 @@
+float, s in [-30, -3], a in [0.5, 1.5]: 8749 common points, ULPs
+   develop      refused  1251  median 6.08  p99 95.3  p99.9 14130584.8  max 16717959
+   first commit refused    20  median 21.36  p99 235.3  p99.9 703.4  max 2026
+   branch       refused    20  median 6.08  p99 15.9  p99.9 22.3  max 52
+double, s in [-30, -7], a in [0.5, 1.5]: 10000 common points, ULPs
+   develop      refused     0  median 8.07  p99 337.2  p99.9 2006.9  max 9400
+   first commit refused     0  median 26.56  p99 632.7  p99.9 2619.7  max 3059
+   branch       refused     0  median 4.78  p99 17.7  p99.9 80.6  max 440
+float complex s, Re s in [-20, -3], Im s in [-20, 20]: 1588 common points, relative error in epsilons
+   develop      refused    12  median 4.60  p99 14.7  p99.9 26.8  max 35
+   first commit refused     0  median 16.82  p99 65.5  p99.9 93.5  max 94
+   branch       refused     0  median 16.74  p99 62.8  p99.9 90.7  max 92
+double complex s, Re s in [-20, -7], Im s in [-20, 20]: 1600 common points, relative error in epsilons
+   develop      refused     0  median 4.29  p99 18.1  p99.9 138.7  max 158
+   first commit refused     0  median 20.81  p99 73.4  p99.9 98.6  max 99
+   branch       refused     0  median 19.08  p99 72.3  p99.9 90.5  max 91
