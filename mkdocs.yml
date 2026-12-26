@@ -63,6 +63,7 @@ nav:
   - Papers:
       - papers/index.md
       - "Variance in float32: the paper": papers/float32_variance.md
+      - "Sound": papers/lerch_sound.md
       - "Padua points: the paper": papers/padua_points.md
       - "Hurwitz zeta and Lerch transcendent: the paper": papers/hurwitz_lerch.md
       - "Hurwitz zeta and Lerch transcendent: the logbook": papers/hurwitz_lerch_logbook.md
