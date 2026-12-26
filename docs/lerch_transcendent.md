@@ -1140,6 +1140,42 @@ if __name__ == "__main__":
 
 The accuracy of the double-double functions is checked by `check_dd.py` (needs `mpmath`) in [scripts/lerch_transcendent](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent), with the csv of the blind points.
 
+### A weighted tower of retarded Klein–Gordon kernels
+
+A set of fields with masses a + k, each with weight z^k (a+k)^(-σ), has a retarded kernel that is one integral over a Lerch transcendent. The ingredients are known (see the end of the section); no priority is claimed.
+
+**Setting.** 3+1 dimensions, □ = ∂t² − Δ, a > 0, abs(z) < 1, σ complex, Re ν > 3/2, τ = √(t² − r²). The retarded kernel of a single mass m is
+
+```latex
+(\Box + m^2)^{-\nu}_{\mathrm{ret}}(t,r) = \theta(t-r)\,\frac{\tau^{\nu-2}\, m^{2-\nu}\, J_{\nu-2}(m\tau)}{\pi\, 2^{\nu+1}\, \Gamma(\nu)} .
+```
+
+**1. The mass moves into an exponent.** Poisson's integral for the Bessel function gives
+
+```latex
+m^{2-\nu} J_{\nu-2}(m\tau) = \frac{(\tau/2)^{\nu-2}}{\sqrt{\pi}\,\Gamma(\nu - 3/2)} \int_{-1}^{1} (1-u^2)^{\nu-5/2}\, e^{im\tau u}\,du .
+```
+
+**2. The sum goes inside the integral.** With m = a + k the sum over k is the Lerch series on the circle of radius abs(z), so for G = Σ z^k (a+k)^(-σ) (□ + (a+k)²)^(-ν) retarded:
+
+```latex
+G(t,r) = \theta(t-r)\,\frac{\tau^{2\nu-4}}{\pi^{3/2}\, 2^{2\nu-1}\,\Gamma(\nu)\,\Gamma(\nu-3/2)}
+\int_{-1}^{1} (1-u^2)^{\nu-5/2}\, e^{ia\tau u}\, \Phi\!\left(z e^{i\tau u}, \sigma, a\right) du .
+```
+
+The light-cone support is that of each single retarded kernel. The Feynman prescription m² − i0 does not give it: the Feynman propagator does not vanish outside the cone. For σ = 0 the function Φ reduces to the geometric series 1 / (1 − z e^(iτu)).
+
+**3. Check.** `scripts/lerch_transcendent/check_tower_green.py` (needs `mpmath` and `python-flint`), with z = 0.6 e^(1.1 i), a = 1.3, Arb for Φ. The reference for the first row is the direct sum of 160 Bessel terms. The second row tests the single-mass kernel independently, through its Fourier–Laplace transform (m² + η²)^(-ν).
+
+| Test | Points | Largest relative error |
+| --- | --- | --- |
+| integral against direct sum | ν = 3 and 2.7, σ = 0 and 2, τ = 0.4, 2 and 6 | 6e-26 |
+| transform of one kernel | ν = 3, η = 1 and 2, k = 0 to 5 | 3e-24 |
+
+**What is known.** Jankov and Pogány, [Integral representation of Schlömilch series](https://doi.org/10.7153/jca-01-08), J. Class. Anal. 1 (2012) 75–84, put the same Poisson integral inside sums Σ α_n J_ν((μ+n)x). Barvinsky and Solodukhin, [Echoing the extra dimension](https://arxiv.org/abs/hep-th/0307011), Nucl. Phys. B675 (2003) 159–178, sum a whole Kaluza–Klein tower of retarded propagators, with unit weights, and obtain a kernel supported inside the light cone.
+
+**Limit.** The formula gives G from Φ. It is not a method to compute Φ.
+
 ### Audio demo: band-limited wavetable synthesizer
 
 Evaluating **Φ(r e^(iθ), s, a)** around the circle **|z| = r < 1** produces an infinitely differentiable (**C^∞**) wavetable whose harmonic **k** has weight **r^k (a + k)^(-s)**. The full series has infinitely many harmonics: the wavetable is band-limited when the series is stopped at a harmonic **K** with **K · f₀** below the Nyquist frequency. The real part **Re Φ** (left channel) and imaginary part **Im Φ** (right channel) form a stereo Hilbert quadrature pair, while a non-zero imaginary exponent **Im(s) = τ ≠ 0** introduces logarithmic harmonic dispersion **(a + k)^(-iτ)**.
