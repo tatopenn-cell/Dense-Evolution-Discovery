@@ -298,10 +298,10 @@ Written and tuned for the corona `abs(z)` in `[0.72, 0.99]` (where `direct` need
 A Mellin-Barnes contour integral (kernel 1/sin(π u)), inspired by the residue device Hardy uses in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and adapted and recalibrated here (checked against `mpmath.lerchphi`, not re-derived symbolically):
 
 ```latex
-\Phi(z, s, a) = -\frac{1}{2\pi i} \int_{c - i\infty}^{c + i\infty} \frac{(-z)^u\,(a+u)^{-s}}{\sin(\pi u)}\,du, \qquad -\min(1, a) < c < 0 ,
+\Phi(z, s, a) = -\frac{1}{2\pi i} \int_{c - i\infty}^{c + i\infty} (-z)^u\,(a+u)^{-s}\,\frac{\pi}{\sin(\pi u)}\,du, \qquad -\min(1, a) < c < 0 ,
 ```
 
-in plain double, no double-word anywhere. `1/sin(π u)` has a simple pole at every integer `u = k` with residue `(-1)^k/π`; closing the contour to the right (valid for `abs(arg(-z)) < π`, i.e. `z` off the branch cut, and `abs(z) < 1` so the series the poles sum to converges) picks up exactly the terms `z^k (a+k)^(-s)`. The contour integral itself is not limited to `abs(z) < 1`: it converges for any `z` off the branch cut, which is why it still gives the right answer for `abs(z) >= 1` (checked against `mpmath`, not re-derived symbolically).
+in plain double, no double-word anywhere. `π/sin(π u)` has a simple pole at every integer `u = k` with residue `(-1)^k`; closing the contour to the right (valid for `abs(arg(-z)) < π`, i.e. `z` off the branch cut, and `abs(z) < 1` so the series the poles sum to converges) picks up exactly the terms `z^k (a+k)^(-s)`. The contour integral itself is not limited to `abs(z) < 1`: it converges for any `z` off the branch cut, which is why it still gives the right answer for `abs(z) >= 1` (checked against `mpmath`, not re-derived symbolically).
 
 Three numerical issues were found and fixed while checking it:
 
@@ -314,6 +314,81 @@ Checked in Python and in C++ (self-contained, no Boost dependency), both against
 - 50 random points, seed 42, `abs(z)` in [0.72, 0.99], `Re(s)` in [-12, 15], `Im(s)` in [-12, 12], `a` log-uniform in [0.2, 20]: 33 answered, 0 wrong, worst error 2.6e-12 (Python) / 3.9e-12 (C++); the 17 refused are mostly large positive `Re(s)`, where `direct` is the better method, not a gap this branch needs to cover.
 - 60 random points, seed 7, same `s` and `a` ranges, `abs(z)` in [1.01, 3.0] (outside the unit circle, up to the branch cut): 47 answered, 0 wrong, worst error 3.8e-11 (Python) / 48 answered, 0 wrong, worst error 6.5e-11 (C++) - small, expected differences between `cmath` and `std::complex`, not a correctness gap (`scripts/lerch_transcendent/gen_lerch_mb_outside_points.py`, `lerch_mb_outside_points.txt`, `lerch_mb_outside_result.txt`).
 - Measured against the double-word branches directly, on the same 18,648-point grid already used to map them (`a` in {0.3, 1, 5, 50}, 6 fixed `s`, `abs(z)` in [0.80, 1.20] over 21 steps, `arg(z)` in [-180°, 180°] over 37 steps - `scripts/lerch_transcendent/lerch_mb_near_one_coverage.py`, `_result.txt`): the double-word selector as it was then (`hasse_dd`/`vepstas`/`inversion`/`erdelyi`, before `euler_maclaurin` was added; with it, 18,384) answers 12,033 of the 18,648 points, leaving 6,615 NaN. `mellin_barnes` alone answers 15,683 of the 18,648 (84%): of the 6,615 the double-word selector could not answer, it answers 5,190 (checked against `mpmath`, 0 wrong, worst error 8.6e-13); of the 12,033 the double-word selector did answer, it also answers 10,493 and agrees with every one of them (0 disagreeing, worst difference 1.1e-11).
+
+### Numerical Evaluation of the Lerch Transcendent via Shifted Mellin–Barnes Contours
+
+The series Φ(z, s, a) = Σ z^k (a+k)^(-s) converges slowly near abs(z) = 1 and diverges outside. A vertical contour integral gives the same function for every z off the real half line [0, ∞), and moving the contour splits it into a finite sum plus a remainder. Summing a series by residues with this kernel is a classical device; no novelty is claimed for the representation.
+
+**Setting.** Let Re(a) > 0, s complex, abs(arg(-z)) < π, principal branches, and
+
+```latex
+f(u) = (-z)^u\,(a+u)^{-s}\,\frac{\pi}{\sin \pi u}, \qquad I(c) = -\frac{1}{2\pi i}\int_{c-i\infty}^{c+i\infty} f(u)\,du .
+```
+
+**1. The integral converges.** With u = c + iy, the modulus of (-z)^u is abs(z)^c e^(-y arg(-z)) and π / sin(π u) decays like e^(-π abs(y)). The factor (a+u)^(-s) grows at most like a power of abs(y), times a bounded factor from Im(s) arg(a+u). The integrand therefore decays like e^(-(π - abs(arg(-z))) abs(y)). The only singularities of (a+u)^(-s) lie on u = -a - t, t ≥ 0, to the left of every contour with c > -Re(a).
+
+**2. Residues at the poles.** Near u = k, sin(π u) = (-1)^k π (u - k) + O((u - k)^3), so
+
+```latex
+\operatorname{Res}_{u=k} f(u) = (-1)^k (-z)^k (a+k)^{-s} = z^k (a+k)^{-s}, \qquad k = 0, 1, 2, \dots
+```
+
+**3. The representation.** Take -min(1, Re(a)) < c < 0 and abs(z) < 1. Closing the contour to the right goes clockwise, the large arcs through u = N - 1/2 give no contribution, and the sum of the residues is the series:
+
+```latex
+\Phi(z,s,a) = I(c) .
+```
+
+I(c) is analytic in z on the plane cut along [0, ∞), so it is the analytic continuation of Φ to every z off that half line, including abs(z) ≥ 1.
+
+**4. The shifted contour.** Moving the line from c to N - 1/2 crosses the poles k = 0, …, N-1. The horizontal segments vanish by step 1, so
+
+```latex
+\Phi(z,s,a) = \sum_{k=0}^{N-1} z^k (a+k)^{-s} + I\!\left(N - \tfrac12\right) .
+```
+
+The substitution u = N + v gives (-z)^u / sin(π u) = z^N (-z)^v / sin(π v), hence the remainder is itself a Lerch transcendent:
+
+```latex
+I\!\left(N - \tfrac12\right) = z^N\,\Phi(z, s, a+N) .
+```
+
+On this line the kernel has no oscillation and no small denominator:
+
+```latex
+\sin\!\left(\pi \left(N - \tfrac12 + iy\right)\right) = (-1)^{N-1} \cosh(\pi y) .
+```
+
+**5. Choice of the path.** `lerch_mellin_barnes.hpp` uses the following rules. They were set by measurement; they are not a saddle point and are not proved optimal.
+
+| Domain | Contour | Residue terms |
+| --- | --- | --- |
+| abs(s) ≤ 15 | c = -min(1, Re(a)) / 2, half way between the singularities | none |
+| 15 < abs(s) ≤ 40, Re(s) > 0, abs(z) ≤ 1.2 + 8 ε | c = N - 1/2, N = min(60, round(2 abs(s) / 3)) | k < N |
+| other abs(s) > 15, or π - abs(arg(-z)) < 0.05 | refused | |
+
+For Re(s) > 0 a line further to the right has a larger abs(a+u), so abs((a+u)^(-s)) is smaller there and less cancels between the parts of the sum; for abs(z) > 1 the factor abs(z)^c grows with c, which is why the shift is limited in abs(z).
+
+**6. Check.** `scripts/lerch_transcendent/check_mb_derivation.py` (needs `mpmath` and `python-flint`) evaluates these identities by quadrature at 12 random points, seed 20261226, abs(z) in [0.3, 2], abs(arg(z)) in [0.6, 3], complex s and a, N from 1 to 8, with Arb as the reference. It does not test the domain limits of the table.
+
+| Identity | Worst relative error |
+| --- | --- |
+| residue at u = k | 1.7e-31 |
+| Φ = I(c) | 5.5e-14 |
+| Φ = finite sum + I(N - 1/2) | 9.7e-17 |
+| I(N - 1/2) = z^N Φ(z, s, a+N) | 1.4e-13 |
+
+#### How to cite
+
+```bibtex
+@misc{pennacchio2026lerchmb,
+  author       = {Pennacchio, Salvatore},
+  title        = {Numerical Evaluation of the {Lerch} Transcendent via Shifted {Mellin--Barnes} Contours},
+  year         = {2026},
+  howpublished = {Dense Evolution Discovery, \url{https://tatopenn-cell.github.io/Dense-Evolution-Discovery/lerch_transcendent/}},
+  doi          = {10.5281/zenodo.21855620}
+}
+```
 
 ### The plain-double selector (`lerch_phi_native.hpp`)
 

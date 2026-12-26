@@ -3,10 +3,10 @@ Mellin-Barnes contour integral (kernel 1/sin(pi u)), inspired by the residue dev
 Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and adapted and recalibrated here for
 the Lerch transcendent (checked against mpmath.lerchphi, not re-derived symbolically):
 
-    Phi(z, s, a) = -(1/(2 pi i)) int_{c - i inf}^{c + i inf} (-z)^u (a + u)^(-s) / sin(pi u) du,
+    Phi(z, s, a) = -(1/(2 pi i)) int_{c - i inf}^{c + i inf} (-z)^u (a + u)^(-s) pi / sin(pi u) du,
     -min(1, a) < c < 0.
 
-1/sin(pi u) has a simple pole at every integer u = k with residue (-1)^k/pi; closing the contour to the right
+pi/sin(pi u) has a simple pole at every integer u = k with residue (-1)^k; closing the contour to the right
 (valid for abs(arg(-z)) < pi and abs(z) < 1) picks up the terms z^k (a+k)^(-s), k = 0, 1, 2, ...
 
 A review (17 December 2026) found a fixed panel step of 10 units along the contour can resonate with the

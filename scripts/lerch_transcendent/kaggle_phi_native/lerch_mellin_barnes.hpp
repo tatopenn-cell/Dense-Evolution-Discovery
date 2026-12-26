@@ -14,11 +14,11 @@
 // in his proof of Ramanujan's master theorem (Hardy 1978, ch. XI) - not the theorem itself, and not previously
 // written for the Lerch transcendent as far as this file's author knows; adapted and recalibrated here:
 //
-//    Phi(z, s, a) = -(1/(2 pi i)) int_{c - i inf}^{c + i inf} (-z)^u (a + u)^(-s) / sin(pi u) du,  -min(1, a) < c < 0,
+//    Phi(z, s, a) = -(1/(2 pi i)) int_{c - i inf}^{c + i inf} (-z)^u (a + u)^(-s) pi / sin(pi u) du,  -min(1, a) < c < 0,
 //
-// 1/sin(pi u) has a simple pole at every integer u = k with residue (-1)^k/pi; closing the contour to the right
+// pi/sin(pi u) has a simple pole at every integer u = k with residue (-1)^k; closing the contour to the right
 // (valid for abs(arg(-z)) < pi, i.e. z not on the positive real axis, and abs(z) < 1 so the series the poles sum to
-// converges) picks up exactly the terms (-1)^k (-z)^k (a+k)^(-s) / pi = z^k (a+k)^(-s) / pi, k = 0, 1, 2, ...; the
+// converges) picks up exactly the terms (-1)^k (-z)^k (a+k)^(-s) = z^k (a+k)^(-s), k = 0, 1, 2, ...; the
 // prefactor is fixed by matching the sum, not re-derived from the classical pi/sin(pi s) form (checked against
 // mpmath.lerchphi, not re-derived symbolically here). The integral itself is not limited to abs(z) < 1: closing
 // the contour to sum residues needs it, but the contour integral converges for any z off the branch cut, which is
