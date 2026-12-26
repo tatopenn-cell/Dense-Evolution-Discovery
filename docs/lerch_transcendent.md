@@ -1067,7 +1067,7 @@ The accuracy of the double-double functions is checked by `check_dd.py` (needs `
 
 ### Audio demo: band-limited wavetable synthesizer
 
-Evaluating **Φ(r e^(iθ), s, a)** around the circle **|z| = r < 1** produces an infinitely differentiable (**C^∞**) band-limited wavetable without aliasing: the real part **Re Φ** (left channel) and imaginary part **Im Φ** (right channel) form a stereo Hilbert quadrature pair, while a non-zero imaginary exponent **Im(s) = τ ≠ 0** introduces logarithmic harmonic dispersion **(a + k)^(-iτ)**.
+Evaluating **Φ(r e^(iθ), s, a)** around the circle **|z| = r < 1** produces an infinitely differentiable (**C^∞**) wavetable whose harmonic **k** has weight **r^k (a + k)^(-s)**. The full series has infinitely many harmonics: the wavetable is band-limited when the series is stopped at a harmonic **K** with **K · f₀** below the Nyquist frequency. The real part **Re Φ** (left channel) and imaginary part **Im Φ** (right channel) form a stereo Hilbert quadrature pair, while a non-zero imaginary exponent **Im(s) = τ ≠ 0** introduces logarithmic harmonic dispersion **(a + k)^(-iτ)**.
 
 
 [lerch_arp_dm_hq (1).wav](https://github.com/user-attachments/files/36588350/lerch_arp_dm_hq.1.wav)
