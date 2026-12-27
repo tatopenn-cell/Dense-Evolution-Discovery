@@ -464,9 +464,9 @@ struct lerch_impl
    // mellin_barnes wrapper: branch 3, replacing hasse_dd. Complex a is supported by lerch_mellin_barnes itself (with
    // its own abs(z) <= 1.05 guard for complex a - see lerch_mellin_barnes.hpp).
    // ---------------------------------------------------------------------------
-   static lp_result lp_mellin_barnes(cd z, cd s, cd a)
+   static lp_result lp_mellin_barnes(cd z, cd s, cd a, bool choose = false)
    {
-      const lerch_detail::mb_result_t<C> r = lerch_detail::lerch_mellin_barnes(z, s, a);
+      const lerch_detail::mb_result_t<C> r = choose ? lerch_detail::lerch_mellin_barnes_chosen(z, s, a) : lerch_detail::lerch_mellin_barnes(z, s, a);
       if (!r.ok)
       {
          return lp_fail();
@@ -697,7 +697,7 @@ struct lerch_impl
          {
             return best;
          }
-         if (consider(lp_mellin_barnes(z, s, a)))
+         if (consider(lp_mellin_barnes(z, s, a, true)))
          {
             return best;
          }
@@ -734,7 +734,7 @@ struct lerch_impl
       // no pre-filter here otherwise: lerch_mellin_barnes already refuses (NaN) outside the ranges it is checked
       // for, including its own abs(z) > 1.05 + a.imag() != 0 guard - letting it try for any abs(z) is what gives it
       // the abs(z) in [1.01, 3.0], real-a coverage already measured (58/60), not just abs(z) <= 1.05.
-      if (consider(lp_mellin_barnes(z, s, a)))
+      if (consider(lp_mellin_barnes(z, s, a, true)))
       {
          return best;
       }
