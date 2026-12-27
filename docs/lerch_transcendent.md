@@ -365,7 +365,8 @@ On this line the kernel has no oscillation and no small denominator:
 | --- | --- | --- |
 | abs(s) ≤ 15 | c = -min(1, Re(a)) / 2, half way between the singularities | none |
 | 15 < abs(s) ≤ 40, Re(s) > 0, abs(z) ≤ 1.2 + 8 ε | c = N - 1/2, N = min(60, round(2 abs(s) / 3)) | k < N |
-| other abs(s) > 15, or π - abs(arg(-z)) < 0.05 | refused | |
+| other abs(s) > 15, in `double` and `float` | c = N - 1/2 with N ≥ 1 chosen for the point ([below](#the-contour-chosen-per-point)) | k < N |
+| π - abs(arg(-z)) < 0.05 | refused | |
 
 For Re(s) > 0 a line further to the right has a larger abs(a+u), so abs((a+u)^(-s)) is smaller there and less cancels between the parts of the sum; for abs(z) > 1 the factor abs(z)^c grows with c, which is why the shift is limited in abs(z).
 
@@ -399,7 +400,7 @@ For Re(s) > 0 a line further to the right has a larger abs(a+u), so abs((a+u)^(-
 | `direct` | abs(z) < 1, up to 5,000 terms | yes | was abs(z) ≤ 0.72 and 600 terms; see below |
 | `erdelyi` | abs(z - 1) ≤ 0.45 and abs(a ln z) ≤ 2 | yes | coefficients from the native `hurwitz_zeta`, `tgamma`, `digamma` |
 | `uniform_ml` | abs(a) ≥ 250 and abs(s) ≤ 0.25 abs(a) | yes | the expansion is in 1/a with s/a fixed, and every use of `a` in it is analytic; tried before `mellin_barnes` for abs(a) ≥ 250 |
-| `mellin_barnes` | z off the cut; abs(s) ≤ 15, or 15 < abs(s) ≤ 40 with Re(s) > 0 and abs(z) ≤ 1.2 + 8 ε | yes | the contour integral of the section above, with the lever at 2/3 for the second range (below); replaces `hasse_dd` |
+| `mellin_barnes` | z off the cut; abs(s) ≤ 15, or 15 < abs(s) ≤ 40 with Re(s) > 0 and abs(z) ≤ 1.2 + 8 ε; in `double` and `float` also other abs(s) > 15, with a contour [chosen per point](#the-contour-chosen-per-point) | yes | the contour integral of the section above, with the lever at 2/3 for the second range (below); replaces `hasse_dd` |
 | `inversion` | a = 1, abs(z) > 1 | no | Li_s(z) from Li_s(1/z) and a Hurwitz zeta of complex second argument |
 | `inversion_general` | a ≠ 1, abs(z) > 1 | yes, with limits (below) | Re(a) brought to (0, 1] by the recurrence, then two Lerch transcendents on abs(z) = 1 with a complex second argument, computed by `mellin_barnes`, times Γ(1 - s) / (2π)^(1 - s) (combined in log space) |
 
@@ -446,7 +447,7 @@ What was found wrong, and fixed, while building this (the numbers above are afte
 What is not done:
 
 - `inversion` (a = 1, the polylogarithm) takes a real `a` by its nature: for a complex `a` the selector does not try it.
-- abs(z) above 1.2 with abs(s) > 15: the lever does not apply there and `mellin_barnes` refuses (a draft with N = 0 there was wrong); nothing was tried beyond 1.2. Large s keeps 391 of 1,200 NaN; abs(s) > 40 is refused. The single wrong point of the benchmark sits at abs(s) = 12.5, outside the lever's range.
+- abs(z) above 1.2 with abs(s) > 15: the lever does not apply there. In `double` and `float` the [chosen contour](#the-contour-chosen-per-point) covers most of it; `long double` and Multiprecision still refuse. The counts of the tables above were measured before the chosen contour.
 - The lever's limit of 40 is the one asked for; the Python sample was clean to 60, the C++ one only to 40.
 - The limits of `inversion_general` for a complex `a` (κ ≤ 30, sub-evaluation κ ≤ 1e4) come from two seeds of 300 points and one of 200; they are fitted limits, not bounds.
 - `vepstas` and `euler_maclaurin` were not ported: the first needs about 80 bits for the binomial sums it uses, the second a complex incomplete gamma function that does not exist in plain double here. The grid no longer needs them for abs(s) ≤ 15.
@@ -455,6 +456,25 @@ What is not done:
 - It was compiled and run on Kaggle (`g++ -std=c++17 -Wall -Wextra -O2 -DLERCH_PHI_NATIVE_USE_BOOST -I <branch>/include`), not on the machine that wrote it, which has no compiler. Without that macro the header uses its own stand-ins for the gamma and Hurwitz functions; that path was not measured.
 
 The files are in `scripts/lerch_transcendent/`: `lerch_phi_native.hpp`, `lerch_mellin_barnes.hpp`, the drivers `test_lerch_phi_native_blind.cpp`, `test_lerch_phi_native_near_one.cpp`, `test_lerch_phi_native_complex_a.cpp`, `test_lerch_phi_native_complex_methods.cpp` and `test_lerch_phi_native_complex_a_large.cpp`, the point generators `gen_complex_a_large_points.py` and `gen_mb_lever_points.py` (with the seeds), and the results `lerch_phi_native_blind_result.txt`, `lerch_phi_native_near_one_coverage_result.txt`, `lerch_phi_native_complex_a_arb_result.txt`, `lerch_phi_native_complex_a_large_result.txt` and `lerch_phi_native_mb_lever_result.txt`.
+
+### The contour chosen per point
+
+Where the rules above refuse and abs(s) > 15, `lerch_phi_native.hpp` now picks the line c = N - 1/2 for the point itself: N ≥ 1 makes smallest the sum of the magnitudes of the N residue terms and of the integral of the modulus of the integrand, estimated on a coarse grid. N is tried in steps of 6 and then refined. The integration interval is the one where the integrand is within e^(-42) of its peak.
+
+The answer is kept only with abs(a) < 250, abs(Φ) between e^(-250) and e^250, and a cancellation index below 1e4. It is used for the value the caller asks for, not for the two inner evaluations of `inversion_general`. It applies to `double` and to `float`, which is computed in `double`; on the 360 typed points `float` goes from 296 to 315 answers and `double` from 334 to 353, none wrong.
+
+GCC 13.3, Boost.Math `develop` at `0aab705`, reference Arb at 800 bits, a point is wrong above 1e-10:
+
+| Points | Answered before | Answered now | Wrong before | Wrong now |
+| --- | --- | --- | --- | --- |
+| benchmark of 4,523 points | 4,040 | 4,431 | 1 | 1 |
+| small a, seed 9910 (800) | 260 | 800 | 1 | 0 |
+| new sample, seed 9920 (600) | 194 | 590 | 0 | 0 |
+| grid near abs(z) = 1 (18,648) | 18,384 | 18,384 | | |
+
+The limits were set on the first two samples; the third was not used to set them. The wrong point of the benchmark is in the `polylog` domain and is the same before and after. The two small samples come from `gen_contour_choice_points.py small_a` and `fresh`, and are read by `test_lerch_phi_native_blind.cpp`.
+
+What was rejected on the way, each one measured: N = 0 as a choice (for a small a its line passes near u = -a, where the integrand has a narrow peak); the chosen contour inside `inversion_general` (57 wrong of 923 points with a large a); no limit on abs(Φ) (the integrand is set to zero below e^(-300), so a Φ of 1e-225 was returned as its first term alone).
 
 ### The engine on other types (`float`, `long double`, `cpp_complex_50` and `cpp_complex_100`)
 

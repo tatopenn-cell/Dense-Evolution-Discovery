@@ -229,22 +229,19 @@ inline C mb_integrand_shifted(const C& u, const C& s, const C& a, const C& ln_ne
 // close to u = -a, where the integrand has a peak that the coarse grid steps over (z = 0.964 + 0.716i, s = 20.45 - 0.35i,
 // a = 0.122 was answered with 1.2e-10 and an estimate of 7e-13). N is the value that makes the parts of the sum smallest, measured by the magnitudes of the N residue terms plus the integral of the modulus of the integrand on a coarse
 // grid. N is tried in steps of 6 and then refined around the best one.
+// log of the modulus of the integrand at height y on the line c = N - 1/2, N >= 1, and the height up to which it is scanned.
 template <class C>
-inline double mb_log_abs(double y, double c, bool shifted, const C& s, const C& a, const C& ln_neg_z)
+inline double mb_log_abs(double y, int n, const C& s, const C& a, const C& ln_neg_z)
 {
-   const double pi = mb_pi<double>();
-   const C u(c, y);
-   const double w = pi * y;
-   double lk;
-   if (shifted) lk = mb_logcosh(w);
-   else if (fabs(w) > 30.0) lk = fabs(w) - log(2.0);
-   else lk = log(abs(sin(pi * u)));
-   return (u * ln_neg_z - s * log(a + u)).real() - lk;
+   const C u(n - 0.5, y);
+   return (u * ln_neg_z - s * log(a + u)).real() - mb_logcosh(mb_pi<double>() * y);
 }
 
-inline double mb_scan_limit(double s_imag, double a_imag, double margin)
+template <class C>
+inline double mb_scan_limit(const C& s, const C& a, const C& ln_neg_z)
 {
-   return (std::min)(900.0, (80.0 + 2.0 * fabs(s_imag)) / margin + fabs(a_imag));
+   const double margin = mb_pi<double>() - fabs(ln_neg_z.imag());
+   return (std::min)(900.0, (80.0 + 2.0 * fabs(s.imag())) / margin + fabs(a.imag()));
 }
 
 template <class C>
@@ -252,8 +249,7 @@ inline int mb_choose_contour(const C& z, const C& s, const C& a)
 {
    constexpr int n_max = 120, stride = 6;
    const C ln_neg_z = log(-z);
-   const double margin = mb_pi<double>() - fabs(ln_neg_z.imag());
-   const double limit = mb_scan_limit(s.imag(), a.imag(), margin);
+   const double limit = mb_scan_limit(s, a, ln_neg_z);
    double head[n_max + 1];
    C zk(1.0, 0.0);
    head[0] = 0.0;
@@ -263,11 +259,10 @@ inline int mb_choose_contour(const C& z, const C& s, const C& a)
       zk *= z;
    }
    const auto cost = [&](int n) {
-      const double c = n ? n - 0.5 : -0.5 * (std::min)(1.0, a.real());
       double sum = 0.0;
       for (double y = -limit; y < limit; y += 1.0)
       {
-         sum += exp((std::min)(700.0, mb_log_abs(y, c, n > 0, s, a, ln_neg_z)));
+         sum += exp((std::min)(700.0, mb_log_abs(y, n, s, a, ln_neg_z)));
       }
       const double total = head[n] + sum / (2.0 * mb_pi<double>());
       return isfinite(total) ? total : std::numeric_limits<double>::infinity();
@@ -292,14 +287,14 @@ inline int mb_choose_contour(const C& z, const C& s, const C& a)
 
 // The interval of integration for a chosen contour: where the modulus of the integrand is within exp(-42) of its peak.
 template <class C>
-inline void mb_adaptive_window(double c, bool shifted, const C& s, const C& a, const C& ln_neg_z, double margin, double& y_lo, double& y_hi)
+inline void mb_adaptive_window(int n, const C& s, const C& a, const C& ln_neg_z, double& y_lo, double& y_hi)
 {
-   const double limit = mb_scan_limit(s.imag(), a.imag(), margin);
+   const double limit = mb_scan_limit(s, a, ln_neg_z);
    std::vector<double> lv;
    double peak = -std::numeric_limits<double>::infinity();
    for (double y = -limit; y < limit; y += 0.5)
    {
-      lv.push_back(mb_log_abs(y, c, shifted, s, a, ln_neg_z));
+      lv.push_back(mb_log_abs(y, n, s, a, ln_neg_z));
       peak = (std::max)(peak, lv.back());
    }
    std::size_t i0 = 0, i1 = lv.size() - 1;
@@ -336,7 +331,7 @@ inline mb_result_t<C> mb_contour(C z, C s, C a, int chosen_n)
    // code it was calibrated on, unchanged. The limit 40 is the one asked for; the sample above was clean to 60. The limit 1.2 on
    // abs(z) (plus 8 epsilon, so that a point at abs(z) = 1.2 whose computed modulus is one digit above is not left out) was 1.05 until 18 December 2026; raised after 300 blind points with 1.05 < abs(z) <= 1.2 (complex a 40 %, small and
    // real a 60 %, seed 9701) gave 0 above 1e-10 against Arb, and the whole grid of 18,648 points the same (lerch_phi_native_mb_lever_wide_result.txt).
-   const bool lever = chosen_n >= 0 ? chosen_n > 0 : s.real() > T(0.0) && abs(z) <= T(1.2) + T(8) * std::numeric_limits<T>::epsilon() && abs(s) > T(15.0) && abs(s) <= T(40.0);
+   const bool lever = chosen_n > 0 || (chosen_n < 0 && s.real() > T(0.0) && abs(z) <= T(1.2) + T(8) * std::numeric_limits<T>::epsilon() && abs(s) > T(15.0) && abs(s) <= T(40.0));
    if (chosen_n < 0 && abs(s) > T(15.0) && !lever)
    {
       return {cd(0, 0), T(0.0), T(0.0), false};
@@ -392,9 +387,9 @@ inline mb_result_t<C> mb_contour(C z, C s, C a, int chosen_n)
    T y_lo = -y_lim, y_hi = y_lim;
    if constexpr (std::is_same<T, double>::value)
    {
-      if (chosen_n >= 0)
+      if (chosen_n > 0)
       {
-         mb_adaptive_window(c, lever, s, a, ln_neg_z, margin, y_lo, y_hi);
+         mb_adaptive_window(chosen_n, s, a, ln_neg_z, y_lo, y_hi);
          n_panels = (std::max)(8, (std::min)(1024, static_cast<int>(ceil((y_hi - y_lo) / 2.0))));
       }
    }
