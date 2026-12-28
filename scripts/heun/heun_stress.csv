@@ -1,0 +1,10 @@
+group,cases,nan,median,max,above_1e-12,above_1e-8
+"2F1, complex a",400,0,2.5e-16,4.0e-12,1,0
+"2F1, large parameters",200,0,1.0e-15,1.1e-04,10,1
+"2F1, abs(z) up to 50",200,0,3.4e-16,1.6e-12,1,0
+"2F1, ray at 0.01 rad from a singular point",60,0,9.6e-16,1.5e-10,2,0
+"2F1, ray at 0.0001 rad from a singular point",60,0,1.1e-15,6.4e-11,2,0
+"2F1, ray at 1e-06 rad from a singular point",60,0,1.0e-15,1.4e-10,2,0
+identity with (1-z)^(1-delta),300,0,5.7e-16,2.1e-11,3,0
+identity with (1-z/a)^(1-epsilon),300,0,9.3e-16,3.8e-12,3,0
+"Arb stepping, wide parameters",150,0,5.5e-16,8.2e-08,4,1

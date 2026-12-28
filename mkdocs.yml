@@ -89,6 +89,7 @@ nav:
       - "Interpolation points in the cube: approximate Fekete points": padua_points_3d.md
       - "Interpolation points in four variables: stacks and QR-Fekete": padua_points_4d.md
       - "The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour": mittag_leffler_mellin.md
+      - "The general Heun function by analytic continuation": heun_general.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
