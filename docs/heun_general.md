@@ -4,7 +4,7 @@ The general Heun function Hl(a, q; α, β, γ, δ; z) is the solution with value
 
 $$y'' + \left(\frac{\gamma}{z} + \frac{\delta}{z-1} + \frac{\varepsilon}{z-a}\right) y' + \frac{\alpha\beta z - q}{z(z-1)(z-a)}\, y = 0, \qquad \varepsilon = \alpha + \beta - \gamma - \delta + 1 .$$
 
-The equation has singular points at 0, 1 and a. Its power series at 0 converges only up to the nearest of the other two. This page evaluates the function beyond that disc, in double precision Python without libraries, and checks it against ball arithmetic.
+The equation has singular points at 0, 1 and a. Its power series at 0 converges only up to the nearest of the other two. This page evaluates the function beyond that disc, in double precision, in Python without libraries and in a C++17 header without dynamic memory, and checks it against ball arithmetic.
 
 The files are in `scripts/heun/`; run the examples from that folder.
 
@@ -30,7 +30,7 @@ v = heun_general(2.3 + 0.6j, 1.7 - 0.8j, 1.2, 1.9, 2.5, 0.8, 5 + 1j)
 print(f"{v:.12f}")
 ```
 
-This prints `-3.146860041674-3.094061036795j`. The function starts from the series near 0 and walks along the straight segment to z. At each point it expands the solution in a Taylor series of order 48, and it moves by at most 0.22 times the distance to the nearest singular point, so the steps become shorter near a singularity.
+This prints `-3.146860041674-3.094061036795j`. The function starts from the series near 0 and walks along the straight segment to z. At each point it expands the solution in a Taylor series of order 48, and it moves by at most 0.22 times the distance to the nearest singular point, so the steps become shorter near a singularity. When the segment passes very close to 1 or a, the walk goes around that point at a larger distance, on the same side as the segment, so the value stays on the same branch.
 
 ## Step 3: a case with a known answer
 
@@ -83,7 +83,7 @@ The cases are 23 chosen by hand and 40 random ones (seed 7: |a| between 0.3 and 
 
 | 63 cases | relative error |
 |---|---:|
-| median | 4.9e-16 |
+| median | 4.8e-16 |
 | largest | 5.9e-13 |
 | cases above 1e-14 | 3 |
 
@@ -91,13 +91,63 @@ In the 6 cases with a = 1 the reference itself agrees with Arb's ₂F₁ to bett
 
 ![Relative error against |z| for the 63 cases](assets/heun_general/errors.png)
 
+## Step 6: the same function in C++17
+
+`heun_general.hpp` is the same method as a header. The Taylor coefficients are in a `std::array<std::complex<double>, 49>` on the stack, and nothing is allocated on the heap.
+
+```cpp
+#include <cstdio>
+#include "heun_general.hpp"
+int main() {
+  const heun::params p{{2.3, 0.6}, {1.7, -0.8}, 1.2, 1.9, 2.5, 0.8};
+  const auto v = heun::heun_general(p, {5.0, 1.0});
+  std::printf("%.12f %.12f\n", v.real(), v.imag());
+}
+```
+
+This prints `-3.146860041674 -3.094061036795`, the value of Step 2. NaN is returned in the same cases as in Python.
+
+`python heun_cpp.py` runs the header on the same 63 cases and compares it with Arb:
+
+| 63 cases | C++17 | Python |
+|---|---:|---:|
+| median relative error | 4.8e-16 | 4.8e-16 |
+| largest relative error | 3.9e-13 | 5.9e-13 |
+| cases above 1e-14 | 3 | 3 |
+| median time of one value | 24 µs | 838 µs |
+| slowest case | 91 µs | 3.3 ms |
+
+The fastest case takes 1.1 µs in C++. The two versions differ from each other by at most 6.3e-13 relative. The program counts the calls to `operator new` while it evaluates: there are none. The times are of one run on an Intel i5-8250U, with clang (through zig 0.17.1) at `-O2` on Windows and CPython; they vary from run to run. The table is `scripts/heun/heun_cpp.csv`. GCC and embedded processors were not tried.
+
+## Step 7: stricter tests
+
+`python heun_stress.py` uses checks that do not share the mathematics of the header, and harder inputs. For δ = α + β − γ + 1 and q = aαβ the Heun function equals ₂F₁(α, β; γ; z) for every a, so Arb gives the exact value. Two transformations of the Heun function give a second check with general parameters:
+
+$$Hl(a, q; \alpha, \beta, \gamma, \delta; z) = (1-z)^{1-\delta}\, Hl(a, q + a\gamma(1-\delta); \alpha-\delta+1, \beta-\delta+1, \gamma, 2-\delta; z),$$
+
+$$Hl(a, q; \alpha, \beta, \gamma, \delta; z) = (1-z/a)^{1-\varepsilon}\, Hl(a, q + \gamma(1-\varepsilon); \alpha-\varepsilon+1, \beta-\varepsilon+1, \gamma, \delta; z).$$
+
+| C++ header, seeds 11 to 17 | cases | median error | largest | above 1e-12 | above 1e-8 |
+|---|---:|---:|---:|---:|---:|
+| ₂F₁, complex a, abs(z) ≤ 10 | 400 | 2.5e-16 | 4.0e-12 | 1 | 0 |
+| ₂F₁, parameters up to 8 in each part | 200 | 1.0e-15 | 1.1e-04 | 10 | 1 |
+| ₂F₁, abs(z) ≤ 50 | 200 | 3.4e-16 | 1.6e-12 | 1 | 0 |
+| ₂F₁, 0.01 rad from a singular point | 60 | 9.6e-16 | 1.5e-10 | 2 | 0 |
+| ₂F₁, 0.0001 rad from a singular point | 60 | 1.1e-15 | 6.4e-11 | 2 | 0 |
+| ₂F₁, 0.000001 rad from a singular point | 60 | 1.0e-15 | 1.4e-10 | 2 | 0 |
+| first transformation | 300 | 5.7e-16 | 2.1e-11 | 3 | 0 |
+| second transformation | 300 | 9.3e-16 | 3.8e-12 | 3 | 0 |
+| Arb stepping, parameters up to 10, abs(z) ≤ 50, abs(a) 0.05 to 20 | 150 | 5.5e-16 | 8.2e-08 | 4 | 1 |
+
+No case inside these groups returned NaN. On 300 of them the Python module and the header differ by at most 2.9e-11. The table is `scripts/heun/heun_stress.csv`.
+
 ## Limits
 
-1. **Measured cases only.** The errors are those of the 63 cases, not a bound.
-2. **Reference.** It uses the same mathematics (series at 0, then Taylor steps) with separate code; only the cases with a = 1 are compared with an independent function. Its radii are dropped at each step, so it is high precision and not a proof.
-3. **Double precision** and no estimate of the error is returned. Large parameters, |z| above 50 and segments closer than 0.02 to a singular point (apart from the cases listed) were not measured.
+1. **Measured cases only.** The errors are those of the cases listed, not a bound.
+2. **Reference.** It uses the same mathematics (series at 0, then Taylor steps) with separate code; only the cases with a = 1 are compared with an independent function. Its radii are dropped at each step, so it is high precision and not a proof. The checks of Step 7 with ₂F₁ and with the transformations do not depend on it.
+3. **No error estimate.** Digits are lost silently when the parameters are large: the worst case measured has a relative error of 1.1e-4. Do not rely on a value with large parameters without a second check.
 4. **One branch.** The values on the other sheets are not offered; for real z beyond a singular point, pass z with a small imaginary part.
 
 ## Details
 
-The series at 0 has a three-term recurrence and the Taylor expansion at another point a recurrence in which each coefficient follows from the three before it. A path that goes around a singular point on a side chosen from the sign of Im z can cross to another branch: with the parameters of Step 2 this gave a relative error of 1.0 at z = 5 + i, which is why the path is the straight segment. No new method is claimed, and the literature was not reviewed. The errors of all cases are in `scripts/heun/heun_errors.csv`.
+The series at 0 has a three-term recurrence and the Taylor expansion at another point a recurrence in which each coefficient follows from the three before it. A path that goes around a singular point on a side chosen from the sign of Im z can cross to another branch: with the parameters of Step 2 this gave a relative error of 1.0 at z = 5 + i, which is why the side is the one of the straight segment. Walking the segment itself close to a singular point gave relative errors up to 9e10 in the tests of Step 7, which is why the walk goes around. No new method is claimed, and the literature was not reviewed. The errors of all cases are in `scripts/heun/heun_errors.csv`.
