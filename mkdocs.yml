@@ -92,6 +92,7 @@ nav:
       - "The general Heun function by analytic continuation": heun_general.md
       - "The confluent Heun function": heun_confluent.md
       - "Quasinormal modes of Kerr black holes": kerr_qnm.md
+      - "Painlevé II, Hastings-McLeod": painleve2.md
       - "Einsum on latticed tensors": sparse_latticed_tensors.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md

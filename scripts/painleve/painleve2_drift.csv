@@ -1,0 +1,6 @@
+z,from_zero_correct_start,from_zero_start_wrong_at_11th_digit,from_nearest_anchor
+-1.5,4.7e-16,5.5e-11,7.3e-17
+-3.5,1.4e-14,2.2e-09,4.5e-17
+-5.5,3.9e-12,6.0e-07,2.6e-16
+-7.5,4.1e-09,6.3e-04,1.1e-17
+-9.5,1.3e-05,9.9e-01,1.5e-17
