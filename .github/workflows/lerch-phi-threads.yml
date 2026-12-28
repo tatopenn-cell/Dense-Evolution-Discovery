@@ -26,7 +26,7 @@ jobs:
           git submodule update -q --init --depth 1 --jobs 8
           rm -rf libs/math
           git clone -q -b lerch-phi https://github.com/tatopenn-cell/math.git libs/math
-          git -C libs/math checkout -q 08f1c7f46
+          git -C libs/math checkout -q 82f2254f8
           git -C libs/math log --oneline -1
       - name: Headers (Linux)
         if: runner.os == 'Linux'
