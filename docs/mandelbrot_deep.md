@@ -98,6 +98,10 @@ The first point is the minibrot near −0.74539836 + 0.11250463i. Each next one 
 
 The images below are squares centred on the nucleus, with half width equal to the size to the power 0.875, computed with four samples per pixel. The coordinates are in `spiral_2.txt` to `spiral_4.txt`.
 
+![Spirals at level 4, about 10⁻⁷⁵, in the palette from black to yellow](assets/mandelbrot_deep/spiral_4_fire.jpg)
+
+![Spirals at level 4, in grey](assets/mandelbrot_deep/spiral_4_grey.jpg)
+
 ![Spirals at level 3, in the palette from black to yellow](assets/mandelbrot_deep/spiral_3_fire.jpg)
 
 ![Spirals at level 3, in grey](assets/mandelbrot_deep/spiral_3_grey.jpg)
