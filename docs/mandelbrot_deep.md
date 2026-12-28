@@ -79,6 +79,33 @@ These need only a few thousand steps and draw in under a minute.
 
 ![The same view in another palette](assets/mandelbrot_deep/1e-155_halfway_ice.jpg)
 
+## Spirals: start in the seahorse valley
+
+The shapes depend on where the descent starts. Starting from a small minibrot in the **seahorse valley** and repeating the step "go down to a decoration, then stop on the way" adds one more round of spirals at each level.
+
+```bash
+python spirals.py
+```
+
+The first point is the minibrot near −0.74539836 + 0.11250463i. Each next one is found next to the previous, at the distance where its decorations are.
+
+| level | period | size | digits |
+|---:|---:|---|---:|
+| 1 | 101 | about 10⁻¹²·⁴ | 54 |
+| 2 | 336 | about 10⁻²³ | 75 |
+| 3 | 1068 | about 10⁻⁴¹·⁹ | 113 |
+| 4 | 3260 | about 10⁻⁷⁵ | 180 |
+
+The images below are squares centred on the nucleus, with half width equal to the size to the power 0.875, computed with four samples per pixel. The coordinates are in `spiral_2.txt` to `spiral_4.txt`.
+
+![Spirals at level 3, in the palette from black to yellow](assets/mandelbrot_deep/spiral_3_fire.jpg)
+
+![Spirals at level 3, in grey](assets/mandelbrot_deep/spiral_3_grey.jpg)
+
+![Spirals at level 2, in the palette from black to yellow](assets/mandelbrot_deep/spiral_2_fire.jpg)
+
+![Spirals at level 2, in grey](assets/mandelbrot_deep/spiral_2_grey.jpg)
+
 ## Times
 
 Eight threads of an Intel i5-8250U, clang (through zig) at `-O3`.
