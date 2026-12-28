@@ -141,11 +141,37 @@ $$Hl(a, q; \alpha, \beta, \gamma, \delta; z) = (1-z/a)^{1-\varepsilon}\, Hl(a, q
 
 No case inside these groups returned NaN. On 300 of them the Python module and the header differ by at most 2.9e-11. The table is `scripts/heun/heun_stress.csv`.
 
+## Step 8: an estimate of the error
+
+`heun_general_checked` returns the value and an estimate of its relative error.
+
+```python
+from heun_general import heun_general_checked
+
+v, e = heun_general_checked(2.3 + 0.6j, 1.7 - 0.8j, 1.2, 1.9, 2.5, 0.8, 5 + 1j)
+print(f"{v:.12f} {e:.1e}")
+```
+
+This prints `-3.146860041674-3.094061036795j 1.5e-14`. The value is computed twice, the second time with a shorter step (0.17 against 0.22), a lower order (40 against 48) and another starting point; the estimate is 10 times the relative difference, plus 1e-15. The header has the same function, `heun::heun_general_checked`, also without heap allocation. It costs a second evaluation; its time was not measured.
+
+`python heun_estimate.py` compares the estimate of the header with the true error from Arb, on two sets of 1400 new cases (seeds 201 and 301). The factor 10 was fixed before the measurement.
+
+| | first set | second set |
+|---|---:|---:|
+| true error above the estimate | 3 (at most 1.1 times) | 1 (1.2 times) |
+| cases with true error above 1e-12 | 61 | 55 |
+| above 1e-8 | 15 | 18 |
+| above 1e-4 | 4 | 2 |
+| of these, estimate below the same level | 0 | 0 |
+| false alarms | 0 | 0 |
+
+A false alarm is a case with a true error at least 100 times below a level and an estimate above it. In each set 1300 cases are reductions to ₂F₁ and 100 have general parameters. The table is `scripts/heun/heun_estimate.csv`.
+
 ## Limits
 
 1. **Measured cases only.** The errors are those of the cases listed, not a bound.
 2. **Reference.** It uses the same mathematics (series at 0, then Taylor steps) with separate code; only the cases with a = 1 are compared with an independent function. Its radii are dropped at each step, so it is high precision and not a proof. The checks of Step 7 with ₂F₁ and with the transformations do not depend on it.
-3. **No error estimate.** Digits are lost silently when the parameters are large: the worst case measured has a relative error of 1.1e-4. Do not rely on a value with large parameters without a second check.
+3. **The error estimate is not a bound.** Digits are lost when the parameters are large: the worst case of Step 7 has a relative error of 1.1e-4, and `heun_general` returns it without warning. Use `heun_general_checked` and reject a large estimate. An error common to the two computations would not be seen.
 4. **One branch.** The values on the other sheets are not offered; for real z beyond a singular point, pass z with a small imaginary part.
 
 ## Details

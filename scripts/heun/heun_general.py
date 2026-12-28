@@ -1,4 +1,6 @@
 NAN = complex(float("nan"), float("nan"))
+SAFETY = 10.0
+FLOOR = 1e-15
 
 
 def heun_series(a, q, al, be, ga, de, z, tol=1e-17, kmax=2000):
@@ -60,16 +62,18 @@ def path(a, z):
     return [p for _, turn in sorted(turns, key=lambda x: x[0]) for p in turn] + [z]
 
 
-def heun_general(a, q, alpha, beta, gamma, delta, z, order=48, max_steps=5000):
+def heun_general(a, q, alpha, beta, gamma, delta, z, order=48, max_steps=5000, pace=0.22, start=0.45):
     a, q, al, be, ga, de, z = map(complex, (a, q, alpha, beta, gamma, delta, z))
     if a == 0 or (ga.imag == 0 and ga.real <= 0 and ga.real == int(ga.real)):
         return NAN
     r = min(1.0, abs(a))
-    if abs(z) <= 0.55 * r:
+    if start == 0.45 and abs(z) <= 0.55 * r:
         return heun_series(a, q, al, be, ga, de, z)[0]
     if any(segment_distance(s, z) <= 1e-9 * max(1.0, abs(s)) for s in (1 + 0j, a)):
         return NAN
-    w = 0.45 * r * z / abs(z)
+    if z == 0:
+        return 1 + 0j
+    w = min(start * r, 0.8 * abs(z)) * z / abs(z)
     y, dy = heun_series(a, q, al, be, ga, de, w)
     steps = 0
     for end in path(a, z):
@@ -78,8 +82,15 @@ def heun_general(a, q, alpha, beta, gamma, delta, z, order=48, max_steps=5000):
                 return NAN
             steps += 1
             rest = end - w
-            h = 0.22 * min(abs(w), abs(w - 1), abs(w - a))
+            h = pace * min(abs(w), abs(w - 1), abs(w - a))
             h = rest if abs(rest) <= h else rest * (h / abs(rest))
             y, dy = taylor_step(a, q, al, be, ga, de, w, y, dy, h, order)
             w += h
     return y
+
+
+def heun_general_checked(a, q, alpha, beta, gamma, delta, z):
+    u = heun_general(a, q, alpha, beta, gamma, delta, z)
+    v = heun_general(a, q, alpha, beta, gamma, delta, z, order=40, pace=0.17, start=0.35)
+    err = SAFETY * abs(u - v) / abs(u) + FLOOR if u != 0 else float("inf")
+    return u, err if err == err else float("inf")

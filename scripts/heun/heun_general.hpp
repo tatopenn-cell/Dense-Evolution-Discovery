@@ -18,6 +18,14 @@ struct state {
   cplx y, dy;
 };
 
+struct checked {
+  cplx value;
+  double error;
+};
+
+inline constexpr double safety = 10.0;
+inline constexpr double floor_error = 1e-15;
+
 inline constexpr int order = 48;
 
 inline cplx nan_value() noexcept {
@@ -48,7 +56,7 @@ inline state series(const params& p, cplx z) noexcept {
   return {nan_value(), nan_value()};
 }
 
-inline state taylor_step(const params& p, cplx z, const state& s, cplx h) noexcept {
+inline state taylor_step(const params& p, cplx z, const state& s, cplx h, int terms) noexcept {
   const cplx a = p.a, al = p.alpha, be = p.beta, ga = p.gamma, de = p.delta;
   const cplx eps = al + be - ga - de + 1.0;
   const cplx p0 = z * (z - 1.0) * (z - a);
@@ -60,14 +68,14 @@ inline state taylor_step(const params& p, cplx z, const state& s, cplx h) noexce
   std::array<cplx, order + 1> c{};
   c[0] = s.y;
   c[1] = s.dy;
-  for (int m = 0; m < order - 1; ++m) {
+  for (int m = 0; m < terms - 1; ++m) {
     const double n = m;
     cplx acc = (r0 + n * q1 + n * (n - 1.0) * p2) * c[m] + (n + 1.0) * (q0 + n * p1) * c[m + 1];
     if (m >= 1) acc += (r1 + (n - 1.0) * q2 + (n - 1.0) * (n - 2.0)) * c[m - 1];
     c[m + 2] = -acc / (p0 * (n + 2.0) * (n + 1.0));
   }
-  cplx u = c[order], du = static_cast<double>(order) * c[order];
-  for (int m = order - 1; m >= 0; --m) {
+  cplx u = c[terms], du = static_cast<double>(terms) * c[terms];
+  for (int m = terms - 1; m >= 0; --m) {
     u = u * h + c[m];
     if (m >= 1) du = du * h + static_cast<double>(m) * c[m];
   }
@@ -110,15 +118,16 @@ inline route path(cplx a, cplx z) noexcept {
   return out;
 }
 
-inline cplx heun_general(const params& p, cplx z, int max_steps = 5000) noexcept {
+inline cplx heun_general(const params& p, cplx z, int max_steps = 5000, int terms = order, double pace = 0.22, double start = 0.45) noexcept {
   const cplx a = p.a, ga = p.gamma;
   if (a == 0.0 || (ga.imag() == 0.0 && ga.real() <= 0.0 && ga.real() == std::floor(ga.real()))) return nan_value();
   const double r = std::min(1.0, std::abs(a));
-  if (std::abs(z) <= 0.55 * r) return series(p, z).y;
+  if (start == 0.45 && std::abs(z) <= 0.55 * r) return series(p, z).y;
   for (const cplx sing : {cplx(1.0), a}) {
     if (!(segment_distance(sing, z) > 1e-9 * std::max(1.0, std::abs(sing)))) return nan_value();
   }
-  cplx w = 0.45 * r * z / std::abs(z);
+  if (z == 0.0) return 1.0;
+  cplx w = std::min(start * r, 0.8 * std::abs(z)) * z / std::abs(z);
   state s = series(p, w);
   const route way = path(a, z);
   int steps = 0;
@@ -128,13 +137,21 @@ inline cplx heun_general(const params& p, cplx z, int max_steps = 5000) noexcept
       if (steps++ == max_steps) return nan_value();
       const cplx rest = end - w;
       const double size = std::abs(rest);
-      const double reach = 0.22 * std::min({std::abs(w), std::abs(w - 1.0), std::abs(w - a)});
+      const double reach = pace * std::min({std::abs(w), std::abs(w - 1.0), std::abs(w - a)});
       const cplx step = size <= reach ? rest : rest * (reach / size);
-      s = taylor_step(p, w, s, step);
+      s = taylor_step(p, w, s, step, terms);
       w += step;
     }
   }
   return s.y;
+}
+
+inline checked heun_general_checked(const params& p, cplx z) noexcept {
+  const cplx u = heun_general(p, z);
+  const cplx v = heun_general(p, z, 5000, 40, 0.17, 0.35);
+  double error = safety * std::abs(u - v) / std::abs(u) + floor_error;
+  if (!(error >= 0.0)) error = std::numeric_limits<double>::infinity();
+  return {u, error};
 }
 
 }

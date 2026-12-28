@@ -35,8 +35,8 @@ int main() {
       ++calls;
       seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     } while (seconds < 0.02);
-    const long used = allocations - before;
-    std::printf("%.17g %.17g %.9g %ld\n", y.real(), y.imag(), seconds / calls, used);
+    const double error = heun::heun_general_checked(p, z).error;
+    std::printf("%.17g %.17g %.9g %ld %.6g\n", y.real(), y.imag(), seconds / calls, allocations - before, error);
     std::fflush(stdout);
   }
 }
