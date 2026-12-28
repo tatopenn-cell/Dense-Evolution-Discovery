@@ -56,6 +56,29 @@ python gallery.py
 
 ![Widest view, another palette](assets/mandelbrot_deep/1e-155_galassia_ghiaccio.jpg)
 
+## Tentacles and stars: stop on the way down
+
+The most varied shapes are not on the minibrot but on the way to it. Keep the centre on its nucleus and draw a view much wider than the minibrot, but still tiny: halfway down or three quarters of the way down, counted in the number of zeros.
+
+```bash
+python morph.py
+```
+
+| view | half width of the image | steps to escape |
+|---|---|---|
+| halfway | 4.345e-78 | 2861 to 2971 |
+| three quarters | 1.053e-116 | 5727 to 5874 |
+
+These need only a few thousand steps and draw in under a minute.
+
+![Three quarters of the way down: a star of branching arms, orange on purple](assets/mandelbrot_deep/1e-155_three_quarters_fire.jpg)
+
+![The same view in another palette](assets/mandelbrot_deep/1e-155_three_quarters_ice.jpg)
+
+![Halfway down: branching tentacles](assets/mandelbrot_deep/1e-155_halfway_fire.jpg)
+
+![The same view in another palette](assets/mandelbrot_deep/1e-155_halfway_ice.jpg)
+
 ## Times
 
 Eight threads of an Intel i5-8250U, clang (through zig) at `-O3`.
