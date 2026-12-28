@@ -1,0 +1,6 @@
+size,view,half_width,width,height,seconds,inside
+1e-155,minibrot,1.6,1600,1600,285,0.16
+1e-155,corona,6,1920,1080,122,0.02
+1e-155,ricami,25,1920,1080,94,0.001
+1e-155,galassia,200,1920,1080,89,0.0
+1e-1048,corona,6,960,540,826,0.02
