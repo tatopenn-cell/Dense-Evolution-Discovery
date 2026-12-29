@@ -11,7 +11,7 @@ Two ways of choosing the points are compared:
 - a **stack**: one three-variable stack of Padua curves (from the note on the cube) at each of n + 1 heights in the fourth variable;
 - **QR-Fekete**: points picked from a grid by QR factorisation with column pivoting.
 
-**Result in short.** The stack with rotations only has a Lebesgue constant of 283.7 at n = 8, against 123.1 for QR-Fekete: 2.3 times larger. Among the four stacks it is the best one for n = 4, 6 and 8.
+**Result in short.** The stack with rotations only has a Lebesgue constant of 283.7 at n = 8, against 123.1 for QR-Fekete: 2.3 times larger. Among the four stacks it is the best one for n = 4, 6 and 8. At n = 12 the stack takes 0.017 s to build and QR-Fekete 28 s, and the constants are 1428 and 397: 3.6 times larger.
 
 The module is `scripts/padua_points/padua4d_stack.py`; run the examples from that folder.
 
@@ -95,14 +95,38 @@ The four stacks differ only in how each layer is placed. **Rotations** turn the 
 - Adding the permutations to the rotations makes the constant larger at every degree measured: 625.5 against 283.7 at n = 8.
 - QR-Fekete is better than every stack at every degree measured.
 
+## Higher degrees and building time
+
+The stack with rotations and QR-Fekete, up to n = 12. The time is that of building the points only: for QR-Fekete it includes the matrix of the candidates and its factorisation.
+
+| n | points | candidates of QR-Fekete | time, stack (s) | time, QR-Fekete (s) | constant, stack | constant, QR-Fekete |
+|---|---|---|---|---|---|---|
+| 2 | 15 | 81 | 0.0008 | 0.0003 | 10.0 | 4.7 |
+| 4 | 70 | 625 | 0.0020 | 0.0079 | 46.8 | 28.6 |
+| 6 | 210 | 2401 | 0.0038 | 0.067 | 121.3 | 63.1 |
+| 8 | 495 | 6561 | 0.0062 | 0.73 | 283.7 | 123.1 |
+| 10 | 1001 | 14641 | 0.0098 | 5.6 | 899.0 | 203.7 |
+| 12 | 1820 | 28561 | 0.017 | 28 | 1427.9 | 397.0 |
+
+At n = 2 QR-Fekete is faster to build. From n = 4 on the stack is faster, and at n = 12 by a factor of 1600. Its constant is larger at every degree, by a factor between 1.6 (n = 4) and 4.4 (n = 10).
+
+## Where the Lebesgue function is large
+
+![The Lebesgue function for n = 8 on two plane slices, stack with rotations on the left and QR-Fekete on the right](assets/padua_points_4d/lebesgue_slices.png)
+
+Two slices of the hypercube, each in x and y, on a grid of 401 by 401 points; the colour scale is the same in the four panels. The upper row is the central slice z = u = 0: there the stack is the lower of the two, with a largest value of 71.9 against 96.2. The lower row is the slice z = u = 0.556, through the point where the search of Step 3 found the maximum of the stack: there the stack is large on the whole slice, up to 284.3 on the side y = -1, and QR-Fekete stays below 72.6. One slice does not show which set is better.
+
 ## Limits
 
 1. **Lower bounds.** Every constant is the largest value found at the test points. The true constant can be larger, and a set that looks better here is not proved better everywhere.
-2. **Four degrees only, up to n = 8.** They are not enough to state a growth law.
+2. **Six degrees only, up to n = 12.** They are not enough to state a growth law. The four stacks are compared up to n = 8. The fine grid of the lower slice finds 284.3 for the stack at n = 8, above the 283.7 of the table.
 3. **QR-Fekete depends on the linear algebra library.** The grid is symmetric, so several candidates can tie in the pivoting; this is the likely reason, not a proven one, for the following. Two runs of the same selection gave 4.69 and 4.88 at n = 2, and 111.2 and 116.7 at n = 8 with the test points without the grid of order 2n.
+4. **Times of one machine** (Intel i5-8250U, Windows, NumPy and SciPy): the median of five runs up to n = 8, one run of QR-Fekete at n = 10 and 12.
 
 ## Details
 
 The stacks are built from `Stack` in `padua3d_stack.py` and the heights from `leja_heights` in `padua3d.py`. The table of the constants is `scripts/padua_points/padua4d_lebesgue.csv`; `python scripts/padua_points/padua4d_stack.py` writes it again, with the figure. The computation is in double precision. The condition numbers of the interpolation matrices of the stack with rotations are 14, 52, 120 and 300 for n = 2, 4, 6 and 8.
+
+The table of times and constants up to n = 12 is `padua4d_scaling.csv`; `python scripts/padua_points/padua4d_scaling.py` writes it again, with the figure of the slices. It uses no random numbers beyond the 3000 test points of seed 7.
 
 The construction with permutations was the first one tried. The ablation in the table above showed that the permutations increase the constant, so the rotations alone became the main construction.
