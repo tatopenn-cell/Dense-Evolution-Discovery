@@ -106,6 +106,23 @@ The shifted line is better in 27 cases and worse in 45. With n = 0 the only case
 
 ![Relative error with the shifted line against the error with n = 0, one point per case; points above the dashed line are worse with the shift](assets/mittag_leffler/shift.png)
 
+## The function in the complex plane
+
+![Four phase portraits of the Mittag-Leffler function with negative second parameter; colour shows the argument of the value and the rings show its modulus](assets/mittag_leffler/phase.png)
+
+Each panel shows E_{α,β}(−z) for z in a square. The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero of the function. The dark part is outside the sector of Step 3, where the header returns NaN.
+
+The panels have a negative β, and here moving the line of Step 4 reduces the error, in one case by eight orders of magnitude. Largest relative error on 40 points per case with |z| up to 6 (seed 7), against Arb:
+
+| α | β | n = 0 | best n measured |
+|---:|---:|---:|---|
+| 0.5 | −4.5 | 4.2e-11 | 1.2e-11 with n = 5 |
+| 0.7 | −5.5 | 9.6e-10 | 1.9e-13 with n = 4 |
+| 1.0 | −6.5 | 1.1e-05 | 4.7e-14 with n = 7 |
+| 0.6 | −7.5 | 6.0e-09 | 1.7e-11 with n = 6 |
+
+These numbers are written by `python mittag_leffler_negative_beta.py` into `mittag_leffler_negative_beta.csv`. Points of the panels with |z| above 6 were not compared. Moving the line too far loses accuracy again: with n = 22 the first case is wrong by 1.2e-01. No rule for choosing n is given here; the values above were found by trying a few. The figure is drawn by `python mittag_leffler_figure.py`.
+
 ## Step 6: the general Fox H-function
 
 The exponential, the Bessel functions and the Mittag-Leffler function are all cases of one integral, the Fox H-function,
