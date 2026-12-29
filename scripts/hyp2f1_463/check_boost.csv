@@ -1,0 +1,7 @@
+seed,type,points,answered,above_1e-10,largest_error,one_over_z,one_over_one_minus_z,euler_polynomial
+20261212,double,500,412,0,7.9e-11,295,116,1
+20261212,long double,500,418,0,1.1e-15,268,149,1
+20261212,"cpp_complex_100, on the points refused in double",88,63,0,4.8e-20,28,35,0
+20261213,double,500,404,0,2.0e-12,304,100,0
+20261213,long double,500,407,0,3.4e-15,272,135,0
+20261213,"cpp_complex_100, on the points refused in double",96,73,0,8.8e-19,33,40,0

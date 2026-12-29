@@ -35,7 +35,7 @@ def _f88_mp(a, m, c, z, dps):
                 if k > 15 and abs(t) <= tol * abs(S2):
                     conv = True
                     break
-                t *= (a + m + k) * (N + k + 1) * (-iz) / ((k + 1) * (m + k + 1))
+                t *= (a + m + k) * (N + k + 1) * iz / ((k + 1) * (m + k + 1))
         else:
             t = base * mp.rgamma(cam)
             br = mp.digamma(1 + m) + mp.digamma(1) - mp.digamma(a + m) - mp.digamma(cam) + lm
