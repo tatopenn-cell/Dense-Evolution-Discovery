@@ -1,5 +1,13 @@
 # Modified Clenshaw recurrence for 3-term special functions: structure/residual splitting and dynamic renormalization
 
+![Three wave packets moving in a harmonic oscillator, drawn twice: with the modified recurrence the picture is complete, with the classic one the values beyond position 38 are missing](assets/modified_clenshaw/carpet.png)
+
+In the figure, three wave packets swing in a harmonic oscillator. Each point is the squared modulus of a sum of 1151 Hermite functions, ψ(x, t) = Σ c_k e^(−i(k+½)t) ψ_k(x), with position across and time upwards. **Above** it is computed with `modified_clenshaw_log` of this page. **Below** it is computed with the classic Clenshaw recurrence, which has no value in 23.7 % of the picture, the teal area beyond about |x| = 38, where two of the packets turn back: there ψ₀ is too small for a `double` and the backward values are too large.
+
+With the header no point is without a value. At 25 points drawn at random (seed 7) where the result is above 1e-6, the largest relative difference from a sum in 50 digits is 2.0e-11. The figure is drawn by `python carpet.py` in `scripts/modified_clenshaw/`, which compiles `carpet.cpp` and writes `carpet.csv`.
+
+## The recurrence
+
 In January 2020 C. Kormanyos and N. Thompson listed *"Modified Clenshaw recurrence for all special functions governed by 3-term recurrence relations"* as the opening item of the feature wishlist in [boostorg/math#303](https://github.com/boostorg/math/issues/303).
 
 Standard backward Clenshaw evaluates $S(x) = \sum_{k=0}^N c_k P_k(x)$ for $P_{k+1} = \alpha_k P_k + \beta_k P_{k-1}$ without computing individual $P_k(x)$, but suffers from catastrophic cancellation near boundary regimes ($\alpha_k + \beta_{k+1} \to +1$ or $\alpha_k - \beta_{k+1} \to -1$) and mantissa loss or overflow when the dominant eigenvalue $|\lambda_k| \neq 1$ (e.g., Hermite polynomials at large $x$, or complex arguments $z \in \mathbb{C}$).
