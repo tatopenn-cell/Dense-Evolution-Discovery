@@ -79,6 +79,8 @@ nav:
           - "Modified Clenshaw recurrence for 3-term special functions": modified_clenshaw.md
           - "A Caputo fractional differential equation in C++17": fractional_ode.md
           - "Visual audit of a special function, who answers, and the error against ball arithmetic": visual_audit.md
+      - "Option pricing":
+          - "A European option under the Heston model with the COS method": heston_cos.md
       - "Hypergeometric 2F1":
           - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
           - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
