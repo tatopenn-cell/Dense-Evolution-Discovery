@@ -70,6 +70,21 @@ nan+nanj
 
 The last line is NaN: the segment to z = 2 passes through the singular point 1. The function also returns NaN when z is 1 or a, when a = 0, when γ is zero or a negative integer, when a series does not converge and when the walk needs more than 5000 steps.
 
+## The function in the complex plane
+
+![Four phase portraits of the general Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_general/phase.png)
+
+The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp lines that leave the points 1 and a are the cuts of Step 4: the two sides belong to different branches.
+
+| panel | a | q | α | β | γ | δ | largest error on 30 points |
+|---|---|---|---|---|---|---|---:|
+| top left | 2 | 25 | 1.5 | 2 | 1.5 | 0.5 | 1.7e-10 |
+| top right | −1 | 0 | 6 | 5 | 1.5 | 2 | 1.3e-10 |
+| bottom left | −2 | 30i | 2 | 2 | 1 | 1 | 1.8e-14 |
+| bottom right | 2 | 0.5 | 8.5 | −5.5 | 1.5 | 0.5 | 1.0e-04 |
+
+The errors are relative, against the Arb reference of Step 5, at points drawn at random (seed 7). The last panel has a real loss of digits: at z = 2.945 + 0.055i the value is wrong by 1.0e-04, the worst of its 30 points and the only one above 1e-08, and `heun_general_checked` of Step 8 reports an estimate of 4.6e-04 there. The figure is drawn by `python heun_figure.py`, which compiles `heun_grid.cpp` and writes `heun_figure.csv`.
+
 ## Step 5: the check against ball arithmetic
 
 `heun_arb.py` solves the same equation with `python-flint` in 300 bits, with its own stepping, and repeats each value with two step sizes and two orders.

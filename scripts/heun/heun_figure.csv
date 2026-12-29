@@ -1,0 +1,5 @@
+panel,largest_relative_error_30_points,pixels_without_value
+"a = 2, q = 25",1.7e-10,0
+"a = −1, α = 6, β = 5",1.3e-10,0
+"a = −2, q = 30i",1.8e-14,0
+"a = 2, α = 8.5, β = −5.5",1.0e-04,0
