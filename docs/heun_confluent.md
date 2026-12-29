@@ -79,6 +79,21 @@ int main() {
 
 This prints `0.419710979525 0.027946389825 6.3e-15`. The names are `value`, `value_checked` and `value_auto`, and nothing is allocated on the heap.
 
+## The function in the complex plane
+
+![Four phase portraits of the confluent Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_confluent/phase.png)
+
+The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp line that leaves the point 1 to the right is the cut: the two sides belong to different branches. The dense stripes are where the argument of the value turns quickly, towards the irregular point at infinity.
+
+| panel | q | α | γ | δ | ε | largest error on 30 points |
+|---|---|---|---|---|---|---:|
+| top left | −20 | 1 | 2 | 1 | 1 | 1.3e-14 |
+| top right | 0 | 1 | −6.5 | 1 | 2 | 4.6e-14 |
+| bottom left | 30i | 5 | 1.5 | 1.5 | 4 | 6.3e-11 |
+| bottom right | 0 | 20 | 1.5 | 0.5 | 0 | 2.2e-14 |
+
+The values are those of `heun_confluent_auto`. The errors are relative, against the Arb reference of Step 5, at points drawn at random (seed 7). The figure is drawn by `python heun_confluent_figure.py`, which compiles `heun_confluent_grid.cpp` and writes `heun_confluent_figure.csv`.
+
 ## Step 5: the check against ball arithmetic
 
 ```bash

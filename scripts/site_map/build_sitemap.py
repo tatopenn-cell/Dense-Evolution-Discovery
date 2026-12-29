@@ -5,6 +5,7 @@ import re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 NAV_FILE = os.path.join(ROOT, "mkdocs.yml")
 JS_FILE = os.path.join(ROOT, "docs", "javascripts", "sitemap.js")
+HOME_FILE = os.path.join(ROOT, "docs", "index.md")
 
 
 def unquote(s):
@@ -76,6 +77,43 @@ def fill(nodes):
             fill(n["children"])
 
 
+def pages(node):
+    if "file" in node:
+        return [node]
+    return [p for n in node["children"] for p in pages(n)]
+
+
+def links(nodes):
+    return " \u00b7 ".join(f"[{'Overview' if n['title'] == 'index' else n['title']}]({n['file']})" for n in nodes)
+
+
+def index(nav):
+    out = ["## Index", "", "Every page, in the order of the menu. To search by words, open the [map of the pages](map.md).", ""]
+    for section in nav:
+        if "file" in section:
+            continue
+        out += [f"### {section['title']}", ""]
+        direct = [n for n in section["children"] if "file" in n]
+        if direct:
+            out += [links(direct), ""]
+        for group in section["children"]:
+            if "file" not in group:
+                out.append(f"- **{group['title']}**: {links(pages(group))}")
+        if len(direct) < len(section["children"]):
+            out.append("")
+    return "\n".join(out)
+
+
+def write_home(nav):
+    raw = open(HOME_FILE, "rb").read().decode("utf-8")
+    nl = "\r\n" if "\r\n" in raw else "\n"
+    text = raw.replace("\r\n", "\n")
+    a = text.index("<!-- index:start -->") + len("<!-- index:start -->")
+    b = text.index("<!-- index:end -->")
+    text = text[:a] + "\n" + index(nav) + text[b:]
+    open(HOME_FILE, "wb").write(text.replace("\n", nl).encode("utf-8"))
+
+
 def main():
     nav = read_nav()
     fill(nav)
@@ -84,6 +122,7 @@ def main():
     b = js.index(";\n\n  var MACROS")
     js = js[:a] + json.dumps(nav, ensure_ascii=False) + js[b:]
     open(JS_FILE, "w", encoding="utf-8").write(js)
+    write_home(nav)
     count = lambda ns: sum(1 if "file" in n else count(n["children"]) for n in ns)
     print("pages in the map:", count(nav))
 

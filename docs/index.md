@@ -1,26 +1,63 @@
 # Dense-Evolution-Discovery
 
+<!-- index:start -->
+## Index
+
+Every page, in the order of the menu. To search by words, open the [map of the pages](map.md).
+
+### Papers
+
+[Overview](papers/index.md) · [Variance in float32: the paper](papers/float32_variance.md) · [Sound](papers/lerch_sound.md) · [Padua points: the paper](papers/padua_points.md) · [Hurwitz zeta and Lerch transcendent: the paper](papers/hurwitz_lerch.md) · [Hurwitz zeta and Lerch transcendent: the logbook](papers/hurwitz_lerch_logbook.md) · [Variance in float32: Shift, Centring and Compensated Tree Sum](dense_armor_float32_variance.md) · [Making the offline split of a regression tree online](ebst_lagrange_reference.md)
+
+### Numerics
+
+- **Special functions and differential equations**: [The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour](mittag_leffler_mellin.md) · [The general Heun function by analytic continuation](heun_general.md) · [The confluent Heun function](heun_confluent.md) · [Painlevé II, Hastings-McLeod](painleve2.md) · [Quasinormal modes of Kerr black holes](kerr_qnm.md) · [Modified Clenshaw recurrence for 3-term special functions](modified_clenshaw.md)
+- **Hypergeometric 2F1**: [hyp2f1 with large parameters](hyp2f1_large_parameters.md) · [hyp2f1 for Re(z) < 0: cancellation and early stop](hyp2f1_ariadne.md) · [hyp2f1 for abs(z) >= 1.1: the 1/z transformation](hyp2f1_ariadne_387.md) · [hyp2f1 for 0 < a <= 1, b < c < 0, abs(z) near 1](hyp2f1_3716.md) · [hyp2f1 for b - a an integer and abs(z) > 1](hyp2f1_463.md)
+- **Zeta, Lerch and Bernoulli numbers**: [The Lerch transcendent and polylogarithms](lerch_transcendent.md) · [Complex Hurwitz zeta in double-double C++17](hurwitz_zeta.md) · [Hurwitz zeta for Re s < 0: the methods of the literature, checked](hurwitz_negative_re_s.md) · [Exact B_2m for a single m: Voronoi congruence and CRT against the tangent numbers](bernoulli_crt.md)
+- **Interpolation and approximation**: [Padua points: interpolation and cubature in two variables](padua_points.md) · [Interpolation points in the cube: approximate Fekete points](padua_points_3d.md) · [Interpolation points in four variables: stacks and QR-Fekete](padua_points_4d.md) · [Heterogeneous-unit bivariate interpolation](unit_interpolation.md) · [Parseval shearlets in 3D, cropped to 5-smooth boxes](shearlets_3d.md)
+- **Signals and control**: [findfreqs: a range symmetric for low-pass and high-pass](findfreqs_symmetric_range.md) · [Bode diagrams from a table](bode_from_a_table.md)
+- **Arrays and float32**: [Float32 sums over outer axes](float32_outer_sum.md) · [Einsum on latticed tensors](sparse_latticed_tensors.md)
+- **Fractals**: [Deep Mandelbrot](mandelbrot_deep.md)
+
+### Repository
+
+[Architecture & Ecosystem](repository_architecture.md) · [Legacy experiments (1-25) and datasets](legacy_experiments.md)
+
+### MPS GPU Optimization
+
+[Bucketed SVD + Gate Blocking](mps_gpu_optimization.md)
+
+### Diagnostics & Healing
+
+- **Density-Matrix Diagnostics**: [Sandwiched Renyi Divergence](sandwiched_renyi_density_matrix.md) · [Quantum Ruzsa Key Unitary & Magic Entropy](quantum_ruzsa_magic_entropy.md) · [Classical Shadows: Bug Fix & Magic Entropy Estimation](quantum_shadows_magic_entropy.md) · [Kullback-Leibler Divergence](kullback_leibler_divergence.md)
+- **Vector Healing**: [Stratonovich-Projection Vector Healing](stratonovich_vector_healing.md) · [Healing Trigger False-Positive Audit](healing_trigger_false_positive_audit.md) · [Leaky-Switch Differentiable Healing](leaky_differentiable_healing.md) · [ZNE Healing-Branch Sigma Provenance: a Confound](zne_healing_sigma_provenance.md) · [Central Charge (Calabrese-Cardy)](central_charge_calabrese_cardy.md)
+
+### Philosophy
+
+[To be or not to be](to_be_or_not_to_be.md)
+
+### Dense-Armor: Robot Safety Monitoring
+
+- **Sensor Validation**: [Dense-Armor on Real IMU Sensor Data](imu_sensor_validation.md) · [Dense-Armor on Real Lidar Sensor Data](lidar_sensor_validation.md) · [Dense-Armor on Real Robot-Arm Data (LeRobot)](lerobot_calibration_regime_detection.md) · [Real-Time Streaming Latency on Real LeRobot Data](realtime_streaming_lerobot.md)
+- **Detection & Drift Algorithms**: [Predicting CUSUM Detectability From Theory](cusum_detectability_theory.md) · [Contributing Drift Detectors to river](river_drift_detector_contribution.md) · [Online Platt Scaling for river](river_platt_scaling.md) · [Neural Bricks for Online and Classic Learning](neural_bricks_plan.md) · [Online Metric Learning: OASIS, LEGO, POLA](river_metric_learning.md) · [StandardScaler.partial_fit overflow for scikit-learn](scikit_learn_overflow.md) · [Cross-Channel Correlation for Robot Fault Detection](cross_channel_correlation_fault_detection.md) · [Deadband/Backlash Gating for Spike/Regime](deadband_gate_spike_regime.md) · [Streaming Causal Deviation Detector](streaming_deviation_detector.md) · [Native Multi-Channel Support](multichannel_wrapper.md) · [Cross-Channel Mahalanobis Fusion (Negative Result)](cross_channel_mahalanobis_imu.md)
+- **Safety & Control**: [A Causal Rate Limiter for Real Motor Commands](rate_limiter_real_joint_commands.md) · [A Geometric CBF Filter for Real Robot Commands](geometric_cbf_filter_real_joint_commands.md) · [RoboGuard-Inspired LTL Safety Check (with Claude)](roboguard_inspired_ltl_safety_check.md) · [The Full Safety Chain, Live](live_safety_loop.md) · [A Universal Point-to-Point Trajectory Generator](quintic_trajectory_planner.md) · [A Kinematic Tracking Controller](kinematic_tracking_controller.md)
+- **Integration & Deployment**: [A Minimal ROS2 Deviation Node](ros2_deviation_node.md) · [A Real Live Gazebo Physics Loop](gazebo_live_physics_loop.md)
+- **Security**: [Indirect Prompt Injection vs. Dense-Armor](agent_indirect_prompt_injection.md) · [A Pre-Reasoning Numeric Shield on Real Attack Telemetry](tool_output_shield.md)
+
+### Dense-Evolution: Quantum Simulation & Physics
+
+- **Materials & Tight-Binding**: [Harrison / VHD Tight-Binding](harrison_tight_binding.md) · [Hubbard Square (Mott Localization, d-Wave Pairing)](hubbard_square_arovas.md) · [Germanium iSWAP Validation](germanium_iswap_validation.md)
+- **Noise, Error Mitigation & Validation**: [Photonic Predictive ZNE](photonic_predictive_zne.md) · [JSD-ZNE Noise Generalization](jsd_zne_noise_generalization.md) · [Pink-Noise ZNE Windowed Coherence](pink_noise_zne_windowed_coherence.md) · [Single-Qubit ZNE with Bloch-Ball Projection](single_qubit_bloch_ball_zne.md) · [Single-Qubit Coherence Nudge for ZNE](single_qubit_coherence_zne.md) · [Single-Qubit Population (JSD) Nudge for ZNE](single_qubit_jsd_zne.md) · [Expectation-Value Nudge for ZNE](expectation_nudge_zne.md) · [Cosmic-Ray Burst Validation](cosmic_ray_burst_validation.md) · [Cosmic-Ray Bursts: Zone-Weighted Decoding](cosmic_ray_zone_weighted_decoding.md) · [Finding the Noisy Qubits from the Check Alarms](syndrome_rate_estimator.md) · [VQE + ZNE + Autodiff (No Dense Hamiltonian)](vqe_pauli_sum_zne_autodiff.md)
+- **Exotic Physics**: [Traversable-Wormhole Teleportation](wormhole_syk_teleportation.md) · [Negative Time (Weak-Value Group Delay)](negative_time_group_delay.md) · [Quantum Many-Body Scar Investigation](quantum_scar_investigation.md) · [Dynamic Vacuum Pressure Theory](dynamic_vacuum_pressure_theory.md) · [Companion: Z₂ Operator Family (Prisma)](prisma_operator_family.md) · [Supplement: Gentile Statistics](gentile_supplement.md) · [Unified Formula (Lambert W map)](dvpt_unified_formula.md) · [Asymptotic Width of the Pöschl-Teller Ground State](dvpt_poschl_teller_width.md) · [Closing the Inverse Temperature β](dvpt_beta_closure.md) · [Deriving the Operator Parameter μ](dvpt_mu_derivation.md) · [Ghost-Free Horndeski Embedding](ja_horndeski_embedding.md)
+- **Simulator Infrastructure**: [Chunk: Distributed & Disk-Backed Simulation](chunk_distributed_disk_experiment.md) · [Chunk: GPU Dynamic-Cap Finding](chunk_gpu_cap_finding.md) · [native_hf: d-Shell Support](native_hf_d_shell_experiment.md) · [Gauge-Safe Gradients at Eigenvalue Degeneracy (Kato)](spectral_evolve_kato_degeneracy.md)
+- **CASMI26 Chemistry & QM/MM**: [Isodesmic Bond-Scission Energy](isodesmic_bond_scission_energy.md) · [JAX Spectral Retrieval](jax_spectral_retrieval_casmi26.md) · [QM/MM Region Partitioning + MMFF94 Correction](qmmm_region_partitioning_mmff_correction.md) · [QM/MM Bond Order and Electrostatic Embedding](qmmm_bond_order_and_embedding.md) · [QM/MM Region Utilities](qmmm_utils.md)
+<!-- index:end -->
+
 This repository holds measured, reproducible work in numerical computing and quantum simulation, one page per topic, each with the script that produced its numbers. The newest pages are numerics: the Gauss hypergeometric function 2F1 where SciPy returns nan or wrong digits, the Padua points for interpolation and cubature in two variables, Bode diagrams from a table, and float32 sums and variance. Next to them are the Dense-Armor experiments on robot safety monitoring and the experiments run on **Dense Evolution**, a *Statevector* quantum simulator with 64-bit double precision (`complex128`) and JAX XLA compilation: Transverse Field Ising Model (TFIM), tight-binding fermions, semiconductor thermodynamics and quantum error mitigation. The older experiments ran on Dense Evolution v8.1.61.
 
 Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/CITATION.cff) in the repository root, or cite directly via the concept DOI [10.5281/zenodo.21855620](https://doi.org/10.5281/zenodo.21855620).
 
-**New here?** Start with the Latest Results below. The 25 earlier experiments, the repository layout and the output datasets are on the page [Legacy experiments](legacy_experiments.md); every claim there links to the exact script that produced it, so you can run it yourself.
-
----
-
-## Sections
-
-The newest work has its own dedicated page per topic (see the sidebar); everything older lives inline further down this page, one numbered experiment at a time.
-
-- **[Repository](repository_architecture.md)** — what every script and test file does.
-- **[Map of the pages](map.md)** — an interactive map of every page of this site: filter by title, section or first line, click a page to read its first line.
-- **Numerics** — [hyp2f1 with large parameters](hyp2f1_large_parameters.md) · [hyp2f1 for Re(z) < 0](hyp2f1_ariadne.md) · [hyp2f1 for abs(z) >= 1.1](hyp2f1_ariadne_387.md) · [hyp2f1 near the unit circle](hyp2f1_3716.md) · [hyp2f1 for b - a an integer](hyp2f1_463.md) · [The Lerch transcendent and polylogarithms](lerch_transcendent.md) · [Complex Hurwitz zeta in C++17](hurwitz_zeta.md) · [3D Parseval shearlets](shearlets_3d.md) · [Padua points](padua_points.md) · [Bode diagrams from a table](bode_from_a_table.md) · [findfreqs](findfreqs_symmetric_range.md) · [Float32 sums over outer axes](float32_outer_sum.md) · [Einsum on latticed tensors](sparse_latticed_tensors.md)
-- **[MPS GPU Optimization](mps_gpu_optimization.md)** — bucketed-SVD dispatch and gate blocking for `MPSSimulator.run_circuit_jit`, 2.16x on real GPU hardware.
-- **Density-Matrix Diagnostics** — [Sandwiched Renyi Divergence](sandwiched_renyi_density_matrix.md) · [Quantum Ruzsa Key Unitary & Magic Entropy](quantum_ruzsa_magic_entropy.md) · [Classical Shadows: Bug Fix & Magic Entropy Estimation](quantum_shadows_magic_entropy.md)
-- **Vector Healing** — [Stratonovich-Projection Vector Healing](stratonovich_vector_healing.md) · [Healing Trigger False-Positive Audit](healing_trigger_false_positive_audit.md) · [Leaky-Switch Differentiable Healing](leaky_differentiable_healing.md)
-- **[Dense-Armor: Robot Safety Monitoring](live_safety_loop.md)** — drift/fault detection and safety filtering on real IMU, Lidar, and LeRobot data.
-- **Dense-Evolution: Quantum Simulation & Physics** — [Harrison / VHD Tight-Binding](harrison_tight_binding.md) · [Traversable-Wormhole Teleportation](wormhole_syk_teleportation.md) · [Photonic Predictive ZNE](photonic_predictive_zne.md) · [Quantum Many-Body Scar Investigation](quantum_scar_investigation.md)
-- **[Dynamic Vacuum Pressure Theory](dynamic_vacuum_pressure_theory.md)** — Salvatore Pennacchio's own theoretical-physics paper, published here as its primary citable record: a `cosh`-shaped vacuum regularization derived from three independent directions (a no-go theorem, a statistical derivation, a dynamical-attractor proof), checked against real EHT/LIGO/NICER data, with a `dense_evolution`-verified Z₂ symmetry linking `cosh`, the Bell state, and Taoist duality.
+**New here?** Start with the index above or with the Latest Results below. The 25 earlier experiments, the repository layout and the output datasets are on the page [Legacy experiments](legacy_experiments.md); every claim there links to the exact script that produced it, so you can run it yourself.
 
 ---
 
