@@ -59,6 +59,23 @@ Nothing warns about it. Compare two numbers of steps before trusting a result.
 
 The article that proposes the scheme gives, in its Table 3, the error at t = 1 of `D^α y = -y` for α = 0.1, 0.3, 0.5, 0.7 and 0.9 with 10 to 320 equal steps. With r = 1 this header gives all 30 values to the three digits printed. The script is `check_paper.py`, the table `check_paper.csv`.
 
+## Step 5: the maps
+
+![Four maps of the absolute error: along the time for each order alpha, and the largest error for each pair of alpha and lambda, with equal steps on the left and r = 2 on the right](assets/fractional_ode/maps.png)
+
+**Top:** the error along the time, for α from 0.1 to 1, with λ = 1 and 320 steps. With equal steps the first times are the worst, for small α; the grey area has no grid points. With r = 2 the grid reaches t = 1e-5 and the error near zero is lower, but for α near 0.1 it does not disappear. The thin dark line is where the error changes sign.
+
+**Bottom:** the largest error on the grid with 80 steps, for α from 0.1 to 1 and λ from 0.1 to 20. The dark red corner, small α and large λ, has errors of 1 or more: the answer is useless there.
+
+| of the 2,208 pairs (α, λ) | r = 1 | r = 2 |
+|---|---:|---:|
+| largest error above 0.01 | 690 | 432 |
+| largest error above 1 | 305 | 344 |
+
+The graded grid makes fewer pairs inaccurate and slightly more pairs completely wrong.
+
+The maps are drawn by `maps.py`, with the numbers in `map_alpha_t.csv` and `map_alpha_lambda.csv`. Here the reference is the series of E_α(−x) for x ≤ 1 and its integral representation for x > 1, checked against the Arb series on 75 points, largest difference 4.3e-15.
+
 ## Limits
 
 1. **Linear equation only.** Nonlinear problems and systems have not been tested.
