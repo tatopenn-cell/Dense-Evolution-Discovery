@@ -1,0 +1,83 @@
+# The action of the matrix exponential on a vector, in C++17
+
+![Four maps: the error and the number of matrix-vector products for a convection-diffusion matrix and for a 2 by 2 non-normal matrix](assets/expmv/maps.png)
+
+The solution of the linear system `y' = A y` with `y(0) = b` is `y(t) = exp(tA) b`. For a large sparse matrix A the matrix `exp(tA)` is full and too large to build, but its **action** on b needs only products of A with vectors.
+
+This page is a small header, `scripts/expmv/expmv.hpp`, with the algorithm of Al-Mohy and Higham: cut the time into s steps, and in each step apply the first m terms of the Taylor series of the exponential. It is a prototype of what [Eigen issue 2638](https://gitlab.com/libeigen/eigen/-/issues/2638) asks for, without using Eigen.
+
+## Step 1: one vector
+
+Run it from `scripts/expmv/`.
+
+```cpp
+#include <cstdio>
+
+#include "expmv.hpp"
+
+int main()
+{
+   const expmv::csr a = {3, {0, 2, 5, 7}, {0, 1, 0, 1, 2, 1, 2}, {-2, 1, 1, -2, 1, 1, -2}};
+   expmv::info used{};
+   const auto x = expmv::action(a, 1.0, {1, 0, 0}, &used);
+   std::printf("%.15f %.15f %.15f\n", x[0], x[1], x[2]);
+   std::printf("degree %zu, steps %zu, products %zu\n", used.degree, used.steps, used.products);
+}
+```
+
+It prints:
+
+```text
+0.215060185905783 0.185179115395620 0.079724902669170
+degree 25, steps 1, products 22
+```
+
+The three numbers agree in all the printed digits with the exponential computed by [Arb](https://arblib.org).
+
+The matrix is given by rows (CSR): its size, where each row starts, the column of each entry and its value. Each column appears at most once in a row.
+
+## Step 2: how the two numbers are chosen
+
+The article gives, for each degree m, a largest norm θ_m that the series of degree m can take with an error of the size of the rounding of `double`. The header takes the degrees 5, 10, ..., 55 of its Table 3.1, and for each needs `s = ceil(‖tA‖₁ / θ_m)` steps. It chooses the pair with the smallest m·s. Before that it subtracts from A the mean of its diagonal, which makes the norm smaller, and it stops a series when two terms in a row are negligible.
+
+## Step 3: against ball arithmetic
+
+Relative error in the 1-norm against `exp(tA) b` computed by Arb, with b a vector of ones.
+
+| matrix | n | t | ‖tA‖₁ | error | products |
+|---|---:|---:|---:|---:|---:|
+| diffusion, symmetric | 30 | 0.1 | 384 | 3.1e-14 | 920 |
+| convection-diffusion | 30 | 0.1 | 502 | 4.5e-14 | 1,387 |
+| random dense, seed 7 | 30 | 1 | 31.9 | 3.4e-16 | 86 |
+| skew-symmetric, seed 7 | 30 | 1 | 39.4 | 1.6e-15 | 119 |
+| skew-symmetric, seed 7 | 30 | 10 | 394 | 7.9e-15 | 1,191 |
+| 2 × 2 non-normal, a = 1e4 | 2 | 1 | 1.0e4 | 4.5e-15 | 6,137 |
+
+On two planes of 961 points (the maps at the top):
+
+| map | points measured | median error | largest error | above 1e-12 |
+|---|---:|---:|---:|---:|
+| convection-diffusion, c from 0 to 200, t from 1e-4 to 1 | 873 | 7.5e-16 | 1.9e-12 | 10 |
+| [[1, a], [0, -1]], a from 1 to 1e4, t from 0.1 to 10 | 961 | 3.3e-16 | 2.4e-13 | 0 |
+
+The other 88 points of the first map, the grey corner, have a solution below 1e-290, under the range of `double`. There the header returns numbers whose sum is at most 5.7e-313.
+
+## Step 4: what the simple choice of steps costs
+
+The 2 × 2 matrix has eigenvalues 1 and -1, so `exp(tA)` is not large because of them, but its norm grows with a. The header looks only at the norm, and for a = 1e4 and t = 10 it uses 60,690 products on a matrix of size 2. The article avoids most of this by estimating the norms of powers of A, `‖A^p‖^(1/p)`, which for this matrix are far smaller than ‖A‖. **That estimate is not implemented here,** and it is the main thing missing for non-normal matrices.
+
+## Limits
+
+1. **No estimate of the norms of powers,** see Step 4. No balancing.
+2. **Real scalars, one vector, one time.** The article also treats several vectors and a sequence of times.
+3. **Small matrices only.** The measurements use n = 30 and n = 2; large sparse matrices and timings were not measured.
+4. **No error estimate is returned.**
+5. **One compiler.** The runs were made with clang (`zig c++`) on Windows.
+
+## Details
+
+The tables are `scripts/expmv/cases.csv`, `map_convection.csv` and `map_pair.csv`, made by `python check.py`, which needs `python-flint`, `numpy`, `matplotlib` and a compiler in `CXX`. The convection-diffusion matrix is the centred difference of `u'' + c u'` on 30 points of (0, 1).
+
+## References
+
+A. H. Al-Mohy, N. J. Higham, "Computing the action of the matrix exponential, with an application to exponential integrators", SIAM Journal on Scientific Computing 33 (2011) 488-511; read in the [authors' copy, MIMS EPrint 2010.30](https://eprints.maths.manchester.ac.uk/1591/1/covered/MIMS_ep2010_30.pdf).

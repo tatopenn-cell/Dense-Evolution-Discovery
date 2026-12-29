@@ -1,0 +1,7 @@
+matrix,n,t,norm_tA,relative_error,degree,steps,products
+"diffusion, symmetric",30,0.1,384,3.13e-14,55,20,920
+convection-diffusion,30,0.1,502,4.53e-14,55,32,1387
+"random dense, seed 7",30,1.0,31.9,3.39e-16,50,4,86
+"skew-symmetric, seed 7",30,1.0,39.4,1.55e-15,55,4,119
+"skew-symmetric, seed 7",30,10.0,394,7.87e-15,55,40,1191
+"2 x 2 non-normal, a = 1e4",2,1.0,1e+04,4.49e-15,55,1011,6137
