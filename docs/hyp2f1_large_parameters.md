@@ -9,7 +9,7 @@ In the figure, each pixel is a value of z with abs(z) > 1.05, and the colour is 
 | SciPy 1.18.1 | 87,836 | 138 | 73,993 | 1.5e+05 |
 | double-double | 87,836 | 50,414 | 6,976 | 9.1e-12 |
 
-The method of this page is much better than SciPy on this square and it is **not** correct everywhere: in a ring around the unit circle it is as wrong as SciPy. The two points used in the tables below, 3 + 4j and 1.3 + 2.7j, are outside that ring. The figure and `error_map.csv` come from `python error_map.py` in `scripts/hyp2f1_large/`, on a grid of 300 × 300 points, with Arb as reference; at z = 0.3 + 1.05j and z = 1.06 the errors of the method were also confirmed with mpmath at 150 digits.
+The method of this page is much better than SciPy on this square and it is **not** correct everywhere: in a ring around the unit circle it is as wrong as SciPy. The two points used in the tables below, 3 + 4j and 1.3 + 2.7j, are outside that ring. [Step 9](#step-9-in-float64-the-euler-integral-through-a-saddle) computes the same square in float64 without the ring. The figure and `error_map.csv` come from `python error_map.py` in `scripts/hyp2f1_large/`, on a grid of 300 × 300 points, with Arb as reference; at z = 0.3 + 1.05j and z = 1.06 the errors of the method were also confirmed with mpmath at 150 digits.
 
 The Gauss function 2F1(a, b; c; z) of SciPy is wrong by many orders of magnitude for some large parameters. This page measures it, and tests one way to compute two families: a = b with integers c > a and abs(z) > 1, and positive integers a, b with a large negative c. It is a diagnostic: it is not part of SciPy and it does not fix the general function.
 
@@ -241,10 +241,59 @@ A result is accepted when both are at most 1e-12. The rule and the threshold wer
 
 The program of the blind test is in Details.
 
+## Step 9: in float64, the Euler integral through a saddle
+
+For c > b > 0 the function is an integral ([DLMF 15.6.1](https://dlmf.nist.gov/15.6#E1)):
+
+$$
+F(a,b;c;z)=\frac{\Gamma(c)}{\Gamma(b)\,\Gamma(c-b)}\int_0^1 t^{b-1}(1-t)^{c-b-1}(1-zt)^{-a}\,dt .
+$$
+
+Along the segment from 0 to 1 the integrand can be far larger than the integral. The path can be moved, and on the path of steepest descent through a saddle point the terms do not cancel.
+
+```python
+from saddle import value
+f, cancel, segments = value(20, 20, 70, 0.3 + 1.05j)
+print(f)
+```
+
+This prints `(1.0535865967502667-0.061138436914589284j)`, in float64. At this z the double-double sums of Step 6 are wrong by a factor of 8e11. `cancel` is the sum of the absolute values of the terms divided by the absolute value of their sum, here 1.0005.
+
+`saddle.py` does four things. It solves a quadratic equation for the two saddle points. From a saddle it follows the two directions of steepest descent until they reach 0 and 1. It keeps the path only if it does not go around the point t = 1/z. It integrates along it with 20-point Gauss-Legendre rules on at most a few dozen segments.
+
+![Map of the relative error of the Euler integral through the saddle for 2F1(20, 20; 70; z): the same colour, between 1e-16 and 1e-14, everywhere outside the unit disc](assets/hyp2f1_large_parameters/saddle_map.png)
+
+On the grid of the figure at the top of the page, 87,836 points, every error is at most 5.2e-15 (median 1.3e-15) and the cancellation is at most 1.01. The upper half plane is computed and the lower one is its mirror image, since the function of the conjugate is the conjugate.
+
+Other parameters, each on 1,756 points of the square [-6, 6] × [0, 6] with abs(z) > 1.05, against Arb:
+
+| (a, b; c) | no path | median error | largest error |
+|---|---:|---:|---:|
+| (20, 20; 70) | 0 | 1.3e-15 | 4.5e-15 |
+| (30, 30; 70) | 0 | 1.1e-14 | 1.5e-14 |
+| (20, 35; 90) | 0 | 2.4e-14 | 2.8e-14 |
+| (12.5, 20.3; 55.7) | 0 | 2.3e-14 | 2.6e-14 |
+| (5, 100; 130) | 0 | 1.5e-14 | 2.2e-14 |
+| (200, 150; 500) | 0 | 1.5e-13 | 1.9e-13 |
+| (150, 40; 90) | 887 | 1.0e-13 | 1.5e-13 |
+
+The error grows with the size of the parameters because the ratio of Gamma functions is taken through `math.lgamma`. In the last row a is larger than c and on half of the points no path is found: the function returns NaN there.
+
+**The two endpoints.** The error against the smaller of the exponents b - 1 and c - b - 1, with a = 2.5, 20 and 60 on 195 random points each (seed 11):
+
+| smaller exponent | 0.5 | 1 to 19 |
+|---|---:|---:|
+| largest error | 2.5e-03 | 4.4e-14 |
+
+With the exponent 0.5 the integrand has a square-root end that the quadrature does not resolve, so `value` returns NaN below 1, that is for b < 2 or c - b < 2. In this test no path was missing for a = 2.5 and 20; all the missing ones have a = 60.
+
+The programs are `saddle_map.py`, `saddle_triples.py` and `saddle_edges.py` in `scripts/hyp2f1_large/`, each with its csv file.
+
 ## Details
 
 ### Limits
 
+- Step 9 needs c > b > 0 with b >= 2 and c - b >= 2. Its choice of the path is a rule checked on the cases listed there, not a proof; it gives no error estimate, it is Python and it was not timed.
 - Near the unit circle the two sums of Step 6 lose every digit for (a, c) = (20, 70), as the figure at the top shows, and the function does not say so. It has no estimate of its own error.
 - Only a = b, integers c > a >= 1, abs(z) > 1.
 - The accuracy falls as the cancellation grows: 2e-6 for a = 30, c = 70, z = 1.3 + 2.7j.

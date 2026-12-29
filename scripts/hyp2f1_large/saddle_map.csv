@@ -1,0 +1,2 @@
+method,points,below_1e-10,below_1e-13,above_1,no_path,median,largest,largest_cancellation,most_segments
+saddle-float64,87836,87836,87836,0,0,1.3e-15,5.2e-15,1.01,21
