@@ -1,0 +1,2 @@
+case,points,answered,compared,above_1e-12,above_1e-10,above_1e-6,median_error,largest_error,worst_x,worst_y
+hyp1f1_b_m20,50176,50176,50176,2,0,0,7.1e-17,4.3e-12,36.83035714285714,-35.49107142857143
