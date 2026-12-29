@@ -142,7 +142,7 @@ int main() {
 
 This prints `4.283600957780e-02`, which is 2 z^((b1+b2)/2) K(2√z) with the Bessel function K of order b1 − b2 = 0.5.
 
-The range of integration is not fixed: the header looks for the values of y where the integrand has fallen by a factor e^40 from its largest value, then halves the step until two sums agree. It returns NaN when the range would pass |y| = 4000, when no vertical line separates the two families of poles, and outside the sector |arg z| < πΔ/2, where Δ is the sum of the weights of the first m and n parameters minus the sum of the others.
+The range of integration is not fixed: the header looks for the values of y where the integrand has fallen by a factor e^40 from its largest value, then halves the step until two sums agree. It returns NaN when the range would pass |y| = 4000, when a pole of one family coincides with a pole of the other, and outside the sector |arg z| < πΔ/2, where Δ is the sum of the weights of the first m and n parameters minus the sum of the others.
 
 `python fox_h_arb.py` compares it with Arb:
 
@@ -158,12 +158,46 @@ The range of integration is not fixed: the header looks for the values of y wher
 | Mittag-Leffler with complex β, 2 cases | 1.3e-14 or less |
 | one weight B = 6 | 6.1e-14 |
 
+## Step 7: poles that a straight line cannot separate
+
+The integral must pass with the poles of Γ(b_j + B_j u) on its left and those of Γ(1 − a_i − A_i u) on its right. For some parameters the two families overlap, and no vertical line does that.
+
+```cpp
+#include <cstdio>
+#include "fox_h_general.hpp"
+int main() {
+  const auto v = special_mellin::meijer_g(1.5, 1, 1, {2.7}, {0.2});
+  std::printf("%.12e\n", v.real());
+}
+```
+
+This prints `1.013075791999e+01`, which is Γ(1 − a + b) z^b (1 + z)^(a−b−1) with a = 2.7 and b = 0.2. Here the left poles are −0.2, −1.2, ... and the right poles −1.7, −0.7, 0.3, ...
+
+The header does not bend the line. By Cauchy's theorem a path that goes round the poles gives the same value as a straight line plus the residues of the poles left on the wrong side, and these are finitely many:
+
+$$H = \frac{1}{2\pi i} \int_{c - i\infty}^{c + i\infty} f(u)\, du \;+ \sum_{\text{left poles with } \mathrm{Re}\, u > c} \mathrm{Res}\, f \;- \sum_{\text{right poles with } \mathrm{Re}\, u < c} \mathrm{Res}\, f .$$
+
+The line c is placed away from the poles, with as few of them as possible on the wrong side. Each residue is an integral on a small circle, computed with the trapezoidal rule, so a double pole needs no formula of its own. When the families do not overlap the computation is the one of Step 6.
+
+`python fox_h_poles_arb.py` compares 550 random points (seed 20261229) with Arb, all with overlapping families. The reference is the power of the example, also with weight 0.5 or 2, or the Tricomi function U for G^{2,1}_{1,2}.
+
+| family | points | answered | median error | largest error |
+|---|---:|---:|---:|---:|
+| power, real parameters | 100 | 100 | 1.4e-15 | 5.3e-14 |
+| power, complex parameters | 100 | 100 | 3.1e-15 | 5.6e-11 |
+| power, weight 0.5 or 2 | 100 | 100 | 1.5e-15 | 5.0e-15 |
+| Tricomi U, real parameters | 100 | 100 | 2.6e-15 | 1.7e-14 |
+| Tricomi U, complex parameters | 100 | 100 | 4.6e-15 | 4.1e-12 |
+| Tricomi U, double poles | 50 | 50 | 2.4e-15 | 1.8e-14 |
+
+The table is `fox_h_poles_errors.csv`.
+
 ## Limits
 
 1. **Measured cases only.** The errors are those of the cases in the two tables, not a bound.
 2. **Cancellation** for results much smaller than the integrand, as in Step 2.
 3. **Sector.** `mittag_leffler_neg` computes nothing for |arg z| ≥ π(1 − α/2) − 0.15; `fox_h` returns NaN very close to the edge of its sector.
-4. **Straight line only.** `fox_h` does not bend the contour: parameters whose poles cannot be separated by a vertical line give NaN.
+4. **Overlapping poles.** Measured with real parts of a up to 6 and of b in [−1.5, 1.5], so with a few poles on the wrong side. With many of them the residues can cancel: `fox_h` returns NaN when the result is below 1e-6 of the sum of their sizes, a threshold that is not an error estimate. It also returns NaN when two poles are closer than 0.001 / max(1, largest weight) without belonging to the same group.
 5. **Reference tail.** The series is cut when its terms keep at least halving; the remainder is bounded on that assumption, which is not proved here.
 6. **Range.** For the Mittag-Leffler function, α below 0.2 or above 1.8, |z| above 40 and |β| above about 40 were not measured.
 
