@@ -1,5 +1,16 @@
 # hyp2f1 with large parameters and abs(z) > 1
 
+![Two maps of the relative error of 2F1(20, 20; 70; z) outside the unit disc: SciPy is wrong almost everywhere, the double-double sums are accurate far from the disc and wrong in a ring around it](assets/hyp2f1_large_parameters/error_map.png)
+
+In the figure, each pixel is a value of z with abs(z) > 1.05, and the colour is the relative error of 2F1(20, 20; 70; z): dark blue is correct to 16 digits, dark red is wrong by a factor of 10,000 or more. **Left,** SciPy. **Right,** the two sums of this page in double-double (Step 6).
+
+| method | points | error below 1e-10 | error above 1 | median error |
+|---|---:|---:|---:|---:|
+| SciPy 1.18.1 | 87,836 | 138 | 73,993 | 1.5e+05 |
+| double-double | 87,836 | 50,414 | 6,976 | 9.1e-12 |
+
+The method of this page is much better than SciPy on this square and it is **not** correct everywhere: in a ring around the unit circle it is as wrong as SciPy. The two points used in the tables below, 3 + 4j and 1.3 + 2.7j, are outside that ring. The figure and `error_map.csv` come from `python error_map.py` in `scripts/hyp2f1_large/`, on a grid of 300 × 300 points, with Arb as reference; at z = 0.3 + 1.05j and z = 1.06 the errors of the method were also confirmed with mpmath at 150 digits.
+
 The Gauss function 2F1(a, b; c; z) of SciPy is wrong by many orders of magnitude for some large parameters. This page measures it, and tests one way to compute two families: a = b with integers c > a and abs(z) > 1, and positive integers a, b with a large negative c. It is a diagnostic: it is not part of SciPy and it does not fix the general function.
 
 ## Step 1: see the problem
@@ -234,10 +245,10 @@ The program of the blind test is in Details.
 
 ### Limits
 
+- Near the unit circle the two sums of Step 6 lose every digit for (a, c) = (20, 70), as the figure at the top shows, and the function does not say so. It has no estimate of its own error.
 - Only a = b, integers c > a >= 1, abs(z) > 1.
 - The accuracy falls as the cancellation grows: 2e-6 for a = 30, c = 70, z = 1.3 + 2.7j.
 - In the program of Step 4, log(-z) and the digammas come from mpmath at 45 digits and the prefactor is in double precision. The program of Step 6 needs none of this.
-- Close to abs(z) = 1 the second sum converges slowly; it is not measured there.
 - The large negative c method of Step 5 needs positive integers a, b, a non-integer c - a - b and abs(1 - z) < 1.
 - For `(10, 5, -300.5, 0.9)` the value is above the largest double, so it is left out of the table.
 
