@@ -26,6 +26,10 @@ print(p.shape)
 
 This prints `(495, 4)`: 495 points with four coordinates each. The counts add up because the layers of degrees 0 to n contain exactly C(n+4, 4) points together.
 
+![The 495 points of degree 8, drawn as nine cubes, one for each value of the fourth coordinate, with the Padua curves through the points](assets/padua_points_4d/points_n8.png)
+
+Each cube holds the points that share one value of the fourth coordinate, the height. The cubes are ordered by height, and the degree of the layer in each one comes from the order of the Leja sequence, not from the height: the two ends, -1 and +1, carry the most points. Inside a cube the points lie on horizontal sheets, and the line on a sheet is a curve that passes through its Padua points. Colour shows the third coordinate. The figure is drawn by `python scripts/padua_points/padua4d_figure.py`.
+
 ## Step 2: interpolate a function
 
 The polynomial is written in a product Chebyshev basis, `basis4d`, one column per basis function. Its coefficients solve a square linear system whose right-hand side is the function at the points.
