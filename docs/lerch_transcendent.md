@@ -4,13 +4,13 @@ The Lerch transcendent Φ(z, s, a) = Σ z^k (a + k)^(-s), the sum over k ≥ 0, 
 
 ![For eight choices of s and a over the z plane, which formula answers and the relative error against Arb](assets/lerch_transcendent/lerch_phi_error_map.png)
 
-`lerch_phi` of [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) (commit `08f1c7f46`), in plain `double`, with no double-word arithmetic: for each s, **which formula answers** and, under it, **the relative error against Arb**, at 6,400 points of the z plane, with real a in the two upper rows and complex a in the two lower ones. Of 51,200 points 50,982 are answered, and 12 of the answers are above the tolerance of 1.0e-10: all with s = -12 + 4i and a = 2, by the Mellin-Barnes integral, the largest 3.5e-10. The grey areas are refused points.
+`lerch_phi` of [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) (commit `446fa955e`), in plain `double`, with no double-word arithmetic: for each s, **which formula answers** and, under it, **the relative error against Arb**, at 6,400 points of the z plane, with real a in the two upper rows and complex a in the two lower ones. Of 51,200 points 50,982 are answered, and none of the answers is above the tolerance of 1.0e-10. The grey areas are refused points.
 
 | s | a | Answered of 6,400 | Above tolerance | Median error | Largest error |
 | :--- | :--- | ---: | ---: | ---: | ---: |
 | 0.5 | 2 | 6400 | 0 | 4.2e-16 | 1.8e-14 |
 | 20 + 2i | 2 | 6400 | 0 | 1.3e-16 | 9.4e-11 |
-| -12 + 4i | 2 | 6400 | 12 | 5.1e-15 | 3.5e-10 |
+| -12 + 4i | 2 | 6400 | 0 | 5.0e-15 | 6.9e-11 |
 | 35 + 10i | 2 | 6400 | 0 | 2.2e-15 | 2.0e-11 |
 | 0.5 | 2 + 1.5i | 6400 | 0 | 4.2e-16 | 1.4e-14 |
 | 20 + 2i | 2 + 1.5i | 6187 | 0 | 1.3e-15 | 5.5e-12 |
@@ -585,7 +585,7 @@ The files and the programs that measure the tables are in
 
 ![Branch that answers lerch_phi in double over the z plane, real a on top and complex a below](assets/lerch_transcendent/lerch_phi_boost_map.png)
 
-The branch that answers `lerch_phi` in `double` of the pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) (commit `08f1c7f46`) over the whole z plane: the radius `abs(z)` from 0.05 to 20, logarithmic, and the angle `arg z`; `s = 0.5`, `20 + 2i`, `-12 + 4i` and `35 + 10i`; `a = 2` on top and `a = 2 + 1.5i` below; 14400 points per panel. With a real `a` every point is answered. With a complex `a` 480 points of 14400 are refused for `s = 20 + 2i` (a wedge close to `arg z = 180` degrees) and 13 for `s = -12 + 4i`; the other panels are answered whole. The map shows who answers, not whether the value is right: 2390 of the points (one in 48, `check_map.py`) were compared with Arb, none is above the tolerance, the worst error being 7.0e-11 against 1.0e-10. The full error map at the top of the page, on a grid of 51,200 points, finds 12 answers above the tolerance that this sample had missed. The programs are `map_branches.cpp`, `map_branches.py`, `map_sample.cpp` and `check_map.py` in [`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).
+The branch that answers `lerch_phi` in `double` of the pull request [boostorg/math#1748](https://github.com/boostorg/math/pull/1748) (commit `446fa955e`) over the whole z plane: the radius `abs(z)` from 0.05 to 20, logarithmic, and the angle `arg z`; `s = 0.5`, `20 + 2i`, `-12 + 4i` and `35 + 10i`; `a = 2` on top and `a = 2 + 1.5i` below; 14400 points per panel. With a real `a` every point is answered. With a complex `a` 480 points of 14400 are refused for `s = 20 + 2i` (a wedge close to `arg z = 180` degrees) and 13 for `s = -12 + 4i`; the other panels are answered whole. The map shows who answers, not whether the value is right: 2390 of the points (one in 48, `check_map.py`) were compared with Arb, none is above the tolerance, the worst error being 7.0e-11 against 1.0e-10. The full error map at the top of the page, on a grid of 51,200 points, finds none either: at commit `08f1c7f46` it found 12 that this sample had missed, and the error estimate of the contour integral for a real `a` was raised. The programs are `map_branches.cpp`, `map_branches.py`, `map_sample.cpp` and `check_map.py` in [`scripts/lerch_transcendent/complex_a`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/lerch_transcendent/complex_a).
 
 ### The Python program
 

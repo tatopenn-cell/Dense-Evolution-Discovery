@@ -4,23 +4,25 @@
 //  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 
 // The Lerch transcendent Phi(z, s, a) = sum_{k >= 0} z^k (a + k)^(-s), continued analytically off the unit disc, and the
-// polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, in the arithmetic of the type itself. A selector chooses between:
+// polylogarithm Li_s(z) = z Phi(z, s, 1), in C++17, in the arithmetic of the type itself (NIST DLMF 25.14.1 and 25.14.3,
+// https://dlmf.nist.gov/25.14). A selector chooses between:
 //
 //    direct              the defining series, abs(z) < 1
 //    erdelyi             the expansion in ln z with Hurwitz zeta coefficients, abs(z - 1) <= 0.45 and abs(a ln z) <= 2
 //                        (Erdelyi et al., Higher Transcendental Functions, vol. 1, 1953, section 1.11)
 //    uniform_ml          a uniform expansion for large a, abs(a) >= 250 and abs(s) <= 0.25 abs(a), with an
 //                        Euler-Maclaurin correction of its tail
-//    mellin_barnes       a contour integral (detail/lerch_mellin_barnes.hpp)
+//    mellin_barnes       a contour integral (DLMF 25.14.8, detail/lerch_mellin_barnes.hpp)
 //    inversion           the polylogarithm for abs(z) > 1, from Li_s(1/z) and the Hurwitz zeta function
-//    inversion_general   Phi for a != 1 and abs(z) > 1: a is reduced to 0 < Re(a) <= 1 by the recurrence, then two contour
-//                        integrals with arguments on the unit circle (for real a) are multiplied by Gamma(1 - s)
+//    inversion_general   Phi for a != 1 and abs(z) > 1: a is reduced to 0 < Re(a) <= 1 by the recurrence (DLMF 25.14.4), then
+//                        two contour integrals with arguments on the unit circle (for real a) are multiplied by Gamma(1 - s),
+//                        Lerch's transformation formula (DLMF 25.14.7)
 //    euler_maclaurin     after the above, for abs(z) <= 6, abs(s) <= 60 and 0.1 <= a <= 30 (Navas-Palencia, arXiv:2302.05928,
 //                        Proposition 2.1)
-//    truncated           tried last for Re s > 1: the series up to where the integral representation bounds its remainder
+//    truncated           tried last for Re s > 1: the series up to where the integral representation (DLMF 25.14.5) bounds its remainder
 //                        below the tolerance
 //    reflection          tried last for Re s < -0.5, not in float: Lerch's transformation formula (Erdelyi et al., section 1.11,
-//                        equation (7)), with Phi at 1 - s summed by its series
+//                        equation (7); DLMF 25.14.7), with Phi at 1 - s summed by its series
 //
 // Each branch returns a value with an estimate of its relative error, or refuses. A value is returned only when the estimate is
 // within the tolerance, 0.25 eps^0.6 (1.0e-10 for double).
@@ -350,8 +352,11 @@ struct lerch_impl
       // in single precision the error of the integral reaches 33 times this estimate (measured on 4 samples, 39 answers above the tolerance); 16 leaves none above it
       // for a complex a (shift_small_a), in the other precisions, up to 2.9 times the tolerance was measured on 15000 answers, with or without the
       // shift of a small Re a; 16 leaves none on 8 samples
-      const T margin = (std::numeric_limits<T>::digits <= 24 || shift_small_a) ? T(16.0) : T(1.0);
-      return {r.value, margin * (r.trunc_est + lp_eps_f() * r.kappa), r.kappa, 0, 3, true};
+      // for a real a the rounding of the exponentials of the integrand gives up to a few times eps * kappa (12 answers above the tolerance
+      // on a grid of 51200 points, s = -12 + 4i); 4 leaves none
+      const bool wide = std::numeric_limits<T>::digits <= 24 || shift_small_a;
+      const T margin = wide ? T(16.0) : T(1.0);
+      return {r.value, margin * r.trunc_est + (wide ? T(16.0) : T(4.0)) * lp_eps_f() * r.kappa, r.kappa, 0, 3, true};
    }
 
    // ---------------------------------------------------------------------------
@@ -411,13 +416,44 @@ struct lerch_impl
       T shift_abs = T(0.0);
       cd inv_z_pow(T(1.0), T(0.0));
       cd a_red = a;
-      while (a_red.real() > T(1.0))
       {
-         a_red -= T(1.0);
-         inv_z_pow *= inv_z;
-         const cd term = inv_z_pow * exp(-s * log(a_red));
-         shift_sub += term;
-         shift_abs += abs(term);
+         // The recurrence Phi(z, s, a) = a^(-s) + z Phi(z, s, a + 1) brings Re(a) into (0, 1] in n steps, each with a term z^(-k) (a - k)^(-s),
+         // and n is about Re(a). For a real a the factor (a - k)^(-Re s) is monotone in k, so its largest value is at one of the two ends of
+         // the range: the steps are stopped when what is left of the sum is below 2^-30 of the rounding error of the sum. For a complex a
+         // the steps are not stopped early. More than max_reduction steps are refused.
+         constexpr long long max_reduction = 1LL << 20;
+         const T n_steps = a.real() > T(1.0) ? ceil(a.real() - T(1.0)) : T(0.0);
+         const T rho = abs(inv_z);
+         T tail_scale = T(0.0);
+         if (a.imag() == T(0.0) && n_steps > T(0.0))
+         {
+            const T a_end = a.real() - n_steps;
+            tail_scale = rho / (T(1.0) - rho) * (std::max)(exp(-s.real() * log(a_end)), exp(-s.real() * log(a.real())));
+            if (!(BOOST_MATH_NAMESPACE::isfinite)(tail_scale))
+            {
+               tail_scale = T(0.0);
+            }
+         }
+         const T small = std::numeric_limits<T>::epsilon() / T(1073741824.0);
+         for (long long k = 0; static_cast<T>(k) < n_steps; ++k)
+         {
+            if (k >= max_reduction)
+            {
+               return lp_fail();
+            }
+            a_red -= T(1.0);
+            inv_z_pow *= inv_z;
+            const cd term = inv_z_pow * exp(-s * log(a_red));
+            shift_sub += term;
+            shift_abs += abs(term);
+            if (tail_scale > T(0.0) && abs(inv_z_pow) * tail_scale <= small * shift_abs)
+            {
+               a_red = cd(a.real() - n_steps, a.imag());
+               // the main term has the factor z^(-n_steps), and not the power reached by the steps made so far
+               inv_z_pow = exp(-n_steps * lp_log(z));
+               break;
+            }
+         }
       }
       const cd ln_z = lp_log(z);
       const cd one_minus_s = T(1.0) - s;
