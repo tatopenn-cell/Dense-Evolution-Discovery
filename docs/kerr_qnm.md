@@ -1,5 +1,7 @@
 # Quasinormal modes of Kerr black holes: Leaver's method in a C++17 header
 
+![Four frequency planes of a rotating black hole, one for each spin: wheels of colour mark the zeros and poles of Leaver's continued fraction, and a white circle marks the fundamental mode](assets/kerr_qnm/phase.png)
+
 A black hole that is disturbed rings with complex frequencies, the **quasinormal modes**: the real part is the pitch and the imaginary part the damping. This page computes the fundamental gravitational mode with l = 2 of a rotating (Kerr) black hole, for every m and for spins a/M from 0 to 0.98, with a C++17 header without dynamic memory, and compares it with a published table.
 
 **The method is Leaver's (1985).** Nothing in it is new. What is here is an implementation and its check.
@@ -39,6 +41,12 @@ For m = +2 the frequency rises and the damping falls as the spin grows: at a/M =
 | 0.7 | 0.532600 − 0.080793i | 0.394129 − 0.084453i | 0.309808 − 0.088717i |
 | 0.9 | 0.671614 − 0.064869i | 0.412004 − 0.078483i | 0.297244 − 0.088281i |
 | 0.98 | 0.825429 − 0.038630i | 0.422254 − 0.073532i | 0.292663 − 0.088079i |
+
+## The modes in the complex plane
+
+In the figure at the top of the page each panel is the plane of the frequency Mω for one spin, with m = 2. The picture is the radial continued fraction of Step 2, computed at every point with the separation constant solved there. Its **zeros are the quasinormal modes**. The **colour** is the argument of the fraction and the **bands** follow its modulus. The white circle is the mode computed by `qnm::fundamental_l2`: it sits on a zero, and it moves to the right and towards the real axis as the spin grows.
+
+The other wheels of colour are further zeros, the tones that die faster, or poles of the fraction; they were not identified or checked. Low in each panel the picture depends on where the fraction is cut: between 600 and 2400 terms, on a coarser grid, no point with Im Mω above −0.4 changes by more than 1 %, while over the whole panel up to 3.3 % of the points do, at a/M = 0.98. The figure is drawn by `python kerr_qnm_plane.py`.
 
 ## Step 4: the comparison with the published table
 

@@ -1,5 +1,7 @@
 # Interpolation points in four variables: stacks of Padua layers against QR-Fekete
 
+![The 495 points of degree 8, drawn as nine cubes, one for each value of the fourth coordinate, with the Padua curves through the points](assets/padua_points_4d/points_n8.png)
+
 A teaching note, and the measurements behind it. It continues [the note on the cube](padua_points_3d.md): which points of the hypercube [-1, 1]⁴ interpolate polynomials of total degree n, and how large is the Lebesgue constant of those points?
 
 **Interpolation** means finding the polynomial that takes given values at given points. The **Lebesgue constant** says how much that process can amplify an error in the values: the smaller it is, the better the points. In four variables a polynomial of total degree n has N = C(n+4, 4) coefficients, so N points are needed: 15 for n = 2 and 495 for n = 8.
@@ -26,9 +28,7 @@ print(p.shape)
 
 This prints `(495, 4)`: 495 points with four coordinates each. The counts add up because the layers of degrees 0 to n contain exactly C(n+4, 4) points together.
 
-![The 495 points of degree 8, drawn as nine cubes, one for each value of the fourth coordinate, with the Padua curves through the points](assets/padua_points_4d/points_n8.png)
-
-Each cube holds the points that share one value of the fourth coordinate, the height. The cubes are ordered by height, and the degree of the layer in each one comes from the order of the Leja sequence, not from the height: the two ends, -1 and +1, carry the most points. Inside a cube the points lie on horizontal sheets, and the line on a sheet is a curve that passes through its Padua points. Colour shows the third coordinate. The figure is drawn by `python scripts/padua_points/padua4d_figure.py`.
+In the figure at the top of the page: each cube holds the points that share one value of the fourth coordinate, the height. The cubes are ordered by height, and the degree of the layer in each one comes from the order of the Leja sequence, not from the height: the two ends, -1 and +1, carry the most points. Inside a cube the points lie on horizontal sheets, and the line on a sheet is a curve that passes through its Padua points. Colour shows the third coordinate. The figure is drawn by `python scripts/padua_points/padua4d_figure.py`.
 
 ## Step 2: interpolate a function
 

@@ -1,5 +1,7 @@
 # The confluent Heun function
 
+![Four phase portraits of the confluent Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_confluent/phase.png)
+
 The confluent Heun function HeunC(q, α, γ, δ, ε; z) is the solution with value 1 at z = 0 of the equation in the form of the DLMF,
 
 $$w'' + \left(\frac{\gamma}{z} + \frac{\delta}{z-1} + \varepsilon\right) w' + \frac{\alpha z - q}{z(z-1)}\, w = 0 .$$
@@ -81,9 +83,7 @@ This prints `0.419710979525 0.027946389825 6.3e-15`. The names are `value`, `val
 
 ## The function in the complex plane
 
-![Four phase portraits of the confluent Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_confluent/phase.png)
-
-The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp line that leaves the point 1 to the right is the cut: the two sides belong to different branches. The dense stripes are where the argument of the value turns quickly, towards the irregular point at infinity.
+In the figure at the top of the page: the **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp line that leaves the point 1 to the right is the cut: the two sides belong to different branches. The dense stripes are where the argument of the value turns quickly, towards the irregular point at infinity.
 
 | panel | q | α | γ | δ | ε | largest error on 30 points |
 |---|---|---|---|---|---|---:|

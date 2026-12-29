@@ -1,5 +1,7 @@
 # Deep Mandelbrot: a minibrot of size 10⁻¹⁰⁴⁸
 
+![Spirals at level 4, about 10⁻⁷⁵, in the palette from black to yellow](assets/mandelbrot_deep/spiral_4_fire.jpg)
+
 A **minibrot** is a small copy of the Mandelbrot set inside itself. This page finds one whose size is about 10⁻¹⁰⁴⁸ and draws it. The methods used are known ones (Newton's method for the nucleus, perturbation of one high-precision orbit, rebasing); nothing new is claimed about them. What is here is a point, its coordinates and the programs.
 
 The files are in `scripts/mandelbrot_deep/`. They need `gmpy2`, NumPy, Matplotlib and a C++17 compiler (`CXX`).
@@ -96,9 +98,7 @@ The first point is the minibrot near −0.74539836 + 0.11250463i. Each next one 
 | 3 | 1068 | about 10⁻⁴¹·⁹ | 113 |
 | 4 | 3260 | about 10⁻⁷⁵ | 180 |
 
-The images below are squares centred on the nucleus, with half width equal to the size to the power 0.875, computed with four samples per pixel. The coordinates are in `spiral_2.txt` to `spiral_4.txt`.
-
-![Spirals at level 4, about 10⁻⁷⁵, in the palette from black to yellow](assets/mandelbrot_deep/spiral_4_fire.jpg)
+The picture at the top of the page is level 4, about 10⁻⁷⁵. It and the images below are squares centred on the nucleus, with half width equal to the size to the power 0.875, computed with four samples per pixel. The coordinates are in `spiral_2.txt` to `spiral_4.txt`.
 
 ![Spirals at level 4, in grey](assets/mandelbrot_deep/spiral_4_grey.jpg)
 

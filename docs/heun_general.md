@@ -1,5 +1,7 @@
 # The general Heun function by analytic continuation
 
+![Four phase portraits of the general Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_general/phase.png)
+
 The general Heun function Hl(a, q; α, β, γ, δ; z) is the solution with value 1 at z = 0 of
 
 $$y'' + \left(\frac{\gamma}{z} + \frac{\delta}{z-1} + \frac{\varepsilon}{z-a}\right) y' + \frac{\alpha\beta z - q}{z(z-1)(z-a)}\, y = 0, \qquad \varepsilon = \alpha + \beta - \gamma - \delta + 1 .$$
@@ -72,9 +74,7 @@ The last line is NaN: the segment to z = 2 passes through the singular point 1. 
 
 ## The function in the complex plane
 
-![Four phase portraits of the general Heun function; colour shows the argument of the value and the bands follow its modulus](assets/heun_general/phase.png)
-
-The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp lines that leave the points 1 and a are the cuts of Step 4: the two sides belong to different branches.
+In the figure at the top of the page: the **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero. The sharp lines that leave the points 1 and a are the cuts of Step 4: the two sides belong to different branches.
 
 | panel | a | q | α | β | γ | δ | largest error on 30 points |
 |---|---|---|---|---|---|---|---:|

@@ -1,5 +1,7 @@
 # The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour
 
+![Four phase portraits of the Mittag-Leffler function with negative second parameter; colour shows the argument of the value and the rings show its modulus](assets/mittag_leffler/phase.png)
+
 The two-parameter Mittag-Leffler function is the series
 
 $$E_{\alpha,\beta}(-z) = \sum_{k=0}^{\infty} \frac{(-z)^k}{\Gamma(\alpha k + \beta)} .$$
@@ -108,9 +110,7 @@ The shifted line is better in 27 cases and worse in 45. With n = 0 the only case
 
 ## The function in the complex plane
 
-![Four phase portraits of the Mittag-Leffler function with negative second parameter; colour shows the argument of the value and the rings show its modulus](assets/mittag_leffler/phase.png)
-
-Each panel shows E_{α,β}(−z) for z in a square. The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero of the function. The dark part is outside the sector of Step 3, where the header returns NaN.
+In the figure at the top of the page: each panel shows E_{α,β}(−z) for z in a square. The **colour** is the argument of the value and the **bands** follow its modulus, doubling from one band to the next. Where all colours meet in a point there is a zero of the function. The dark part is outside the sector of Step 3, where the header returns NaN.
 
 The panels have a negative β, and here moving the line of Step 4 reduces the error, in one case by eight orders of magnitude. Largest relative error on 40 points per case with |z| up to 6 (seed 7), against Arb:
 

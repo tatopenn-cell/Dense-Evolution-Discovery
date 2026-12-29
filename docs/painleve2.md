@@ -1,5 +1,7 @@
 # Painlevé II: the Hastings-McLeod solution in double precision
 
+![Phase portrait of the Hastings-McLeod solution for z in a square of side 20: two fields of poles above and below the real axis](assets/painleve2/phase.png)
+
 The second Painlevé equation is y'' = 2y³ + zy. Among its solutions, the one of **Hastings and McLeod** decreases like the Airy function Ai(z) on the right and grows like √(−z/2) on the left, without oscillating. It appears, for example, in the Tracy-Widom distributions of random matrix theory.
 
 This page computes it, with its derivative, for z from −10 to 10. The difficulty is that a tiny error in the starting values is amplified along the way. The files are in `scripts/painleve/`; run the examples from that folder. NumPy is needed, and for the checks also SciPy, mpmath and Matplotlib.
@@ -20,9 +22,7 @@ This prints `1.411176929362394 -0.17890232996761865`. Outside [−10, 10] both v
 
 ## The solution in the complex plane
 
-![Phase portrait of the Hastings-McLeod solution for z in a square of side 20: two fields of poles above and below the real axis](assets/painleve2/phase.png)
-
-The **colour** is the argument of y and the **bands** follow its modulus, doubling from one band to the next. Each small wheel of colours is a zero or a **pole**, a point where y becomes infinite. Above and below the real axis there are two fields of poles; to the left and right of the origin there are none in the square.
+In the figure at the top of the page: the **colour** is the argument of y and the **bands** follow its modulus, doubling from one band to the next. Each small wheel of colours is a zero or a **pole**, a point where y becomes infinite. Above and below the real axis there are two fields of poles; to the left and right of the origin there are none in the square.
 
 `painleve2_plane.py` computes the picture. It starts from the tabulated values on the real axis and advances in the complex plane with Padé approximants, ratios of two polynomials of degree 12, which can pass close to a pole where a Taylor series cannot. At each step it chooses, among five directions, the one where the solution is smallest.
 
