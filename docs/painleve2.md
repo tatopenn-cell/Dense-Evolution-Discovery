@@ -18,6 +18,20 @@ This prints `1.411176929362394 -0.17890232996761865`. Outside [−10, 10] both v
 
 ![The Hastings-McLeod solution from z = -10 to 6, with sqrt(-z/2) on the left and Ai(z) on the right](assets/painleve2/solution.png)
 
+## The solution in the complex plane
+
+![Phase portrait of the Hastings-McLeod solution for z in a square of side 20: two fields of poles above and below the real axis](assets/painleve2/phase.png)
+
+The **colour** is the argument of y and the **bands** follow its modulus, doubling from one band to the next. Each small wheel of colours is a zero or a **pole**, a point where y becomes infinite. Above and below the real axis there are two fields of poles; to the left and right of the origin there are none in the square.
+
+`painleve2_plane.py` computes the picture. It starts from the tabulated values on the real axis and advances in the complex plane with Padé approximants, ratios of two polynomials of degree 12, which can pass close to a pole where a Taylor series cannot. At each step it chooses, among five directions, the one where the solution is smallest.
+
+```bash
+python painleve2_plane.py
+```
+
+The values of the picture were compared, at 24 points drawn at random (seed 3), with a second computation in 40 digits along a different path. The relative difference goes from 3.4e-16 to 1.3e-05, and is at most 1.2e-07 at 22 of the 24 points. The figure is less accurate than the values on the real axis of Step 5; its points are in `painleve2_plane.csv`.
+
 ## Step 3: why integrating from z = 0 is not enough
 
 The obvious program starts at z = 0 from y(0) and y'(0) and advances with Taylor steps. The table gives the relative error of y in double precision.
