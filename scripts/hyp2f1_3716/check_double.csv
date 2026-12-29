@@ -1,0 +1,4 @@
+set,points,by_series,by_descent,by_barnes,rejected,wrong,largest_accepted
+four_cases,4,0,4,0,0,0,6.4e-14
+seed_3716,1000,424,238,266,72,0,3.4e-11
+seed_9999,1000,418,220,287,75,0,7.8e-11

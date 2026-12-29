@@ -373,7 +373,7 @@ void keep(form<Complex>& best, const form<Complex>& other) {
 
 template <class Complex, class Policy>
 Complex hyp2f1(typename real_of<Complex>::type a, typename real_of<Complex>::type b, typename real_of<Complex>::type c,
-               const Complex& z, const Policy& pol) {
+               const Complex& z, const Policy& pol, typename real_of<Complex>::type* index = nullptr) {
   using T = typename real_of<Complex>::type;
   using std::abs;
   using std::exp;
@@ -414,6 +414,7 @@ Complex hyp2f1(typename real_of<Complex>::type a, typename real_of<Complex>::typ
                                                      best.ok ? best.kappa : std::numeric_limits<T>::infinity(), pol);
     return Complex(nan, nan);
   }
+  if (index) *index = best.kappa;
   return best.value;
 }
 
