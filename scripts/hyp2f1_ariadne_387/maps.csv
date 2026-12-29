@@ -1,0 +1,5 @@
+quantity,points,median,largest,above_1e-10
+kappa_direct,143120,3.6e+04,5.9e+18,
+kappa_euler,143120,1.3e+01,7.3e+03,
+error_scipy_1.18.1,143120,6.5e-13,4.8e+01,28523
+error_ariadne_387,143120,8.6e-15,6.9e-13,0

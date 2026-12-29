@@ -2,6 +2,10 @@
 
 For abs(z) >= 1.1 the Gauss function 2F1(a, b; c; z) of SciPy and `xsf` is computed with the 1/z transformation, and it loses every digit when a + b - c is large. This page shows why and a fix that picks between two forms of the same sum. It follows [hyp2f1 for Re(z) < 0](hyp2f1_ariadne.md), which defines the stopping rule and the double-double arithmetic used here.
 
+![Four maps outside the circle of radius 1.1: the cancellation index of the direct and of the Euler form, the error of SciPy and the error of the method](assets/hyp2f1_ariadne_387/maps.png)
+
+In the figure, each pixel is a value of z with abs(z) >= 1.1 for the parameters of the second example of the issue, 143,120 points in all. **Above,** the cancellation index of the two forms of Step 2: the direct one throws away up to 18 digits near the circle, the Euler one almost none. **Below,** the relative error: SciPy 1.18.1 is above 1e-10 on 28,523 points, the C++ header of Step 5 on none (at most 6.9e-13). The figure and `maps.csv` come from `python maps.py` in `scripts/hyp2f1_ariadne_387/`, with Arb as reference.
+
 ## Step 1: see the problem
 
 Compare SciPy with a 50-digit reference at the second example of [scipy/xsf#387](https://github.com/scipy/xsf/issues/387).
@@ -76,6 +80,41 @@ g++ -O2 -std=c++11 -Wall -Wextra main.cpp -o test_387
 
 The test checks 6 reference cases (mpmath at 60 digits) and the NaN return for abs(z) < 1.1. The 3 cases of scipy/xsf#387 and 3 more (a - b = 1, a - b = 3, generic parameters with abs(z) = 3) pass with a relative error of 3.5e-15, 9.3e-15, 3.2e-11, 2.0e-15, 2.2e-15 and 1.9e-16. Do not use `-ffast-math`: the double-double sums need strict IEEE-754 arithmetic.
 
+## Step 6: in the precision of the caller, without double-double
+
+`hyp2f1_boost.hpp` uses Boost.Math and takes the precision from the type of z: `float`, `double`, `long double` or a Boost.Multiprecision complex number. Where the header of Step 5 turns to double-double, this one reports an error through the Boost policy, and the caller can ask again with more digits.
+
+```cpp
+using ariadne387::generic::hyp2f1;
+std::cout << hyp2f1(4.3, 4.4, -4.2, std::complex<double>(-0.9, 0.8)) << '\n';
+try { hyp2f1(-37.25, -29.125, -66.375, std::complex<double>(1.2, -0.05)); }
+catch (const boost::math::evaluation_error&) { std::cout << "rejected\n"; }
+using C = boost::multiprecision::cpp_complex_50;
+std::cout << hyp2f1(-37.25, -29.125, -66.375, C("1.2", "-0.05")).real() << '\n';
+```
+
+With `std::cout.precision(17)` it prints `(-13.468832852470651,-27.983525735799493)`, then `rejected`, then `5.8984056227298229e-17`.
+
+What changes with respect to Step 5:
+
+- **Special functions** are those of Boost.Math: `lgamma` with its sign, `digamma`, and `policies::raise_evaluation_error`.
+- **Thresholds** follow the epsilon of the type. A value is returned only if kappa times epsilon is at most sqrt(epsilon)/64, about 2e-10 in `double`.
+- **Inside abs(z) < 1.1** it takes the series in z, in z/(z - 1) (Pfaff) or in 1 - z (DLMF 15.8.4), the one that converges fastest. Near exp(±i pi/3) none of them does: there the hypergeometric equation is stepped with Taylor series, along two different paths, and the difference of the two results enters kappa.
+- **On the cut** z > 1 the value is the limit from below, the principal branch of DLMF.
+
+Against Arb. "outer" has 1.1 <= abs(z) <= 4, "ring" 0.9 <= abs(z) <= 1.1, "cut" real z in [1.05, 4], "inner" abs(z) < 0.9, all with a, b, c in [-10, 10] (seed 2026); the last two sets are those of this page, with parameters up to 80. A value is wrong when its relative error is above 1e-3 in `float`, 1e-9 in `double`, 1e-11 in `long double` and 1e-30 with 50 digits. Each cell is wrong / rejected:
+
+| Set | points | `float` | `double` | `long double` | 50 digits |
+|---|---:|---:|---:|---:|---:|
+| outer | 1000 | 0 / 101 | 0 / 0 | 0 / 0 | 0 / 0 |
+| ring | 1000 | 0 / 166 | 0 / 0 | 0 / 0 | 0 / 0 |
+| cut | 300 | 0 / 26 | 0 / 0 | 0 / 0 | 0 / 0 |
+| inner | 300 | 0 / 38 | 0 / 0 | 0 / 0 | 0 / 0 |
+| this page, abs(z) >= 1.1 | 1200 | 0 / 233 | 0 / 64 | 0 / 47 | 0 / 0 |
+| this page, near the cut | 500 | 0 / 172 (and 2 errors) | 0 / 79 | 0 / 66 | 0 / 0 |
+
+With 50 digits only the first 150 points of each set were run. In `double` no value is wrong and the points that needed double-double in Step 5 are in part rejected. The table is written by `python check_boost.py` to `check_boost.csv`; it needs `CXX` and `BOOST_ROOT`.
+
 ## Results
 
 Cases of scipy/xsf#387 and three rows near the cut z > 1 (from a report on a different implementation, where `a - b` is an integer in all three), against mpmath at 80 digits, SciPy 1.15.3:
@@ -128,6 +167,8 @@ The 3 wrong points of Set C have `kappa` between 8.9e+23 and 4.0e+28 and relativ
 
 ### Limits
 
+- Step 6 takes real a, b, c and complex z. It is not a patch for Boost.Math: it was compiled only with `zig c++` on Windows against Boost 1.86, with `-std=c++11` (Boost warns that it wants C++14), no ULP plots and no timing were made.
+- The index kappa of Step 6 does not see the rounding of the Gamma prefactors or of parameters such as c - a; the sets above show no wrong value, which is not a proof.
 - Only abs(z) >= 1.1, where `xsf` uses the 1/z transformation. The cases abs(z) < 1.1 are not touched.
 - In the double-precision path the Python program takes the gamma ratios, the logarithm of -z and the digamma functions from mpmath; the double-double path does not use mpmath. The C++ header uses `std::lgamma` and its own digamma in double precision.
 - Neither version is a patch for `xsf`: inside `xsf` the gamma and digamma of the library would be used.
