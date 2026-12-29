@@ -55,12 +55,16 @@ The scheme is explicit: each value is predicted and then corrected once. For a f
 
 Nothing warns about it. Compare two numbers of steps before trusting a result.
 
+## Step 4: the numbers of the article
+
+The article that proposes the scheme gives, in its Table 3, the error at t = 1 of `D^α y = -y` for α = 0.1, 0.3, 0.5, 0.7 and 0.9 with 10 to 320 equal steps. With r = 1 this header gives all 30 values to the three digits printed. The script is `check_paper.py`, the table `check_paper.csv`.
+
 ## Limits
 
 1. **Linear equation only.** Nonlinear problems and systems have not been tested.
 2. **No error estimate and no step control.**
 3. **The whole past is used at every step,** so the time grows with the square of the number of steps and the memory with the number of steps. Timings were not measured.
-4. **The instability of Step 3** probably comes from the longer last steps of a graded grid; this was not checked on its own.
+4. **The instability of Step 3** probably comes from the longer last steps of a graded grid; this was not checked on its own. For stiff equations the article suggests more corrector steps, which are not implemented.
 5. **One compiler.** The runs were made with clang (`zig c++`) on Windows.
 
 ## Details
@@ -71,4 +75,4 @@ On uneven steps the weights of the scheme are differences of nearly equal powers
 
 ## References
 
-K. Diethelm, N. J. Ford, A. D. Freed, "A predictor-corrector approach for the numerical solution of fractional differential equations", Nonlinear Dynamics 29 (2002) 3-22. The article was not read for this page; the scheme is written from its known form and checked by the orders it reaches.
+K. Diethelm, N. J. Ford, A. D. Freed, "A predictor-corrector approach for the numerical solution of fractional differential equations", Nonlinear Dynamics 29 (2002) 3-22. Read for this page in the [authors' preprint of December 2001](https://ntrs.nasa.gov/citations/20020024453) on the NASA Technical Reports Server.
