@@ -89,6 +89,30 @@ at z = −14. `painleve2_check.py` solves this boundary value problem with 240 C
 
 On the same 422 points it differs from the reference by at most 1.8e-14.
 
+## Step 7: the same function in C++17
+
+`painleve2.hpp` is the same method as a header without dynamic memory.
+
+```cpp
+#include <cstdio>
+#include "painleve2.hpp"
+
+int main() {
+  constexpr auto v = painleve2::hastings_mcleod(-4.0);
+  std::printf("%.15g %.15g\n", v.y, v.dy);
+}
+```
+
+It prints `1.41117692936239 -0.17890232996762`. The function is `constexpr`, so here the value is computed by the compiler. The table of the 21 values is inside the header, written by `python painleve2_header.py` from `painleve2_anchors.csv`.
+
+`python painleve2_cpp.py` compiles the header and runs it on the 422 points of Step 5:
+
+| points | largest relative error of y | of y' | largest difference of y from Python | time per call | allocations |
+|---:|---:|---:|---:|---:|---:|
+| 422 | 8.4e-16 | 1.1e-14 | 1.8e-15 | 394 ns | 0 |
+
+The time is the median of 7 runs of 200 000 calls on an Intel i5-8250U, compiled with `zig c++ -O2` on Windows.
+
 ## Limits
 
 1. **Only the Hastings-McLeod solution,** and only for real z from −10 to 10.
@@ -100,4 +124,4 @@ On the same 422 points it differs from the reference by at most 1.8e-14.
 
 - S. P. Hastings and J. B. McLeod, *A boundary value problem associated with the second Painlevé transcendent and the Korteweg-de Vries equation*, Arch. Rational Mech. Anal. 73, 31 (1980). The solution is named after this work; the article was not read for this page.
 
-The errors of every point are in `scripts/painleve/painleve2_errors.csv`, the table of Step 3 in `painleve2_drift.csv`.
+The errors of every point are in `scripts/painleve/painleve2_errors.csv`, the table of Step 3 in `painleve2_drift.csv`, the row of Step 7 in `painleve2_cpp.csv`.
