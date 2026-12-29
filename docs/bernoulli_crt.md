@@ -1,5 +1,15 @@
 # Exact B_2m for a single m: Voronoi's congruence and the Chinese remainder theorem, against the tangent numbers
 
+![A grid of residues of B_2m / 2m modulo p, one row for each prime below 200: gold cells lie on a fan of straight lines, pink cells repeat along the rows of the irregular primes](assets/bernoulli_crt/residues.png)
+
+In the figure, each cell is B_2m / 2m modulo a prime p, with m from 1 to 300 across and the 44 primes from 5 to 199 upwards. These are the values from which the method of this page rebuilds a Bernoulli number.
+
+- **Gold:** p - 1 divides 2m. Here p is in the denominator of B_2m (von Staudt-Clausen, Step 1) and there is no residue. The cells line up on a fan of straight lines, p = 2m/j + 1.
+- **Blue:** the residue, darker when it is smaller. Along a row it repeats with period (p - 1)/2 in m, by the Kummer congruences ([DLMF §24.10(ii)](https://dlmf.nist.gov/24.10#ii)).
+- **Pink:** the residue is zero. Below 200 there are 9 pairs (p, 2m) with 2m ≤ p - 3 where this happens, the first ones (37, 32), (59, 44), (67, 58) and (101, 68): these primes are called irregular.
+
+The figure is drawn by `python residue_map.py` in `scripts/bernoulli_crt/`, which needs `python-flint` and matplotlib. It computes one period of each row with Voronoi's congruence, and 300 cells drawn at random (seed 5) are equal to the exact fractions of Arb reduced modulo p; the counts are in `residue_map.csv`.
+
 The Bernoulli numbers of Boost.Math are computed all at once, B_2 up to B_2n, from the tangent numbers, and kept in a cache. In January 2020 C. Kormanyos asked, in the wish list of [boostorg/math#303](https://github.com/boostorg/math/issues/303#issuecomment-573814617), whether the progress in the literature on Bernoulli numbers could "save memory and/or time compared with extracting Bn from tangent numbers". This page is a first, small experiment on that question: one B_2m, exact, from its residues modulo many primes, written in plain Python, against the tangent-number recurrence written in exact Python integers. Both give exactly the same fraction, checked against sympy for 44 values of m up to 250.
 
 On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. A C++ version exists now (section "C++ against Boost.Math"): it uses less memory than Boost.Math from n of about 1000, 7 times less at n = 4000, and is 12 to 45 times slower.
