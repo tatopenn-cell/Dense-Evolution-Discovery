@@ -1,5 +1,9 @@
 # To be or not to be
 
+![Spirals of the Mandelbrot set, in a palette from black to yellow](assets/mandelbrot_deep/spiral_2_fire.jpg)
+
+*Spirals in the boundary of the Mandelbrot set, from [Deep Mandelbrot](mandelbrot_deep.md).*
+
 An essay on the perimeter of the unknown, on a definition of being, on why it tends to be lost in modern life, and on a rule for acting. It is a position, not a result: nothing here is measured, and the definition in section II is proposed by the author, not derived from the authors it cites. The last section says why it sits in a repository of numerical work.
 
 ## Prologue: the question and the disproportion
