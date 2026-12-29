@@ -2,9 +2,11 @@
 
 The Gauss function 2F1(a, b; c; z) of SciPy and `xsf` loses every digit for some parameters when Re(z) < 0 and abs(z) < 1.1. This page shows why, and a method (`hyp2f1_ariadne`) that fixes the two causes with about 100 terms per point.
 
-![Relative error of 2F1(-57.25, 3.2e-8; -60.249999968; z) over the left half-disc: current rule in red, hyp2f1_ariadne in blue](assets/hyp2f1_ariadne/error_surface.png)
+![Four maps on the left half-disc: the cancellation index of the two orders, the error of SciPy and the error of hyp2f1_ariadne](assets/hyp2f1_ariadne/maps.png)
 
-Red is the current rule, blue is `hyp2f1_ariadne`, both against mpmath at 80 digits on 964 points of one parameter set. The current rule is wrong (relative error above 1e-10) on 932 of them, with a maximum error of 1.2e12. `hyp2f1_ariadne` has a maximum error of 1.8e-14 and no wrong point.
+In the figure, each pixel is a value of z with Re z < 0 and abs(z) < 1.1, for one set of parameters, 106,188 points in all. **The two maps on the left** show how many digits each order of a and b throws away: order (a, b) loses all of them except near z = 0, order (b, a) almost none. **The third map** is the error of SciPy 1.18.1, above 1e-10 on 102,826 points. **The last one** is the error of `hyp2f1_ariadne` (Python): at most 7.5e-13, median 1.1e-16. The small disc next to z = 0 is where the first order is good enough and is kept.
+
+The figure and `maps.csv` come from `python maps.py` in `scripts/hyp2f1_ariadne/`, with Arb as reference; `ariadne_python.py` there is the method of the program in Details.
 
 ## Step 1: see the problem
 
@@ -115,6 +117,10 @@ Python version against mpmath at 80 digits (the 40-digit and 80-digit values agr
 | `hyp2f1_ariadne` | **0** | **0** | **123.0** (A), **95.6** (B) |
 
 Double-double was needed on 9 points of Set A and 71 points of Set B.
+
+![Relative error of 2F1(-57.25, 3.2e-8; -60.249999968; z) over the left half-disc: current rule in red, hyp2f1_ariadne in blue](assets/hyp2f1_ariadne/error_surface.png)
+
+Red is the current rule, blue is `hyp2f1_ariadne`, both against mpmath at 80 digits on 964 points of one parameter set. The current rule is wrong (relative error above 1e-10) on 932 of them, with a maximum error of 1.2e12. `hyp2f1_ariadne` has a maximum error of 1.8e-14 and no wrong point.
 
 ## Step 6: the same in C99
 

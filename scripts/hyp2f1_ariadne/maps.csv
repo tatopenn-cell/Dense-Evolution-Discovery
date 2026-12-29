@@ -1,0 +1,5 @@
+quantity,points,median,largest,above_1e-10
+kappa_order_ab,106188,5.9e+16,1.6e+19,
+kappa_order_ba,106188,1.0e+00,4.5e+04,
+error_scipy_1.18.1,106188,3.0e+04,2.6e+12,102826
+error_hyp2f1_ariadne,106188,1.1e-16,7.5e-13,0
