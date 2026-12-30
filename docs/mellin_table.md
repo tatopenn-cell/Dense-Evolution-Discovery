@@ -1,6 +1,8 @@
 # A table for Mellin-Barnes integrals, when only z changes
 
-![Fan-shaped branches repeating at smaller and smaller scales inside a window of the Mittag-Leffler fractal](assets/mellin_table/cloud_600.png)
+[![Fan-shaped branches repeating at smaller and smaller scales inside a window of the Mittag-Leffler fractal; click for the image at 4000 by 4000 pixels](assets/mellin_table/cloud_preview.jpg)](assets/mellin_table/cloud_4000.png)
+
+The picture is a preview; click it to open the original at 4000×4000 (25 MB).
 
 Many special functions are an integral along a vertical line:
 
@@ -59,7 +61,9 @@ The integral was almost all of the time: the whole grid went from 21.6 s to 0.4 
 python draw.py 600
 ```
 
-This draws the picture above: α = 0.6, c = 1.1905 + 2.5815i, half width 0.02, 300 steps.
+This draws the window of the picture above at 600×600: α = 0.6, c = 1.1905 + 2.5815i, half width 0.02, 300 steps.
+
+The 4000×4000 picture, with 4 samples per pixel, was drawn by `cloud_4000_kaggle.py` on the 4 threads of a Kaggle CPU in 11878 s (3 h 18 min). Of its 64,000,000 orbits 47,414,962 escaped. The branch of the integral was called 1,097,518,745 times, at 37.3 µs per call, and took 40899 thread-seconds: it is still the largest part of the time.
 
 ## Limits
 
