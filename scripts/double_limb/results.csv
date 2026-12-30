@@ -1,0 +1,5 @@
+operation,largest_u2,mean_u2
+mul current,2.710,0.2343
+mul limb,1.781,0.1790
+add current,1.738,0.0764
+add limb,1.738,0.0764

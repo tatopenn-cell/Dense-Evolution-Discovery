@@ -79,6 +79,7 @@ nav:
           - "Modified Clenshaw recurrence for 3-term special functions": modified_clenshaw.md
           - "A Caputo fractional differential equation in C++17": fractional_ode.md
           - "The action of the matrix exponential on a vector": expmv.md
+          - "A number made of two doubles, multiplied and added by one double": double_limb.md
           - "Visual audit of a special function, who answers, and the error against ball arithmetic": visual_audit.md
       - "Option pricing":
           - "A European option under the Heston model with the COS method": heston_cos.md
