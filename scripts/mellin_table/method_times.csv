@@ -1,0 +1,4 @@
+method,calls,microseconds_per_call_line_integral,microseconds_per_call_table
+series,237130,0.85,0.68
+asymptotic,9162,3.56,2.01
+integral,41434,4021.80,36.13

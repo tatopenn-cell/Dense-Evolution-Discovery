@@ -72,6 +72,7 @@ nav:
   - Numerics:
       - "Special functions and differential equations":
           - "The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour": mittag_leffler_mellin.md
+          - "A table for Mellin-Barnes integrals, when only z changes": mellin_table.md
           - "The general Heun function by analytic continuation": heun_general.md
           - "The confluent Heun function": heun_confluent.md
           - "Painlevé II, Hastings-McLeod": painleve2.md

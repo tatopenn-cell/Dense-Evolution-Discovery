@@ -1,0 +1,5 @@
+function,method,computed,refused,median_relative_error,largest_relative_error,above_1e-8,microseconds
+ml,table,300,0,2.1e-15,2.9e-13,0,9.3
+ml,fox_h,300,0,2.3e-15,2.9e-13,0,1892.0
+bessel,table,300,0,4.9e-15,6.7e-14,0,21.7
+bessel,fox_h,300,0,3.7e-15,7.0e-14,0,1023.3
