@@ -45,7 +45,7 @@ from $r^k(a+k)^{-s}$, both relative to the largest harmonic.
 | Quantity | Value |
 | --- | --- |
 | $s=0$ against the closed form $z(1-z^K)/(1-z)$, $K=22$ | 2.2e-7 of the peak |
-| one stereo voice | 20 ns a sample (0.1 % of a core) |
+| one stereo voice | 23 ns a sample (0.1 % of a core) |
 | direct evaluation of the closed form, same signal, not optimised | 126 ns a sample |
 | rebuild of the 19 band-limited tables | 1.2 ms |
 | memory of one set of tables | 696 KB |
