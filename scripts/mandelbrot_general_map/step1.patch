@@ -1,0 +1,367 @@
+diff --git a/.github/workflows/mandelbrot.yml b/.github/workflows/mandelbrot.yml
+index 54fb083..7e9c164 100644
+--- a/.github/workflows/mandelbrot.yml
++++ b/.github/workflows/mandelbrot.yml
+@@ -104,6 +104,7 @@ jobs:
+           mkdir -p images/tmp
+           ./test_mandelbrot.exe
+           ./test_deep_point_finder.exe
++          ./test_mandelbrot_function.exe
+           ls -la ./images/tmp/mandelbrot_MANDELBROT_05_SEAHORSES.jpg
+           echo 'sha1sum ./images/tmp/mandelbrot_MANDELBROT_05_SEAHORSES.jpg'
+           sha1sum ./images/tmp/mandelbrot_MANDELBROT_05_SEAHORSES.jpg
+diff --git a/build_all.sh b/build_all.sh
+index 31e1bbf..500802d 100755
+--- a/build_all.sh
++++ b/build_all.sh
+@@ -120,12 +120,19 @@ ls -la ./test_deep_point_finder.exe
+ res_makefinder=$?
+ echo
+ 
+-result_total=$((res_makelibs+res_maketest+res_makefinder))
++echo 'compile and link test/test_mandelbrot_function.cpp to test_mandelbrot_function.exe'
++${MY_GCC} -x c++ -march=native -mtune=native -O3 -Wall -Wextra -std=${MY_STD} ${MY_DEF} -I. -Ipng/zlib/zlib-1.3.1.1-2024 -Ipng/libpng/libpng-1.6.44.git-2024 -Ijpeg/jpeg-6b-2022 ${MY_INC} -pthread test/test_mandelbrot_function.cpp -o test_mandelbrot_function.exe
++ls -la ./test_mandelbrot_function.exe
++res_makefunction=$?
++echo
++
++result_total=$((res_makelibs+res_maketest+res_makefinder+res_makefunction))
+ 
+ 
+ echo "res_makelibs : "  "${res_makelibs}"
+ echo "res_maketest : "  "${res_maketest}"
+ echo "res_makefinder : "  "${res_makefinder}"
++echo "res_makefunction : "  "${res_makefunction}"
+ echo "result_total : "  "${result_total}"
+ echo
+ 
+diff --git a/mandelbrot/mandelbrot_generator_function.h b/mandelbrot/mandelbrot_generator_function.h
+new file mode 100644
+index 0000000..ad0d090
+--- /dev/null
++++ b/mandelbrot/mandelbrot_generator_function.h
+@@ -0,0 +1,193 @@
++﻿///////////////////////////////////////////////////////////////////////////////
++// Copyright Salvatore Pennacchio 2026.
++// Distributed under the Boost Software License,
++// Version 1.0. (See accompanying file LICENSE_1_0.txt
++// or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++
++#ifndef MANDELBROT_MANDELBROT_GENERATOR_FUNCTION_H
++  #define MANDELBROT_MANDELBROT_GENERATOR_FUNCTION_H
++
++  #include <mandelbrot/cfg/mandelbrot_cfg_forward.h>
++  #include <mandelbrot/mandelbrot_generator.h>
++
++  #include <concurrency/parallel_for.h>
++
++  #include <atomic>
++  #include <complex>
++  #include <cstddef>
++  #include <cstdint>
++  #include <iomanip>
++  #include <sstream>
++  #include <type_traits>
++  #include <utility>
++  #include <vector>
++
++  namespace ckormanyos::mandelbrot {
++
++  // This class generates the rows of the escape-time iteration of a general
++  // map in double-precision complex arithmetic. The iteration starts at z = 0,
++  // and c is the point of the pixel.
++  //
++  // The step callable has the signature
++  //   bool(std::complex<double>& z, const std::complex<double>& c)
++  // and replaces z with the next point of the orbit. It returns false if it
++  // cannot evaluate the map, in which case the pixel is recorded as one that
++  // has not escaped.
++  //
++  // The escaped callable has the signature
++  //   bool(const std::complex<double>& z)
++  // and holds the escape rule, which depends on the map.
++  //
++  // Both callables are invoked concurrently from several threads.
++  template<typename CoordPntNumericType,
++           typename IterateNumericType,
++           typename StepFunctionType,
++           typename EscapedFunctionType>
++  class mandelbrot_generator_function final // NOLINT(cppcoreguidelines-special-member-functions,hicpp-special-member-functions)
++    : public mandelbrot_generator<CoordPntNumericType, IterateNumericType>
++  {
++  private:
++    static_assert(   std::is_same<CoordPntNumericType, double>::value
++                  && std::is_same<IterateNumericType,  double>::value,
++                  "Error: The function generator requires double coordinate and iteration types");
++
++    using base_class_type = mandelbrot_generator<CoordPntNumericType, IterateNumericType>;
++
++    using mandelbrot_config_type = typename base_class_type::mandelbrot_config_type;
++
++  public:
++    using my_iteration_numeric_type = typename base_class_type::my_iteration_numeric_type;
++
++    explicit mandelbrot_generator_function(const mandelbrot_config_type& config,
++                                           StepFunctionType              step_function,
++                                           EscapedFunctionType           escaped_function)
++      : base_class_type    (config),
++        my_step_function   (std::move(step_function)),
++        my_escaped_function(std::move(escaped_function)) { }
++
++    mandelbrot_generator_function() = delete;
++
++    mandelbrot_generator_function(const mandelbrot_generator_function&) = delete;
++    mandelbrot_generator_function(mandelbrot_generator_function&&) noexcept = delete;
++
++    ~mandelbrot_generator_function() override = default; // LCOV_EXCL_LINE
++
++    auto operator=(const mandelbrot_generator_function&) -> mandelbrot_generator_function& = delete;
++    auto operator=(mandelbrot_generator_function&&) noexcept -> mandelbrot_generator_function& = delete;
++
++    auto generate_mandelbrot_image_engine(std::vector<my_iteration_numeric_type>& x_coord,
++                                          std::vector<my_iteration_numeric_type>& y_coord,
++                                          const mandelbrot_text_output_base& my_text_output) -> void override
++    {
++      // Initialize the x-y coordinates.
++      {
++        const auto& config_object { base_class_type::get_mandelbrot_config_object() };
++
++        my_iteration_numeric_type x_val { config_object.x_lo() };
++        my_iteration_numeric_type y_val { config_object.y_hi() };
++
++        const my_iteration_numeric_type dx { config_object.step_x() };
++        const my_iteration_numeric_type dy { config_object.step_y() };
++
++        for(auto& x_pnt : x_coord) { x_pnt = x_val; x_val += dx; }
++        for(auto& y_pnt : y_coord) { y_pnt = y_val; y_val -= dy; }
++      }
++
++      std::atomic_flag mandelbrot_iteration_lock { };
++
++      std::size_t unordered_parallel_row_count { static_cast<std::size_t>(UINT8_C(0)) };
++
++      my_concurrency::parallel_for
++      (
++        static_cast<std::size_t>(UINT8_C(0)),
++        y_coord.size(),
++        [&mandelbrot_iteration_lock, &unordered_parallel_row_count, &my_text_output, &x_coord, &y_coord, this](std::size_t j_row)
++        {
++          while(mandelbrot_iteration_lock.test_and_set())
++          {
++            // Wait to acquire the lock.
++          }
++
++          {
++            ++unordered_parallel_row_count;
++
++            const float
++              percent
++              {
++                  (100.0F * static_cast<float>(unordered_parallel_row_count))
++                / static_cast<float>(y_coord.size())
++              };
++
++            std::stringstream strm { };
++
++            strm << "Calculating function image at row "
++                 << unordered_parallel_row_count
++                 << " of "
++                 << y_coord.size()
++                 << ". Total processed so far: "
++                 << std::fixed
++                 << std::setprecision(1)
++                 << percent
++                 << "%. Have patience.\r";
++
++            const std::string str_calc { strm.str() };
++
++            static_cast<void>(my_text_output.write(str_calc));
++          }
++
++          mandelbrot_iteration_lock.clear();
++
++          auto& iteration_matrix = base_class_type::get_mandelbrot_iteration_matrix();
++
++          auto& color_histogram = base_class_type::get_mandelbrot_color_histogram();
++
++          for(auto   i_col = static_cast<std::size_t>(UINT8_C(0));
++                     i_col < x_coord.size(); // NOLINT(altera-id-dependent-backward-branch)
++                   ++i_col)
++          {
++            const std::complex<double> c { x_coord[i_col], y_coord[j_row] };
++
++            std::complex<double> z { };
++
++            auto iteration_result = static_cast<std::size_t>(UINT8_C(0));
++
++            while((iteration_result < base_class_type::get_iterations()) && (!my_escaped_function(z))) // NOLINT(altera-id-dependent-backward-branch)
++            {
++              if(!my_step_function(z, c))
++              {
++                iteration_result = base_class_type::get_iterations();
++
++                break;
++              }
++
++              ++iteration_result;
++            }
++
++            using local_matrix_value_type = typename base_class_type::my_iteration_matrix_value_type;
++
++            iteration_matrix[i_col][j_row] = static_cast<local_matrix_value_type>(iteration_result);
++
++            std::atomic<std::uint_fast32_t>*
++              ptr_hist
++              {
++                static_cast<std::atomic<std::uint_fast32_t>*>
++                (
++                  static_cast<void*>(&color_histogram[iteration_result])
++                )
++              };
++
++            std::atomic_fetch_add(ptr_hist, static_cast<std::uint_fast32_t>(UINT8_C(1)));
++          }
++        }
++      );
++    }
++
++  private:
++    const StepFunctionType    my_step_function;    // NOLINT(readability-identifier-naming)
++    const EscapedFunctionType my_escaped_function; // NOLINT(readability-identifier-naming)
++  };
++
++  } // namespace ckormanyos::mandelbrot
++
++#endif // MANDELBROT_MANDELBROT_GENERATOR_FUNCTION_H
+diff --git a/test/test_mandelbrot_function.cpp b/test/test_mandelbrot_function.cpp
+new file mode 100644
+index 0000000..2e2a3ea
+--- /dev/null
++++ b/test/test_mandelbrot_function.cpp
+@@ -0,0 +1,125 @@
++﻿///////////////////////////////////////////////////////////////////////////////
++// Copyright Salvatore Pennacchio 2026.
++// Distributed under the Boost Software License,
++// Version 1.0. (See accompanying file LICENSE_1_0.txt
++// or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++
++// Check the function generator against the trivial generator for z^2 + c,
++// and check its handling of a step that cannot be evaluated.
++
++#include <mandelbrot/mandelbrot_generator_function.h>
++#include <mandelbrot/mandelbrot_generator_trivial.h>
++
++#include <complex>
++#include <cstddef>
++#include <cstdint>
++#include <iostream>
++#include <string>
++#include <vector>
++
++namespace {
++
++using config_type =
++  ::ckormanyos::mandelbrot::mandelbrot_config<double,
++                                              double,
++                                              static_cast<std::uint_fast32_t>(UINT32_C(256))>;
++
++constexpr auto max_iterations = static_cast<std::uint_fast32_t>(UINT32_C(512));
++
++class silent_text_output final : public ::ckormanyos::mandelbrot::mandelbrot_text_output_base
++{
++public:
++  silent_text_output() = default;
++
++  MANDELBROT_NODISCARD auto write(const std::string&) const -> bool override { return true; }
++};
++
++template<typename GeneratorType>
++auto run(GeneratorType& generator, const config_type& config) -> void
++{
++  std::vector<double> x_coord(config.integral_width());
++  std::vector<double> y_coord(config.integral_height());
++
++  const silent_text_output text_output { };
++
++  generator.generate_mandelbrot_image_engine(x_coord, y_coord, text_output);
++}
++
++// The squares are stored before they are combined, as in the trivial
++// generator. This keeps the compiler from fusing them differently.
++const auto square_plus_c =
++  [](std::complex<double>& z, const std::complex<double>& c) -> bool
++  {
++    const double zr2 { z.real() * z.real() };
++    const double zi2 { z.imag() * z.imag() };
++
++    double zi { z.imag() };
++
++    zi *= z.real();
++    zi += (zi + c.imag());
++
++    z = std::complex<double> { (zr2 - zi2) + c.real(), zi };
++
++    return true;
++  };
++
++const auto outside_radius_two =
++  [](const std::complex<double>& z) -> bool
++  {
++    const double zr2 { z.real() * z.real() };
++    const double zi2 { z.imag() * z.imag() };
++
++    return (!((zr2 + zi2) < 4.0));
++  };
++
++auto matches_trivial(const config_type& config) -> bool
++{
++  using namespace ::ckormanyos::mandelbrot; // NOLINT(google-build-using-namespace)
++
++  mandelbrot_generator_trivial<double> trivial(config);
++
++  mandelbrot_generator_function<double, double, decltype(square_plus_c), decltype(outside_radius_two)>
++    function(config, square_plus_c, outside_radius_two);
++
++  run(trivial,  config);
++  run(function, config);
++
++  return (   (trivial.get_mandelbrot_iteration_matrix() == function.get_mandelbrot_iteration_matrix())
++          && (trivial.get_mandelbrot_color_histogram()  == function.get_mandelbrot_color_histogram()));
++}
++
++auto failed_step_is_not_escaped(const config_type& config) -> bool
++{
++  using namespace ::ckormanyos::mandelbrot; // NOLINT(google-build-using-namespace)
++
++  const auto cannot_evaluate = [](std::complex<double>&, const std::complex<double>&) -> bool { return false; };
++
++  mandelbrot_generator_function<double, double, decltype(cannot_evaluate), decltype(outside_radius_two)>
++    function(config, cannot_evaluate, outside_radius_two);
++
++  run(function, config);
++
++  const auto pixels =
++    static_cast<std::uint_fast32_t>(config.integral_width() * config.integral_height());
++
++  return (function.get_mandelbrot_color_histogram().back() == pixels);
++}
++
++} // namespace
++
++auto main() -> int // NOLINT(bugprone-exception-escape)
++{
++  const config_type full_view(-2.0, 0.5, -1.25, 1.25, max_iterations);
++  const config_type seahorses(-0.7533, -0.7433, 0.1057, 0.1157, max_iterations);
++
++  const bool result_full     { matches_trivial(full_view) };
++  const bool result_seahorse { matches_trivial(seahorses) };
++  const bool result_failed   { failed_step_is_not_escaped(full_view) };
++
++  std::cout << "result_full    : " << std::boolalpha << result_full     << std::endl;
++  std::cout << "result_seahorse: " << std::boolalpha << result_seahorse << std::endl;
++  std::cout << "result_failed  : " << std::boolalpha << result_failed   << std::endl;
++
++  return ((result_full && result_seahorse && result_failed) ? 0 : 1);
++}

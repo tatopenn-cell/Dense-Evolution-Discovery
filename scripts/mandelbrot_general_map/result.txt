@@ -1,0 +1,3 @@
+result_full    : true
+result_seahorse: true
+result_failed  : true
