@@ -85,6 +85,7 @@ nav:
           - "Visual audit of a special function, who answers, and the error against ball arithmetic": visual_audit.md
       - "Option pricing":
           - "A European option under the Heston model with the COS method": heston_cos.md
+          - "A time-fractional Black-Scholes price from one Fox H function": fractional_black_scholes.md
       - "Hypergeometric 2F1":
           - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
           - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
