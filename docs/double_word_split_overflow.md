@@ -56,14 +56,14 @@ units of u^2 with u half the machine epsilon, on the first 50,000 pairs against 
 | `float` | 2.85 | 5.58 |
 | `double` | 3.37 | 5.82 |
 
-**Time per operation**, best of 7 runs:
+**Time per operation**, best of 7 runs, `develop` -> with the fix. The second column is built with `-mcpu=x86_64`, without FMA instructions.
 
-| operation | `develop` | with the fix |
+| operation | with FMA instructions | x86-64 baseline |
 |---|---:|---:|
-| `float` `*` | 11.1 ns | 7.1 ns |
-| `float` `/` | 11.5 ns | 7.8 ns |
-| `double` `*` | 11.7 ns | 8.3 ns |
-| `double` `/` | 12.7 ns | 8.3 ns |
+| `float` `*` | 11.1 -> 7.1 ns | 30.2 -> 11.5 ns |
+| `float` `/` | 11.5 -> 7.8 ns | 32.2 -> 12.7 ns |
+| `double` `*` | 11.7 -> 8.3 ns | 121.0 -> 34.6 ns |
+| `double` `/` | 12.7 -> 8.3 ns | 123.2 -> 37.7 ns |
 
 **Extreme exponents** (up to 100 for `float`, 900 for `double`): the results that differ, from `compare.py` applied to the output of `dump.cpp`.
 
