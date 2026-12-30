@@ -31,8 +31,12 @@ largest one the high half rounds up to 2^1024, which is infinity, and the result
 A **fused multiply-add**, `fma(a, b, c)`, computes a * b + c with one rounding. So `fma(a, b, -a * b)` is exactly the error of the product, with no split.
 
 ```cpp
-const double c = a_hi * b_hi;
-const double low = std::fma(a_hi, b_hi, -c) + a_hi * b_lo + a_lo * b_hi;
+#include <cmath>
+#include <cstdio>
+int main() {
+  const double a = 0.1, b = 0.3, c = a * b;
+  std::printf("%.17g\n", std::fma(a, b, -c));
+}
 ```
 
 For the quotient C = a_hi / b_hi, `fma(-C, b_hi, a_hi)` is the remainder, and the product C * b_hi, which can overflow, is never formed. The patch is
