@@ -1,3 +1,5 @@
+<img width="1600" height="650" alt="1e-155_three_quarters_fire" src="https://github.com/user-attachments/assets/66bd88fa-be8e-4c29-86b9-a9a0899df6a6" />
+
 # Dense-Evolution-Discovery
 
 [![CI](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/actions/workflows/ci.yml/badge.svg)](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/actions/workflows/ci.yml)
