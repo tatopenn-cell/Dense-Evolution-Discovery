@@ -1,0 +1,10 @@
+== plain
+float span 20: hash mul 019653fb630a8bbc div ae9a90793e52f753 | error u^2 mul 2.85 div 5.58 | ns mul 11.1 div 11.5
+double span 20: hash mul 98daafe2501293ae div 0cbf9344842b6900 | error u^2 mul 3.37 div 5.82 | ns mul 11.7 div 12.7
+float span 100: hash mul 39a46fe9987bf607 div 31519ebd75f26db6 | error u^2 mul 0.00 div 0.00 | ns mul 34.9 div 37.8
+double span 900: hash mul bb9424b7385745c9 div 6a6f3c5774b170d7 | error u^2 mul 0.00 div 0.00 | ns mul 19.0 div 21.6
+== native
+float span 20: hash mul 019653fb630a8bbc div ae9a90793e52f753 | error u^2 mul 2.85 div 5.58 | ns mul 11.1 div 11.6
+double span 20: hash mul 98daafe2501293ae div 0cbf9344842b6900 | error u^2 mul 3.37 div 5.82 | ns mul 11.7 div 12.7
+float span 100: hash mul 39a46fe9987bf607 div 31519ebd75f26db6 | error u^2 mul 0.00 div 0.00 | ns mul 34.7 div 37.8
+double span 900: hash mul bb9424b7385745c9 div 6a6f3c5774b170d7 | error u^2 mul 0.00 div 0.00 | ns mul 19.0 div 21.6

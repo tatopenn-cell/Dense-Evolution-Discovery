@@ -1,0 +1,9 @@
+type and operation, range, change, count
+d*, within range, finite -> finite, 867
+d/, above max, nan -> inf, 18468
+f*, within range, finite -> finite, 2849
+f/, above max, nan -> inf, 12976
+d*: more accurate in 733, less accurate in 134
+f*: more accurate in 2393, less accurate in 456
+f* where worse: at most 1 smallest subnormals more, largest |result| 4e-35
+d* where worse: at most 1 smallest subnormals more, largest |result| 6.95e-301
