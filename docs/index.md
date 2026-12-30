@@ -18,7 +18,7 @@ Every page, in the order of the menu. To search by words, open the [map of the p
 - **Interpolation and approximation**: [Padua points: interpolation and cubature in two variables](padua_points.md) · [Interpolation points in the cube: approximate Fekete points](padua_points_3d.md) · [Interpolation points in four variables: stacks and QR-Fekete](padua_points_4d.md) · [Heterogeneous-unit bivariate interpolation](unit_interpolation.md) · [Parseval shearlets in 3D, cropped to 5-smooth boxes](shearlets_3d.md)
 - **Signals and control**: [findfreqs: a range symmetric for low-pass and high-pass](findfreqs_symmetric_range.md) · [Bode diagrams from a table](bode_from_a_table.md)
 - **Arrays and float32**: [Float32 sums over outer axes](float32_outer_sum.md) · [Einsum on latticed tensors](sparse_latticed_tensors.md)
-- **Fractals**: [Deep Mandelbrot](mandelbrot_deep.md)
+- **Fractals**: [Deep Mandelbrot](mandelbrot_deep.md) · [A fractal made with the Mittag-Leffler function](mittag_leffler_fractal.md)
 
 ### Repository
 

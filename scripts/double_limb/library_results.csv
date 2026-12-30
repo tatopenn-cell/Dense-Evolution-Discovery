@@ -1,0 +1,5 @@
+operation,largest_u2,mean_u2
+mul dd*dd,2.710,0.2343
+mul dd*d,1.781,0.1790
+add dd+dd,1.738,0.0764
+add dd+d,1.738,0.0764

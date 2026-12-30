@@ -108,6 +108,7 @@ nav:
           - "Einsum on latticed tensors": sparse_latticed_tensors.md
       - "Fractals":
           - "Deep Mandelbrot": mandelbrot_deep.md
+          - "A fractal made with the Mittag-Leffler function": mittag_leffler_fractal.md
   - Repository:
     - Architecture & Ecosystem: repository_architecture.md
     - "Legacy experiments (1-25) and datasets": legacy_experiments.md

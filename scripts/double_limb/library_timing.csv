@@ -1,0 +1,5 @@
+operation,ns
+mul dd*dd,11.97
+mul dd*d,3.25
+add dd+dd,8.86
+add dd+d,3.87

@@ -1,0 +1,117 @@
+#include <atomic>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "../mittag_leffler/mittag_leffler_mellin.hpp"
+
+using cd = std::complex<double>;
+
+static cd series(cd w, double alpha)
+{
+   cd sum = 0, power = 1;
+   int small = 0;
+   for (int k = 0; k < 2000 && small < 3; ++k)
+   {
+      const cd term = power * std::exp(-std::lgamma(alpha * k + 1));
+      sum += term;
+      small = std::abs(term) <= 1e-17 * std::abs(sum) ? small + 1 : 0;
+      power *= w;
+   }
+   return sum;
+}
+
+static cd asymptotic(cd w, double alpha)
+{
+   const double pi = 3.14159265358979323846;
+   cd sum = 0, power = 1;
+   double previous = HUGE_VAL;
+   for (int k = 1; k < 60; ++k)
+   {
+      power /= w;
+      const double x = 1 - alpha * k;
+      if (x <= 0 && x == std::floor(x)) continue;
+      const cd term = power / std::tgamma(x);
+      if (std::abs(term) > previous) break;
+      previous = std::abs(term);
+      sum -= term;
+      if (previous < 1e-17) break;
+   }
+   if (std::abs(std::arg(w)) < 0.75 * alpha * pi) sum += std::exp(std::pow(w, 1 / alpha)) / alpha;
+   return sum;
+}
+
+static int evaluate(cd w, double alpha, cd& out)
+{
+   const double pi = 3.14159265358979323846;
+   const double r = std::abs(w), grown = std::pow(r, 1 / alpha);
+   if (alpha == 1) { out = std::exp(w); return 1; }
+   if (grown <= 6) { out = series(w, alpha); return 1; }
+   if (r > 30) { out = asymptotic(w, alpha); return 2; }
+   if (std::abs(std::arg(-w)) < pi * (1 - alpha / 2) - 0.15)
+   {
+      out = mittag::mittag_leffler_neg(-w, alpha, 1.0);
+      if (std::isfinite(out.real()) && std::isfinite(out.imag())) return 3;
+   }
+   if (grown <= 24) { out = series(w, alpha); return 1; }
+   out = asymptotic(w, alpha);
+   return 2;
+}
+
+static bool escaped(cd z, double alpha)
+{
+   const double pi = 3.14159265358979323846;
+   return std::abs(std::arg(z)) < alpha * pi / 2 && std::pow(std::abs(z), 1 / alpha) * std::cos(std::arg(z) / alpha) > 50;
+}
+
+int main(int argc, char** argv)
+{
+   const double alpha = std::atof(argv[2]);
+   if (std::string(argv[1]) == "eval")
+   {
+      double x, y;
+      while (std::scanf("%lf %lf", &x, &y) == 2)
+      {
+         cd v;
+         const int how = evaluate({x, y}, alpha, v);
+         std::printf("%d %.17g %.17g\n", how, v.real(), v.imag());
+      }
+      return 0;
+   }
+   const int side = std::atoi(argv[3]), limit = 60;
+   const double cx = std::atof(argv[4]), cy = std::atof(argv[5]), half = std::atof(argv[6]);
+   std::vector<float> field(static_cast<std::size_t>(side) * side);
+   std::atomic<int> next(0);
+   auto work = [&] {
+      for (int row = next++; row < side; row = next++)
+         for (int col = 0; col < side; ++col)
+         {
+            const cd c(cx - half + 2 * half * (col + 0.5) / side, cy + half - 2 * half * (row + 0.5) / side);
+            cd z = 0;
+            float value = -1;
+            for (int n = 1; n <= limit; ++n)
+            {
+               cd v;
+               evaluate(z, alpha, v);
+               z = v + c;
+               if (!std::isfinite(z.real()) || !std::isfinite(z.imag())) { value = -2; break; }
+               if (escaped(z, alpha))
+               {
+                  value = static_cast<float>(n);
+                  break;
+               }
+            }
+            field[static_cast<std::size_t>(row) * side + col] = value;
+         }
+   };
+   std::vector<std::thread> pool;
+   for (unsigned i = 0; i < std::thread::hardware_concurrency(); ++i) pool.emplace_back(work);
+   for (auto& t : pool) t.join();
+   std::FILE* f = std::fopen(argv[7], "wb");
+   std::fwrite(field.data(), sizeof(float), field.size(), f);
+   std::fclose(f);
+}

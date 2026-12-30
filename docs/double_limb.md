@@ -1,5 +1,7 @@
 # A number made of two doubles, multiplied and added by one double
 
+![Error of the product and of the sum by number of points, and time of each operation: the shorter formulas are several times faster and the product has a smaller error](assets/double_limb/errors.png)
+
 A pair of `double` numbers, `hi` and `lo`, holds about twice the digits of one: the value is `hi + lo`, and `lo` carries what `hi` cannot. Multiplying or adding two such pairs takes a fixed amount of work. When the second operand is a plain `double`, half of that work multiplies or adds a zero. This page measures what the shorter formulas give.
 
 The files are in `scripts/double_limb/`; run the commands from that folder.
@@ -42,18 +44,16 @@ The comparison is with `cpp_double_fp_backend<double>` of Boost.Multiprecision, 
 | x + y | pair by pair | 1.74 | 0.076 |
 | x + y | pair by double | 1.74 | 0.076 |
 
-![How many points have each error, for the product on the left and the sum on the right](assets/double_limb/errors.png)
-
-The shorter product has a smaller error. The two sums give the same error figures.
+The shorter product has a smaller error. The two sums give the same error figures. The distribution of the errors is in the picture at the top.
 
 ## Step 3: the time
 
-| operation | pair by pair | pair by double |
-|---|---:|---:|
-| x · y | 12.02 ns | 1.19 ns |
-| x + y | 8.95 ns | 1.95 ns |
+| operation | pair by pair | by double, no checks | by double, inside the library |
+|---|---:|---:|---:|
+| x · y | 12.02 ns | 1.19 ns | 3.25 ns |
+| x + y | 8.95 ns | 1.95 ns | 3.87 ns |
 
-The pair-by-pair column is the library operator, with its tests for zero, infinity, NaN and overflow. The pair-by-double column has **none of these tests**, so the gain inside the library will be smaller than these two columns show.
+The pair-by-pair column is the library operator, with its tests for zero, infinity, NaN and overflow. `limb.hpp` has **none of these tests**. Inside the library the short formulas keep them, by going back to the pair-by-pair path near the edges; that change is proposed in [Boost.Multiprecision pull request 805](https://github.com/boostorg/multiprecision/pull/805). Its errors are the same as in Step 2, and are in `library_results.csv`.
 
 To reproduce the two tables, with a copy of Boost and of the Multiprecision sources:
 
@@ -61,13 +61,13 @@ To reproduce the two tables, with a copy of Boost and of the Multiprecision sour
 g++ -std=c++17 -O3 -march=native -ffp-contract=off -DBOOST_MP_STANDALONE -Imultiprecision/include -Iboost bench.cpp -o bench && ./bench && python figure.py
 ```
 
-The program writes `results.csv`, `timing.csv` and `histogram.csv`.
+The program writes `results.csv`, `timing.csv` and `histogram.csv`. The last column comes from `libbench.cpp`, built the same way with the headers of the pull request in place of `multiprecision/include`; it writes the files whose names start with `library_`.
 
 ## Limits
 
 1. **No special values.** `limb.hpp` does not treat zero with its sign, infinity, NaN, overflow or subnormal numbers.
 2. **Only `double`.** `float` and `long double` were not measured.
 3. **Sample.** One million points with exponents between −30 and 30, seed 1; one sum in four has `y` close to `-x.hi`. The errors are the largest seen, not a bound.
-4. **One machine and one compiler:** Intel i5-8250U, clang through zig, Windows. GCC and MSVC were not tried.
+4. **One machine and one compiler:** Intel i5-8250U, clang through zig, Windows. The times and errors were not measured with GCC or MSVC.
 5. **Library version:** Multiprecision `develop` at commit `1c25586`, with the headers of Boost 1.86.
 6. **Reference not read.** These are the usual double-word formulas, described by Joldes, Muller and Popescu (2017); that paper was not read for this page.
