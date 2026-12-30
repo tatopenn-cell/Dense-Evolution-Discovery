@@ -73,6 +73,47 @@ It pays for strongly non-normal matrices: on the 2 × 2 plane the largest cost f
 
 The estimate is computed again at every call, so for one matrix and many times it should be computed once and kept.
 
+## Step 5: in Eigen
+
+The same algorithm is written as an Eigen class, `MatrixExponentialAction`, for dense and sparse matrices, real and complex. It is not part of Eigen: it is proposed to the project and still under review. Here it is as a patch on Eigen commit `f35ba7e`.
+
+```bash
+git clone https://gitlab.com/libeigen/eigen.git
+cd eigen
+git checkout f35ba7e
+git apply expm_action.patch
+```
+
+The example solves the heat equation on five points with a sparse matrix:
+
+```cpp
+SparseMatrix<double> A(n, n);
+for (int i = 0; i < n; ++i) {
+  A.insert(i, i) = -2.0;
+  if (i > 0) A.insert(i, i - 1) = 1.0;
+  if (i + 1 < n) A.insert(i, i + 1) = 1.0;
+}
+MatrixExponentialAction<SparseMatrix<double>> action(A);
+const VectorXd x = action.apply(VectorXd::Unit(n, n / 2), 0.5);
+```
+
+It gives `0.0489318 0.20781 0.465743 0.20781 0.0489318` in 19 matrix-vector products, the same digits as the dense `exp()` of Eigen.
+
+The tests of Eigen's `MatrixFunctions` module, with the new one, on Kaggle:
+
+| configuration | compiler | tests | failed | warnings in the new files |
+|---|---|---:|---:|---:|
+| C++14 | GCC 13.3.0 | 39 | 0 | 0 |
+| C++17 | GCC 13.3.0 | 39 | 0 | 0 |
+| C++20 | GCC 13.3.0 | 39 | 0 | 0 |
+| C++17, address and undefined sanitizers | GCC 13.3.0 | 4 | 0 | 0 |
+
+This run was made before a last correction (the counter of the estimation products is reset by `compute()`); the corrected version and its new test passed with clang, C++14, on Windows.
+
+Files, in [`scripts/expmv/eigen/`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/expmv/eigen): [the patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/expmv/eigen/expm_action.patch), the class, the test, the example, the Kaggle program and `tests.csv`. They keep Eigen's licence, MPL-2.0.
+
+Not measured: speed and large sparse matrices. A real matrix with a complex time or vector is not supported: the matrix must be stored as complex.
+
 ## Limits
 
 1. **The estimates are lower bounds** of the norms, made with one vector. The article uses a block of two. No balancing.

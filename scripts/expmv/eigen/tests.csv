@@ -1,0 +1,5 @@
+configuration,compiler,tests,failed,warnings_in_new_files
+C++14,GCC 13.3.0,39,0,0
+C++17,GCC 13.3.0,39,0,0
+C++20,GCC 13.3.0,39,0,0
+"C++17, address and undefined sanitizers",GCC 13.3.0,4,0,0
