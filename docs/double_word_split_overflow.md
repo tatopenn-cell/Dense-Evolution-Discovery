@@ -76,6 +76,14 @@ units of u^2 with u half the machine epsilon, on the first 50,000 pairs against 
 
 Where the new product is less accurate, it is by at most one smallest subnormal number.
 
+## Step 4: with GCC
+
+GCC 13.3 on Linux, with the patch, on `develop` 0ced0a0. The new test and the single-limb test pass in C++14, 20 and 23, at `-O0` and at
+`-O3 -march=native`, with no warning under `-Wall -Wextra -Wshadow=local`; constant evaluation works in C++20 and 23. In the `cpp_double_fp` test suite 23 of
+24 targets pass in C++14 and C++20. The other one, the standalone arithmetic test, does not compile because of ambiguous calls with `__float128`, with or
+without the patch. Without the patch the new test reports 1252 errors. The output is in
+[`gcc_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_word_overflow/gcc_kaggle.txt).
+
 ## Run it
 
 ```bash
@@ -90,7 +98,7 @@ python compare.py old.txt new.txt
 
 ## Limits
 
-1. **One compiler and one machine:** clang through zig on Windows, Intel i5-8250U. GCC and MSVC are not checked.
+1. **Times on one machine:** clang through zig on Windows, Intel i5-8250U. MSVC is not checked.
 2. **`float` and `double` only.** `long double` and `__float128` keep the split.
 3. **Run time only:** constant evaluation keeps the old path.
 4. **Random operands**; the times are for independent operations in a loop.

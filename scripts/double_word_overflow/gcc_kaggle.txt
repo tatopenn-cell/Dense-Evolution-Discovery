@@ -1,0 +1,31 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+targets: 24
+patched c++14: 23 passed, 1 failed, 0 unknown, 330 s
+  failed: standalone_test_arithmetic_cpp_double_fp
+  - has_float128 builds      : yes [2]
+patched c++20: 23 passed, 1 failed, 0 unknown, 336 s
+  failed: standalone_test_arithmetic_cpp_double_fp
+  - has_float128 builds      : yes [2]
+gnu++14 -O0 test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++14 -O0 test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++14 -O3 -march=native test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++14 -O3 -march=native test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++20 -O0 test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++20 -O0 test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++20 -O3 -march=native test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++20 -O3 -march=native test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++20 constant evaluation: ok
+gnu++23 -O0 test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++23 -O0 test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++23 -O3 -march=native test_cpp_double_fp_overflow_edge: warnings 0; No errors detected.
+gnu++23 -O3 -march=native test_cpp_double_fp_single_limb: warnings 0; No errors detected.
+gnu++23 constant evaluation: ok
+develop c++14: 0 passed, 2 failed, 0 unknown, 55 s
+  failed: standalone_test_arithmetic_cpp_double_fp
+  failed: test_cpp_double_fp_overflow_edge
+  - has_float128 builds      : yes [2]
+develop c++20: 0 passed, 2 failed, 0 unknown, 59 s
+  failed: standalone_test_arithmetic_cpp_double_fp
+  failed: test_cpp_double_fp_overflow_edge
+  - has_float128 builds      : yes [2]
+done
