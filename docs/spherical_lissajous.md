@@ -1,7 +1,5 @@
 # Interpolation on the sphere with one closed curve: spherical Lissajous nodes
 
-**Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
-
 ![The spherical Lissajous curve for m1 = 7, m2 = 6 and its 38 nodes, on the sphere and unrolled in longitude and colatitude](assets/spherical_lissajous/curve.png)
 
 ## What it is for
@@ -10,7 +8,9 @@
 - **Satellites and radar:** to work out in which direction an antenna is transmitting, without having to build a thousand sensors.
 - **Hospital machines (magnetic resonance):** it serves as a "stabiliser", so that the head scan does not come out blurred if a child moves a little during the exam.
 
-A quantity has to be known all over a sphere, and the sensor must travel to reach each point: the field of a sound source, of a magnet or of an antenna, or the navigator signals of magnetic resonance. Two rotations at constant speed, an arm on a turntable, take the sensor through every point needed. These uses fit the method; they were not tried here on real measurements ([Practical uses](#practical-uses), with the limits).
+**Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
+
+A quantity has to be known all over a sphere, and the sensor must travel to reach each point: the field of a sound source, of a magnet or of an antenna, or the navigator signals of magnetic resonance. Two rotations at constant speed, an arm on a turntable, take the sensor through every point needed. These uses fit the method; they were not tried here on real measurements.
 
 If the points can be chosen freely and no sensor has to travel, well chosen points with spherical harmonics are far more accurate.
 
@@ -19,7 +19,7 @@ If the points can be chosen freely and no sensor has to travel, well chosen poin
 | | |
 |---|---|
 | **One value at the poles** | Erb's interpolant takes several values there; with the sine basis of H.-B. Cheong on the same points it takes one (Step 3). |
-| **Always solvable** | The interpolant exists and is unique for every m1 and every even m2, and no linear system is solved ([proof](#why-the-interpolant-exists-and-is-unique)). |
+| **Always solvable** | The interpolant exists and is unique for every m1 and every even m2, and no linear system is solved. |
 | **Fast on a grid** | A 4K picture of the field, 2161 x 3840 points, takes about 0.12 s on one thread (Step 8). |
 | **Ready to use** | A header-only C++17 file, and a Python module (Steps 1 to 6). |
 | **What it costs** | Errors in the data can be amplified up to 10 to 20 times, more than with Erb's basis. No bound for this is proved. |
