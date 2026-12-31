@@ -1,0 +1,232 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,xurl}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+
+\title{Unisolvence on spherical Lissajous nodes\\with a pole-compatible double Fourier basis}
+\author{Salvatore Pennacchio\\Independent Researcher, Naples, Italy\\\texttt{tatopenn@gmail.com}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Erb introduced interpolation on the sphere at the self-intersections of spherical Lissajous curves,
+with a double Fourier basis adapted by parity; in that space the interpolant need not be single-valued
+at the poles. We keep the nodes and replace the basis by the one that Cheong used in spherical double Fourier methods, with one function fewer for each nonzero even longitudinal wavenumber. We prove
+that the resulting problem is uniquely solvable for all frequency pairs $(m_1,m_2)$ with $m_2$ even,
+and that the coefficients are given by one discrete Fourier transform in longitude and sine or cosine
+transforms in colatitude. Numerically, the Lebesgue constant is larger than that of the original space
+and grows slowly; a bound for it is left open.
+\end{abstract}
+
+\section{Introduction}
+
+The Padua points \cite{padua,curve} are a well known set for polynomial interpolation on the square. Erb
+\cite{erb} carried the underlying idea, sampling where a Lissajous curve meets itself, over to the sphere
+with the curves
+\[
+t\mapsto\bigl(\sin m_2t\cos m_1t,\ \sin m_2t\sin m_1t,\ \cos m_2t\bigr),\qquad m_2 \text{ even}.
+\]
+All the samples lie on one closed curve (Figure~\ref{curve}), which is convenient when a single sensor is moved over a sphere.
+The double Fourier basis of \cite{erb} contains functions that depend on the longitude and do not vanish
+at the poles, and \cite{erb} points out the resulting lack of continuity there. Pole conditions for double
+Fourier series have a long history, going back to Orszag \cite{orszag}; Cheong \cite{cheong} proposed
+meridional functions that satisfy the condition on scalar fields term by term, see also the account in
+\cite{yoshimura}. The purpose of this note is to show that these functions can be used on the nodes of
+\cite{erb} without losing unique solvability or the transform structure.
+
+Neither the nodes nor the basis are new. We are not aware of a previous treatment of their combination;
+our search of the literature was limited.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{curve.png}
+\caption{The curve for $m_1=7$, $m_2=6$ and its $38$ nodes, on the sphere and in longitude and colatitude.}
+\label{curve}
+\end{figure}
+
+\section{Nodes and space}
+
+Let $m_1\ge1$ and $m_2\ge2$ be integers with $m_2$ even; they need not be coprime. Put
+$\theta_a=a\pi/m_1$, $a=0,\dots,m_1$ (colatitude). For $0<a<m_1$ let $e_a\in\{0,1\}$ be the parity of $a$
+and $\varphi_{a,j}=(e_a+2j)\pi/m_2$, $j=0,\dots,m_2-1$ (longitude). The node set $\mathcal N$ consists of
+the points $(\theta_a,\varphi_{a,j})$, $0<a<m_1$, and of the two poles $\theta=0,\pi$. Hence
+$|\mathcal N|=(m_1-1)m_2+2$.
+
+For a longitudinal wavenumber $g$ let $K(g)$ be the largest integer $k$ with $k/m_1+|g|/m_2\le1$ if
+$g\le0$, and with $k/m_1+g/m_2<1$ if $g>0$. Let $V$ be the span of
+\[
+\begin{array}{ll}
+\cos k\theta, & g=0,\ k=0,\dots,m_1,\\[2pt]
+\sin k\theta\,e^{ig\varphi}, & g \text{ odd},\ |g|<m_2,\ k=1,\dots,K(g),\\[2pt]
+\sin\theta\,\sin k\theta\,e^{ig\varphi}, & g\ne0 \text{ even},\ |g|<m_2,\ k=1,\dots,K(g).
+\end{array}
+\]
+Every basis function with $g\ne0$ vanishes at $\theta=0$ and $\theta=\pi$, so every element of $V$ is
+single-valued at the poles. If $m_1$ and $m_2$ are coprime, $K(g)=K(-g)$ and $V$ is closed under complex
+conjugation, so that real data have a real interpolant.
+
+\section{Unique solvability}
+
+\begin{theorem}
+For every $f:\mathcal N\to\mathbb C$ there is exactly one $P\in V$ with $P=f$ on $\mathcal N$.
+\end{theorem}
+
+\begin{proof}
+\emph{Dimension.} Let $0<r<m_2$. Then
+$K(r)=\lceil m_1(m_2-r)/m_2\rceil-1=m_1-\lfloor m_1r/m_2\rfloor-1$ and $K(r-m_2)=\lfloor m_1r/m_2\rfloor$,
+hence
+\begin{equation}\label{count}
+K(r)+K(r-m_2)=m_1-1 .
+\end{equation}
+This includes $r=m_2/2$, where the two wavenumbers are $\pm m_2/2$: the strict inequality for positive
+wavenumbers gives $K(m_2/2)=\lceil m_1/2\rceil-1$, while $K(-m_2/2)=\lfloor m_1/2\rfloor$.
+The number of basis functions is therefore $(m_1+1)+(m_2-1)(m_1-1)=|\mathcal N|$, and it suffices to show
+that the system can be solved for arbitrary data.
+
+\emph{Splitting.} Set $F_r(a)=m_2^{-1}\sum_j f(\theta_a,\varphi_{a,j})\,e^{-ir\varphi_{a,j}}$ for
+$0<a<m_1$. Wavenumbers that are congruent modulo $m_2$ give proportional values along a row, so the
+interpolation conditions separate into one set for each residue $r$. Functions with $g\ne0$ vanish at the
+poles, which therefore enter only the residue $r=0$.
+
+\emph{Residue $0$.} The only wavenumber is $g=0$, and the conditions form the type I discrete cosine
+transform of length $m_1+1$, which is invertible.
+
+\emph{Residue $r\ne0$.} The wavenumbers are $g=r$ and $g=r-m_2$, of equal parity. On row $a$ we have
+$e^{i(r-m_2)\varphi_{a,j}}=(-1)^ae^{ir\varphi_{a,j}}$. Let $h(a)=F_r(a)$ for odd $r$ and
+$h(a)=F_r(a)/\sin\theta_a$ for even $r$. With $K=K(r)$, $L=K(r-m_2)$, and coefficients $p_k$ and $q_k$ of
+the two families, the conditions read
+\[
+\sum_{k=1}^{K}p_k\sin k\theta_a+(-1)^a\sum_{k=1}^{L}q_k\sin k\theta_a=h(a),\qquad a=1,\dots,m_1-1 .
+\]
+Since $(-1)^a\sin k\theta_a=-\sin(m_1-k)\theta_a$, and since by \eqref{count} the numbers $m_1-k$,
+$1\le k\le L$, are exactly $K+1,\dots,m_1-1$, this is
+\[
+\sum_{j=1}^{m_1-1}b_j\sin j\theta_a=h(a),\qquad
+b_j=p_j\ (j\le K),\quad b_{m_1-k}=-q_k\ (k\le L),
+\]
+the type I discrete sine transform of length $m_1-1$, which is invertible.
+\end{proof}
+
+\section{Coefficients, cost and integral}
+
+The proof gives the solution explicitly. For $r\ne0$,
+\[
+b_j=\frac{2}{m_1}\sum_{a=1}^{m_1-1}h(a)\sin\frac{ja\pi}{m_1},\qquad p_j=b_j,\qquad q_k=-b_{m_1-k}.
+\]
+For $r=0$, let $F_0(a)$ be the mean of $f$ over row $a$, and the value of $f$ at a pole for $a=0,m_1$.
+Then
+\[
+c_k=\frac{2}{m_1}\,w_k\sum_{a=0}^{m_1}w_a\,F_0(a)\cos\frac{ka\pi}{m_1},
+\qquad w_0=w_{m_1}=\tfrac12,\ \ w_a=1 \text{ otherwise}.
+\]
+With fast transforms the coefficients cost $O(N\log N)$ operations, $N=|\mathcal N|$, the same order as for
+the original space \cite{erb}. Integrating over the sphere, only $g=0$ survives:
+\[
+\int_{S^2}P\,d\sigma=2\pi\sum_{k \text{ even}}\frac{2c_k}{1-k^2}.
+\]
+
+\paragraph{Stability of the residue classes.} For odd $r$ the matrix of a class is a sine transform, a
+multiple of an orthogonal matrix. For even $r\ne0$ it is that matrix multiplied on the left by
+$\mathrm{diag}(\sin\theta_a)$, so its 2-norm condition number is at most $1/\sin(\pi/m_1)$ for $m_1\ge2$,
+which grows like $m_1/\pi$. This bounds each class separately, not the Lebesgue constant.
+
+\section{Numerical results}
+
+A header-only C++17 implementation of the interpolant, and the Python programs and data behind
+Tables~\ref{errors} and~\ref{lebesgue} and the checks of Section~4, are available at
+\url{https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/spherical_lissajous}.
+All computations are in double precision. The formulas of Section 4 were compared with a dense solve for
+random complex data and the $435$ pairs with $2\le m_1\le30$ and even $m_2\le30$: the largest relative
+difference of the coefficients was $3.0\cdot10^{-14}$. For $m_1=7,19,59$ the condition number of an even
+class is $2.25$, $6.05$, $18.78$, against the bounds $2.30$, $6.08$, $18.79$.
+
+\paragraph{Approximation.} The test function is $f(x)=e^{i\kappa|x/2-s|}/|x/2-s|$ on the unit sphere, with
+$s=(1.7,1.1,0.6)$ and $\kappa=2\pi\nu/343$ (the field of a point source on a sphere of radius $0.5$\,m, at
+frequency $\nu$). Table~\ref{errors} gives the relative root mean square error at $3000$ random points
+(seed $1$) for $m_1=m_2-1$, and, for comparison, for spherical harmonics interpolating at about the same
+number of points, chosen from $6000$ random candidates by QR factorisation with column pivoting.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{rrcccc}
+\toprule
+$\nu$ (Hz) & $N$ & space of \cite{erb} & space $V$ & harmonics & (points)\\
+\midrule
+500 & 50 & 1.5e-01 & 1.5e-01 & 7.1e-02 & 49\\
+500 & 122 & 8.4e-03 & 7.5e-03 & 4.4e-04 & 121\\
+500 & 226 & 2.5e-04 & 2.0e-04 & 7.5e-07 & 225\\
+500 & 362 & 4.1e-06 & 3.2e-06 & 3.2e-10 & 361\\
+\midrule
+1000 & 50 & 1.1e+00 & 1.2e+00 & 1.3e+00 & 49\\
+1000 & 122 & 3.5e-01 & 3.5e-01 & 2.3e-01 & 121\\
+1000 & 226 & 5.6e-02 & 5.2e-02 & 7.6e-03 & 225\\
+1000 & 362 & 4.4e-03 & 4.0e-03 & 4.5e-05 & 361\\
+\bottomrule
+\end{tabular}
+\caption{Relative root mean square errors.}\label{errors}
+\end{table}
+
+Harmonics on freely chosen points are clearly more accurate. The nodes used here are of interest when the
+samples must lie on one curve. At $\nu=1000$\,Hz the spread of the values around the north pole, relative
+to $\max|f|$, is $0.47$, $0.031$ and $0.0065$ for $N=122,226,362$ in the space of \cite{erb}, and of the
+order of $10^{-16}$ in $V$.
+
+\paragraph{Lebesgue constant.} The Lebesgue function was maximised over a grid of the fundamental domain
+$0\le\theta\le\pi/2$, $0\le\varphi\le2\pi/m_2$, with $n$ points per node spacing; the values in
+Table~\ref{lebesgue} are therefore lower estimates. For the space of \cite{erb} the data were taken equal
+on all copies of a pole. For $m_2=8$ and $16$, changing $n$ from $8$ to $16$ changes the values by at most
+$0.005$.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{rrrccc}
+\toprule
+$m_2$ & $N$ & $n$ & space of \cite{erb} & space $V$ & $\Lambda_V/\ln^2 m_2$\\
+\midrule
+8 & 50 & 16 & 4.86 & 5.73 & 1.33\\
+16 & 226 & 16 & 7.47 & 9.73 & 1.27\\
+24 & 530 & 8 & 9.05 & 12.40 & 1.23\\
+32 & 962 & 8 & 10.23 & 14.46 & 1.20\\
+48 & 2210 & 6 & 11.99 & 17.65 & 1.18\\
+64 & 3970 & 4 & 13.31 & 20.07 & 1.16\\
+\bottomrule
+\end{tabular}
+\caption{Lebesgue constants, $m_1=m_2-1$.}\label{lebesgue}
+\end{table}
+
+The ratio in the last column decreases over the range computed, which is compatible with growth no faster
+than $\ln^2 m_2$. Erb \cite{erb} proves a bound of this type for his space. The maximum for $V$ is attained
+away from the poles, at colatitudes between $69^\circ$ and $79^\circ$, and the Lebesgue function of $V$
+equals $1$ at the poles.
+
+\section{Open problems}
+
+A proof that the Lebesgue constant of $V$ is $O(\ln^2 m)$, and the convergence statements that would follow;
+the effect of noisy samples; and the choice of meridional functions that would also make the gradient
+continuous at the poles, which the basis used here does not guarantee for odd wavenumbers
+\cite{yoshimura}.
+
+\section*{AI Assistance Disclosure}
+
+Large language models were used as assistive tools for literature lookup, symbolic and numerical verification
+scripts, and English language editing. The problem formulation, mathematical direction, and final verification
+of all results are the author's own, and the author takes full responsibility for the content of this note.
+
+\begin{thebibliography}{9}
+\bibitem{padua} M.~Caliari, S.~De~Marchi, M.~Vianello, \emph{Bivariate polynomial interpolation on the square at
+new nodal sets}, Appl. Math. Comput. \textbf{165} (2005) 261--274.
+\bibitem{curve} L.~Bos, M.~Caliari, S.~De~Marchi, M.~Vianello, Y.~Xu, \emph{Bivariate Lagrange interpolation at the
+Padua points: the generating curve approach}, J. Approx. Theory \textbf{143} (2006) 15--25.
+\bibitem{erb} W.~Erb, \emph{A spectral interpolation scheme on the unit sphere based on the nodes of spherical
+Lissajous curves}, IMA J. Numer. Anal. \textbf{40} (2020) 1330--1355; arXiv:1802.06546.
+\bibitem{orszag} S.~A. Orszag, \emph{Fourier series on spheres}, Mon. Weather Rev. \textbf{102} (1974) 56--75.
+\bibitem{cheong} H.-B. Cheong, \emph{Double Fourier series on a sphere: applications to elliptic and vorticity
+equations}, J. Comput. Phys. \textbf{157} (2000) 327--349.
+\bibitem{yoshimura} H.~Yoshimura, \emph{Improved double Fourier series on a sphere and its application to a
+semi-implicit semi-Lagrangian shallow-water model}, Geosci. Model Dev. \textbf{15} (2022) 2561--2597.
+\end{thebibliography}
+
+\end{document}

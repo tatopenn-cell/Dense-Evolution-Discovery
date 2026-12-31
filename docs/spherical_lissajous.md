@@ -4,6 +4,8 @@
 
 A teaching note, and the measurements behind it. It takes the points of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where one closed curve crosses itself, poles included. From the values of a function at those points the function is rebuilt on the whole sphere.
 
+The proof and the measurements are also written as [a paper](papers/spherical_lissajous.md).
+
 **Interpolation** means finding the combination of given functions that takes given values at given points. **Colatitude** (theta) is the angle from the north pole, **longitude** (phi) the angle around the axis.
 
 **Why one curve.** A single sensor that follows the curve once visits every node. If no moving sensor is involved, well chosen points with spherical harmonics are far more accurate (Step 5).

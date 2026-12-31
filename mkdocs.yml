@@ -66,6 +66,7 @@ nav:
       - "Sound": papers/lerch_sound.md
       - "Sound: a tube that changes shape": duct_audio.md
       - "Padua points: the paper": papers/padua_points.md
+      - "Spherical Lissajous nodes: the paper": papers/spherical_lissajous.md
       - "Hurwitz zeta and Lerch transcendent: the paper": papers/hurwitz_lerch.md
       - "Hurwitz zeta and Lerch transcendent: the logbook": papers/hurwitz_lerch_logbook.md
       - "Variance in float32: Shift, Centring and Compensated Tree Sum": dense_armor_float32_variance.md
