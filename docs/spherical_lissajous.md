@@ -4,8 +4,8 @@
 
 ## What it is for
 
-- **3D audio in video games:** to record how sound bounces in all directions, and to let you hear in your headphones whether an enemy is coming from behind or from above.
-- **Satellites and radar:** to work out in which direction an antenna is transmitting, without having to build a thousand sensors.
+- **3D audio in video games:** it could help to rebuild, from a limited number of measurements, the sound that reaches an ear from any direction, so that in your headphones you can hear whether an enemy is behind you or above. Tried only on a simulated head, a rigid sphere, without bounces; at 16 kHz it needed 3970 points.
+- **Satellites and radar:** one sensor moved along the curve could show in which direction an antenna is transmitting, without having to build a thousand sensors. Tried only on simulated antennas: with 962 points the typical error was under 1 degree, though now and then it picked a completely wrong direction, and it did no better than spherical harmonics.
 - **Hospital machines (magnetic resonance):** it could help to measure how much the head has turned during the exam. Tried only on simulated data, where it did no better than spherical harmonics.
 
 **Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
@@ -236,7 +236,7 @@ print(len(t), len(set(point(m2 * t, m1 * t)) & set(point(*nodes(m1, m2)))))
 
 This prints `760 362`: 760 readings, all 362 nodes.
 
-**Where this can serve.** These are applications that fit the method. Apart from magnetic resonance navigators, the case of Erb's paper, none was studied here, and none was tried on real measurements.
+**Where this can serve.** These are applications that fit the method. Audio, antennas and magnetic resonance were tried on simulated data only (the files are listed under Reproducing), magnetics was not tried, and none was tried on real measurements.
 
 | field | what is measured along the curve | what is rebuilt |
 |---|---|---|
@@ -249,7 +249,7 @@ This prints `760 362`: 760 readings, all 362 nodes.
 
 - **One curve needs coprime frequencies.** For m1 = 6 and m2 = 6 one curve visits only 11 of the 32 nodes. The doubling of Step 7 gives frequencies with a common factor: it is for functions that can be computed anywhere, not for a moving sensor.
 - **The field must not change during the scan**, or the change must be measured by a fixed reference.
-- **Noise is amplified.** The Lebesgue constant of this basis, the worst-case gain, was measured between 10 and 20 for 226 to 3970 nodes. Random noise was not studied.
+- **Noise is amplified.** The Lebesgue constant of this basis, the worst-case gain, was measured between 10 and 20 for 226 to 3970 nodes. Random noise was tried only in the simulations listed under Reproducing.
 - **The values are needed at the nodes.** A position error of the sensor becomes an error in the data; it was not studied.
 - **If the points are free**, spherical harmonics on well chosen points are much more accurate (Step 5).
 
@@ -267,7 +267,7 @@ This prints `760 362`: 760 readings, all 362 nodes.
 
 **Yin-Yang grid.** Two overlapping patches of latitude and longitude, turned one with respect to the other, with Chebyshev points in each patch and the best split between the two directions for each total. It has no pole, but the single curve is lost and the errors are the largest of the table. Another way of interpolating inside the patches may give other numbers.
 
-**Not done.** No bound on the Lebesgue constant of the sine basis, that is, on how much the interpolation can amplify errors in the data. No noisy data, no real measurement, no comparison of running times with other methods, no harmonic fit in the C++ header.
+**Not done.** No bound on the Lebesgue constant of the sine basis, that is, on how much the interpolation can amplify errors in the data. Noisy data only in the simulations of `uses/`, no real measurement, no comparison of running times with other methods, no harmonic fit in the C++ header.
 
 ### Why the interpolant exists and is unique
 
@@ -284,6 +284,8 @@ Let K(g) be the largest k allowed for the longitude frequency g, with the choice
 The argument gives the coefficients directly. It holds for every m1 >= 1 and every even m2 >= 2, coprime or not. It was also compared with a dense solve on the 435 pairs with 2 <= m1 <= 30 and even m2 <= 30: the largest relative difference of the coefficients was 3.0e-14.
 
 **Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. `python proof_check.py` checks the count of the proof and compares the direct formula with a dense solve. `python lebesgue.py` writes `lebesgue.csv`, the Lebesgue constants of the two bases, maximised on a grid and therefore lower estimates. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
+
+The simulations of the three uses are in `scripts/spherical_lissajous/uses/`, with seed 7. Run them from that folder. `python mri_rotation.py .. results.csv` turns a simulated object and estimates the rotation from the values on a sphere (about 5 minutes). `python uses_test.py ..` writes `audio.csv`, the field on a rigid sphere from 1 to 16 kHz, and `antennas.csv`, the direction of strongest emission of 16 dipoles (about 18 minutes). `python degree_check.py ..` repeats two audio cases with every degree of the spherical harmonics: the degree used in the tables is a cautious one, and a better one lowers their error.
 
 **References.**
 
