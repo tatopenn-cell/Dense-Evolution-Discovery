@@ -245,6 +245,20 @@ This prints `760 362`: 760 readings, all 362 nodes.
 | antennas | amplitude and phase of one polarisation | the pattern over all directions |
 | magnetic resonance | navigator signals on a sphere of k-space | the signal on the sphere, to follow motion |
 
+**What the simulations show.** Each picture is one case, drawn as a map of all the directions: longitude across, latitude upwards.
+
+![Three maps of the level at the left ear of a rigid-sphere head at 8 kHz: exact, rebuilt from 962 points, and their difference](assets/spherical_lissajous/uses_audio.png)
+
+**Audio.** The level that reaches the left ear at 8 kHz, for a source in every direction. It is high when the source is on the side of the ear (longitude 90) and has rings on the opposite side, the shadow of the head. Rebuilt from 962 points with 1 % noise, the median difference is 0.05 dB and the largest is 1.6 dB, in the shadow.
+
+![Three maps of the power radiated by 16 dipoles: exact, rebuilt from 362 points, and their difference, with the strongest direction marked](assets/spherical_lissajous/uses_antennas.png)
+
+**Antennas.** The power that 16 dipoles send in every direction. The circle is the strongest direction of the exact pattern, the cross the one found on the rebuilt pattern: here they are 1 degree apart. A second lobe is almost as strong as the first; with two lobes so close in strength, a small error can pick the wrong one.
+
+![Three maps of the signal of a simulated object on a sphere: before a turn of 10 degrees, after it, and their difference](assets/spherical_lissajous/uses_rotation.png)
+
+**Magnetic resonance.** The strength of the signal of a simulated object on a sphere, before and after the object turns by 10 degrees. The pattern moves with the object, and the size of the turn is found by looking for the rotation of the first map that gives the second. With 362 points and 1 % noise it finds 10.02 degrees, with an error of 0.05 degrees. This is one good case: the typical errors are in the files of the simulations.
+
 **What to check before using it.**
 
 - **One curve needs coprime frequencies.** For m1 = 6 and m2 = 6 one curve visits only 11 of the 32 nodes. The doubling of Step 7 gives frequencies with a common factor: it is for functions that can be computed anywhere, not for a moving sensor.
@@ -285,7 +299,7 @@ The argument gives the coefficients directly. It holds for every m1 >= 1 and eve
 
 **Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. `python proof_check.py` checks the count of the proof and compares the direct formula with a dense solve. `python lebesgue.py` writes `lebesgue.csv`, the Lebesgue constants of the two bases, maximised on a grid and therefore lower estimates. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
 
-The simulations of the three uses are in `scripts/spherical_lissajous/uses/`, with seed 7. Run them from that folder. `python mri_rotation.py .. results.csv` turns a simulated object and estimates the rotation from the values on a sphere (about 5 minutes). `python uses_test.py ..` writes `audio.csv`, the field on a rigid sphere from 1 to 16 kHz, and `antennas.csv`, the direction of strongest emission of 16 dipoles (about 18 minutes). `python degree_check.py ..` repeats two audio cases with every degree of the spherical harmonics: the degree used in the tables is a cautious one, and a better one lowers their error.
+The simulations of the three uses are in `scripts/spherical_lissajous/uses/`, with seed 7. Run them from that folder. `python mri_rotation.py .. results.csv` turns a simulated object and estimates the rotation from the values on a sphere (about 5 minutes). `python uses_test.py ..` writes `audio.csv`, the field on a rigid sphere from 1 to 16 kHz, and `antennas.csv`, the direction of strongest emission of 16 dipoles (about 18 minutes). `python figures.py .. ../../../docs/assets/spherical_lissajous` draws the three pictures of the simulations. `python degree_check.py ..` repeats two audio cases with every degree of the spherical harmonics: the degree used in the tables is a cautious one, and a better one lowers their error.
 
 **References.**
 
