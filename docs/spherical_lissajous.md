@@ -200,6 +200,10 @@ Times for a grid of 2161 x 3840 points, a 4K picture, with the Lerch field of St
 
 The `grid` column is measured on the whole grid. The other two are estimated from about 1000 of its points, on one thread, and so is the error. On a grid the interpolant is therefore more than a hundred times faster than the direct calls, also for this function, which is faster than the interpolant at scattered points. `grid_timing.cpp` writes `grid_timing.csv`, with the smaller grids too.
 
+![Phase and amplitude of the field of a point source on the sphere, computed on a grid of 2161 x 3840 points](assets/spherical_lissajous/grid_field.png)
+
+The picture shows the point source of Step 2 at 1 kHz, interpolated at 3970 nodes and evaluated by `grid` on 2161 x 3840 points; the sphere is drawn from the values of that grid, seen from the side of the source and slightly above. In the run that made it, `grid` took 0.15 s and the largest error at 2000 points of the grid was 1.3e-14. `grid_field.cpp` writes the grid to a file and `figure_grid.py` draws it: `grid_field field.bin`, then `python figure_grid.py field.bin`.
+
 ## When to use it
 
 - **A sensor that moves along the curve** (the case of Erb's paper is magnetic resonance navigators): the nodes of this page, with the sine basis or with harmonics.
