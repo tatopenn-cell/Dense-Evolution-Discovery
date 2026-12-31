@@ -63,21 +63,6 @@ bool is_prime(u64 n)
    return true;
 }
 
-// Step 1: Exact denominator D from the Von Staudt-Clausen theorem
-u64 von_staudt_clausen_den(u64 m)
-{
-   const u64 two_m = 2 * m;
-   u64 D = 1;
-   for (u64 d = 1; d <= two_m; ++d)
-   {
-      if (two_m % d == 0 && is_prime(d + 1))
-      {
-         D *= (d + 1);
-      }
-   }
-   return D;
-}
-
 // Step 2: Signed numerator N mod p via Voronoi's congruence
 // (b^(2m) - 1) N = 2m * b^(2m - 1) * D * sum_{k=1}^{p-1} k^(2m - 1) floor(k * b / p) (mod p)
 u64 bernoulli_num_mod_p_voronoi(u64 m, u64 p, u64 D_mod_p)
@@ -180,17 +165,36 @@ struct BigInt
    }
 };
 
+// Step 1: Exact denominator D from the Von Staudt-Clausen theorem.
+// D does not fit 64 bits from m = 270, so it is kept as a big integer.
+BigInt von_staudt_clausen_den(u64 m, double& log2_den)
+{
+   const u64 two_m = 2 * m;
+   BigInt D(1);
+   log2_den = 0;
+   for (u64 d = 1; d <= two_m; ++d)
+   {
+      if (two_m % d == 0 && is_prime(d + 1))
+      {
+         D.mul_add(d + 1, 0);
+         log2_den += std::log2(static_cast<double>(d + 1));
+      }
+   }
+   return D;
+}
+
 // Step 3: Exact reconstruction of |N| via incremental CRT (Garner's algorithm)
 void compute_bernoulli_crt(u64 m, bool print_number = false)
 {
    constexpr double pi = 3.14159265358979323846;
    const auto t0 = std::chrono::high_resolution_clock::now();
 
-   const u64 D = von_staudt_clausen_den(m);
+   double log2_den = 0;
+   const BigInt D = von_staudt_clausen_den(m, log2_den);
 
    // Bit-length upper bound: log2(2 * (2m)! / (2*pi)^(2m) * D * e^2) + 64
    const double two_m = 2.0 * m;
-   const double log2_bound = (std::lgamma(two_m + 1.0) - two_m * std::log(2.0 * pi) + std::log(static_cast<double>(D)) + 2.0) / std::log(2.0) + 64.0;
+   const double log2_bound = (std::lgamma(two_m + 1.0) - two_m * std::log(2.0 * pi) + 2.0) / std::log(2.0) + log2_den + 64.0;
 
    BigInt N_acc(0);
    BigInt M_prod(1);
@@ -204,7 +208,7 @@ void compute_bernoulli_crt(u64 m, bool print_number = false)
    {
       if (is_prime(p))
       {
-         u64 n_mod_p = bernoulli_num_mod_p_voronoi(m, p, D % p);
+         u64 n_mod_p = bernoulli_num_mod_p_voronoi(m, p, D.mod_u64(p));
          // B_{2m} < 0 for even m >= 2, so |N| = -N (mod p)
          if (m % 2 == 0 && n_mod_p != 0)
             n_mod_p = p - n_mod_p;
@@ -240,14 +244,14 @@ void compute_bernoulli_crt(u64 m, bool print_number = false)
    const std::string num_str = N_acc.to_dec();
    if (print_number)
    {
-      std::cout << "RESULT " << m << " " << num_str << " " << D << "\n";
+      std::cout << "RESULT " << m << " " << num_str << " " << D.to_dec() << "\n";
       return;
    }
    std::cout << "m=" << m
              << "  time=" << std::fixed << std::setprecision(2) << elapsed_ms << " ms"
              << "  primes=" << prime_count
              << "  digits=" << num_str.size()
-             << "  D=" << D << "\n";
+             << "  D=" << D.to_dec() << "\n";
 }
 
 // Peak resident memory of the process so far, in KB (the peak is cumulative: one value of m per process).

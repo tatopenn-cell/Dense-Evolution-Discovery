@@ -12,7 +12,7 @@ The figure is drawn by `python residue_map.py` in `scripts/bernoulli_crt/`, whic
 
 The Bernoulli numbers of Boost.Math are computed all at once, B_2 up to B_2n, from the tangent numbers, and kept in a cache. In January 2020 C. Kormanyos asked, in the wish list of [boostorg/math#303](https://github.com/boostorg/math/issues/303#issuecomment-573814617), whether the progress in the literature on Bernoulli numbers could "save memory and/or time compared with extracting Bn from tangent numbers". This page is a first, small experiment on that question: one B_2m, exact, from its residues modulo many primes, written in plain Python, against the tangent-number recurrence written in exact Python integers. Both give exactly the same fraction, checked against sympy for 44 values of m up to 250.
 
-On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. A C++ version exists now (section "C++ against Boost.Math"): it uses less memory than Boost.Math from n of about 1000, 7 times less at n = 4000, and is 12 to 45 times slower.
+On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. A C++ version exists now (section "C++ against Boost.Math"): its first version uses less memory than Boost.Math from n of about 1000, 7 times less at n = 4000, and is 12 to 45 times slower. The header `bernoulli_single.hpp` (section "One number with no cache") is much faster: the exact value at n = 4000 in 1.8 s against 1.0 s for Boost.Math, and the value alone to 50 digits, with no congruences, in 3.4 ms.
 
 ## Step 1: the denominator
 
@@ -54,7 +54,7 @@ print(len(str(abs(n))), d, primes)
 
 For m = 500 it takes 530 primes and returns a numerator of 1,779 digits.
 
-The same three steps in C++17 with 64/128-bit modular arithmetic and a small big-integer for the final reconstruction (Garner's algorithm), with no external library, are in `scripts/bernoulli_crt/bernoulli_crt_64.cpp`. It prints `RESULT m |N| D` with `--print`, and `check_crt64.py` compares them with `sympy.bernoulli(2 m)` (numerator, denominator and the sign rule, 47 values of m: 1 to 40, 50, 77, 100, 137, 250, 333 and 500): no difference. The comparison with Boost.Math, on the same machine, is in the section "C++ against Boost.Math".
+The same three steps in C++17 with 64/128-bit modular arithmetic and a small big-integer for the final reconstruction (Garner's algorithm), with no external library, are in `scripts/bernoulli_crt/bernoulli_crt_64.cpp`. It prints `RESULT m |N| D` with `--print`, and `check_crt64.py` compares them with `sympy.bernoulli(2 m)` (numerator, denominator and the sign rule, 51 values of m: 1 to 40, 50, 77, 100, 137, 250, 270, 333, 360, 420, 500 and 504): no difference. The comparison with Boost.Math, on the same machine, is in the section "C++ against Boost.Math".
 
 ## Step 4: the tangent numbers, for reference
 
@@ -117,18 +117,63 @@ These numbers cannot be set beside the table above:
 
 The outputs are not the same (the exact fraction, with 21,387 digits of the numerator at m = 4000, against 50 digits) and Boost.Math keeps all of B_2 to B_2n. The times on this machine are about 1.7 times those of the Colab run quoted before for the same code (4.7, 40, 208 and 1,065 ms). The raw lines are in `scripts/bernoulli_crt/results_cpp.txt`.
 
+## One number with no cache: `bernoulli_single.hpp`
+
+A header with no dependency, `scripts/bernoulli_crt/bernoulli_single.hpp`, with two functions: the exact fraction, and the value in a floating-point type. Run it from that folder.
+
+```cpp
+#include <cstdio>
+
+#include "bernoulli_single.hpp"
+
+int main()
+{
+   const auto f = bernoulli_single::exact(10);
+   std::printf("%s / %s\n", f.numerator.c_str(), f.denominator.c_str());
+   std::printf("%.15g\n", bernoulli_single::value<double>(10));
+}
+```
+
+It prints:
+
+```text
+-174611 / 330
+-529.124242424242
+```
+
+`exact(m)` is the method of the three steps with one change. The sum of Step 2 is taken in the order k = g^i, where g is a primitive root modulo p: then k^(2m-1) is the previous power times a constant, and each term costs two multiplications instead of a modular power. A second argument gives the number of threads, since the primes are independent.
+
+`value<T>(m)` does not use residues. It is the formula B_2m = (-1)^(m+1) 2 (2m)! / (2π)^(2m) ζ(2m) ([DLMF 24.8.1](https://dlmf.nist.gov/24.8#i) at x = 0), with the product taken factor by factor and ζ(2m) summed until it stops changing; below m = 32 the value comes from the exact fraction.
+
+Time on one machine, clang at -O3 (zig c++), one value per process, median of three runs. Boost.Math 1.86 is `bernoulli_b2n<cpp_bin_float_50>` at -O2.
+
+| m = n | `value<cpp_bin_float_50>` | Boost.Math | `exact`, 1 thread | `exact`, 4 threads |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.12 ms | 0.80 ms | 0.67 ms | 1.5 ms |
+| 250 | 0.23 ms | 4.3 ms | 4.3 ms | 3.1 ms |
+| 500 | 0.44 ms | 17.6 ms | 19.0 ms | 8.8 ms |
+| 1000 | 0.85 ms | 67.8 ms | 87.7 ms | 37.8 ms |
+| 2000 | 1.7 ms | 263 ms | 396 ms | 160 ms |
+| 4000 | 3.4 ms | 1,030 ms | 1,783 ms | 662 ms |
+
+`exact` returns the whole fraction, the other two a value of 50 digits, and Boost.Math also keeps all the numbers before it. The memory of the header was not measured.
+
+The relative error of `value<cpp_bin_float_50>` against the same function in `cpp_bin_float_100` grows with m, from about 3e-49 at m = 100 to 1.1e-47 at m = 4000: a few of the last digits are lost in the product. `check_single.py` compares `exact` with `sympy.bernoulli` for 72 values of m up to 1000, among them 270, 360, 420 and 504: no difference. Only clang was tried, not GCC or MSVC.
+
 ## For #303
 
-In exact integers, a single B_2m can be computed with much less peak memory than the tangent triangle needs (up to 32.9 times less at m = 1000, in Python). In C++ (`bernoulli_crt_64.cpp`, no external library) the exact value of one B_2m against `boost::math::bernoulli_b2n<cpp_bin_float_50>` of the same index: Boost.Math is 12 times faster at n = 100 and 45 times faster at n = 4000, and the congruence method uses less memory from n of about 1000 (1.6 times less at n = 1000, 2.7 times at 2000, 7.0 times at 4000). So for fixed-precision values Boost.Math's cached tangent recurrence is the right method; the multimodular method would only matter for a single high-index value, exact, where memory is the limit and time is not.
+In exact integers, a single B_2m can be computed with much less peak memory than the tangent triangle needs (up to 32.9 times less at m = 1000, in Python). In C++ (`bernoulli_crt_64.cpp`, no external library) the exact value of one B_2m against `boost::math::bernoulli_b2n<cpp_bin_float_50>` of the same index: Boost.Math is 12 times faster at n = 100 and 45 times faster at n = 4000, and the congruence method uses less memory from n of about 1000 (1.6 times less at n = 1000, 2.7 times at 2000, 7.0 times at 4000). Those are the figures of the first version of the code. With `bernoulli_single.hpp` the exact value takes less than twice the time of Boost.Math at n = 4000 on one thread. For a single value of fixed precision neither residues nor a cache are needed: the zeta formula took 3.4 ms at n = 4000. Whether Boost.Math should use it for one isolated index was not studied.
 
 ## Details
 
 ### Limits
 
 - Python for the tables above, C++ for the last section; one machine. The congruence method at m = 500 took 25.7 s in a first run and 24.5 s in the run of the table; the times of one run vary, and only the ratios are meant to be read.
-- The congruence method here is the plain one: every prime costs a loop of p - 1 modular powers. Whether there is a faster way of computing the residues, and what it would gain in this setting, was not looked at.
+- The congruence method here is the plain one: every prime costs a loop of p - 1 modular powers. The primitive root of `bernoulli_single.hpp` removes the powers; the faster scheme of Harvey's paper was not implemented.
 - The memory of the congruence method does not stay constant: it holds the product of the primes and a sum of that size, about 6,000 bits at m = 500; it grows from 5.2 to 55.6 KB between m = 100 and m = 1000.
 - The comparison is with exact integers on both sides on purpose: that is the only comparison in which the two methods give the same answer. It says nothing on Boost.Math, which is the reason of the section on Boost.Math itself.
+
+**A correction.** Until this version `bernoulli_crt_64.cpp` kept the denominator D in 64 bits. From m = 270 D can be larger (315 values of m up to 5000), and there the result was wrong with no warning. D is now a big integer. The values of the tables of this page were not affected.
 
 ### Origin of the note
 
@@ -136,4 +181,4 @@ This experiment grew out of looking at modular projections before decimal carry 
 
 ### Files
 
-`scripts/bernoulli_crt/`: `bernoulli_crt_64.cpp` (the C++ version; `--print`, `--mem`), `check_crt64.py` (against sympy), `results_cpp.txt`, `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
+`scripts/bernoulli_crt/`: `bernoulli_crt_64.cpp` (the C++ version; `--print`, `--mem`), `check_crt64.py` (against sympy), `results_cpp.txt`, `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `bernoulli_single.hpp`, `test_bernoulli_single.cpp` (`--compare` and `--time m`, needs the headers of Boost), `check_single.py` (takes the compiled test as argument; needs `sympy`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.

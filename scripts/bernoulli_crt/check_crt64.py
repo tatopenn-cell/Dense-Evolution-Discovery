@@ -2,7 +2,7 @@ import subprocess, sys
 from sympy import bernoulli
 
 exe = sys.argv[1] if len(sys.argv) > 1 else './bernoulli_crt_64'
-ms = list(range(1, 41)) + [50, 77, 100, 137, 250, 333, 500]
+ms = list(range(1, 41)) + [50, 77, 100, 137, 250, 270, 333, 360, 420, 500, 504]
 out = subprocess.run([exe, '--print'] + [str(m) for m in ms], capture_output=True, text=True).stdout.split('\n')
 bad = n = 0
 for line in out:
