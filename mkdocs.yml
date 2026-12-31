@@ -64,7 +64,6 @@ nav:
       - papers/index.md
       - "Variance in float32: the paper": papers/float32_variance.md
       - "Sound": papers/lerch_sound.md
-      - "Sound: a tube that changes shape": duct_audio.md
       - "Padua points: the paper": papers/padua_points.md
       - "Spherical Lissajous nodes: the paper": papers/spherical_lissajous.md
       - "Hurwitz zeta and Lerch transcendent: the paper": papers/hurwitz_lerch.md
@@ -72,22 +71,11 @@ nav:
       - "Variance in float32: Shift, Centring and Compensated Tree Sum": dense_armor_float32_variance.md
       - "Making the offline split of a regression tree online": ebst_lagrange_reference.md
   - Numerics:
-      - "Special functions and differential equations":
+      - "Special functions":
           - "The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour": mittag_leffler_mellin.md
           - "A table for Mellin-Barnes integrals, when only z changes": mellin_table.md
-          - "The general Heun function by analytic continuation": heun_general.md
-          - "The confluent Heun function": heun_confluent.md
-          - "Painlevé II, Hastings-McLeod": painleve2.md
-          - "Quasinormal modes of Kerr black holes": kerr_qnm.md
           - "Modified Clenshaw recurrence for 3-term special functions": modified_clenshaw.md
-          - "A Caputo fractional differential equation in C++17": fractional_ode.md
-          - "The action of the matrix exponential on a vector": expmv.md
-          - "A number made of two doubles, multiplied and added by one double": double_limb.md
-          - "NaN at the top of the range in a number made of two doubles": double_word_split_overflow.md
           - "Visual audit of a special function, who answers, and the error against ball arithmetic": visual_audit.md
-      - "Option pricing":
-          - "A European option under the Heston model with the COS method": heston_cos.md
-          - "A time-fractional Black-Scholes price from one Fox H function": fractional_black_scholes.md
       - "Hypergeometric 2F1":
           - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
           - "hyp2f1 for Re(z) < 0: cancellation and early stop": hyp2f1_ariadne.md
@@ -99,6 +87,21 @@ nav:
           - "Complex Hurwitz zeta in double-double C++17": hurwitz_zeta.md
           - "Hurwitz zeta for Re s < 0: the methods of the literature, checked": hurwitz_negative_re_s.md
           - "Exact B_2m for a single m: Voronoi congruence and CRT against the tangent numbers": bernoulli_crt.md
+      - "Differential equations":
+          - "The general Heun function by analytic continuation": heun_general.md
+          - "The confluent Heun function": heun_confluent.md
+          - "Painlevé II, Hastings-McLeod": painleve2.md
+          - "Quasinormal modes of Kerr black holes": kerr_qnm.md
+          - "A Caputo fractional differential equation in C++17": fractional_ode.md
+      - "Option pricing":
+          - "A European option under the Heston model with the COS method": heston_cos.md
+          - "A time-fractional Black-Scholes price from one Fox H function": fractional_black_scholes.md
+      - "Arithmetic and linear algebra":
+          - "A number made of two doubles, multiplied and added by one double": double_limb.md
+          - "NaN at the top of the range in a number made of two doubles": double_word_split_overflow.md
+          - "The action of the matrix exponential on a vector": expmv.md
+          - "Float32 sums over outer axes": float32_outer_sum.md
+          - "Einsum on latticed tensors": sparse_latticed_tensors.md
       - "Interpolation and approximation":
           - "Padua points: interpolation and cubature in two variables": padua_points.md
           - "Interpolation points in the cube: approximate Fekete points": padua_points_3d.md
@@ -109,9 +112,8 @@ nav:
       - "Signals and control":
           - "findfreqs: a range symmetric for low-pass and high-pass": findfreqs_symmetric_range.md
           - "Bode diagrams from a table": bode_from_a_table.md
-      - "Arrays and float32":
-          - "Float32 sums over outer axes": float32_outer_sum.md
-          - "Einsum on latticed tensors": sparse_latticed_tensors.md
+      - "Sound":
+          - "A tube that changes shape": duct_audio.md
       - "Fractals":
           - "Deep Mandelbrot": mandelbrot_deep.md
           - "A fractal made with the Mittag-Leffler function": mittag_leffler_fractal.md
