@@ -49,7 +49,7 @@ public:
 [heading Description]
 
 The curve (sin(m2 t) cos(m1 t), sin(m2 t) sin(m1 t), cos(m2 t)), with m2 even, crosses itself at (m1 - 1) m2 + 2 points,
-the two poles included. These are the nodes. For m1 = m2 - 1 they are the analogue on the sphere of the Padua points.
+the two poles included. These are the nodes. One curve passes through all of them when m1 and m2 are coprime. For m1 = m2 - 1 they are the analogue on the sphere of the Padua points.
 `theta` is the angle from the north pole, `phi` the longitude.
 
 ``

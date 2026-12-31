@@ -2,13 +2,13 @@
 
 ![The spherical Lissajous curve for m1 = 7, m2 = 6 and its 38 nodes, on the sphere and unrolled in longitude and colatitude](assets/spherical_lissajous/curve.png)
 
-A teaching note, and the measurements behind it. It takes the points of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where one closed curve crosses itself, poles included. From the values of a function at those points the function is rebuilt on the whole sphere.
+A teaching note, and the measurements behind it. It takes the points of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where one closed curve crosses itself, poles included (one curve when the two integers that fix it have no common factor). From the values of a function at those points the function is rebuilt on the whole sphere.
 
 The proof and the measurements are also written as [a paper](papers/spherical_lissajous.md).
 
 **Interpolation** means finding the combination of given functions that takes given values at given points. **Colatitude** (theta) is the angle from the north pole, **longitude** (phi) the angle around the axis.
 
-**Why one curve.** A single sensor that follows the curve once visits every node. If no moving sensor is involved, well chosen points with spherical harmonics are far more accurate (Step 5).
+**Why one curve.** When m1 and m2 have no common factor, a single sensor that follows the curve once visits every node. If no moving sensor is involved, well chosen points with spherical harmonics are far more accurate (Step 5).
 
 **Result in short.**
 
@@ -204,10 +204,40 @@ The `grid` column is measured on the whole grid. The other two are estimated fro
 
 The picture shows the point source of Step 2 at 1 kHz, interpolated at 3970 nodes and evaluated by `grid` on 2161 x 3840 points; the sphere is drawn from the values of that grid, seen from the side of the source and slightly above. In the run that made it, `grid` took 0.15 s and the largest error at 2000 points of the grid was 1.3e-14. `grid_field.cpp` writes the grid to a file and `figure_grid.py` draws it: `grid_field field.bin`, then `python figure_grid.py field.bin`.
 
-## When to use it
+## Practical uses
 
-- **A sensor that moves along the curve** (the case of Erb's paper is magnetic resonance navigators): the nodes of this page, with the sine basis or with harmonics.
-- **Points that can be placed freely**: spherical harmonics on well chosen points.
+The case for these nodes is a sensor that must be carried over a sphere, so that the path matters and the points cannot be chosen one by one.
+
+**The motion.** The curve needs two rotations at constant speed: the colatitude turns at speed m2 and the longitude at speed m1, as an arm that goes round on a turntable. With m1 = m2 - 1, the readings taken at the regular times t = k·pi/(m1·m2), k = 0, ..., 2·m1·m2 - 1, all fall on nodes and cover every node, most of them twice.
+
+```python
+import numpy as np
+from spherical_lissajous import nodes
+
+m1, m2 = 19, 20
+t = np.arange(2 * m1 * m2) * np.pi / (m1 * m2)
+point = lambda a, b: map(tuple, np.round(np.stack([np.sin(a) * np.cos(b), np.sin(a) * np.sin(b), np.cos(a)], 1), 9) + 0.0)
+print(len(t), len(set(point(m2 * t, m1 * t)) & set(point(*nodes(m1, m2)))))
+```
+
+This prints `760 362`: 760 readings, all 362 nodes.
+
+**Where this can serve.** These are applications that fit the method. Apart from magnetic resonance navigators, the case of Erb's paper, none was studied here, and none was tried on real measurements.
+
+| field | what is measured along the curve | what is rebuilt |
+|---|---|---|
+| acoustics | pressure and phase of a source of fixed frequency, with a reference microphone | the field on the whole sphere |
+| magnetics | one component of the field of a magnet or a coil | that component on the sphere |
+| antennas | amplitude and phase of one polarisation | the pattern over all directions |
+| magnetic resonance | navigator signals on a sphere of k-space | the signal on the sphere, to follow motion |
+
+**What to check before using it.**
+
+- **One curve needs coprime frequencies.** For m1 = 6 and m2 = 6 one curve visits only 11 of the 32 nodes. The doubling of Step 7 gives frequencies with a common factor: it is for functions that can be computed anywhere, not for a moving sensor.
+- **The field must not change during the scan**, or the change must be measured by a fixed reference.
+- **Noise is amplified.** The Lebesgue constant of this basis, the worst-case gain, was measured between 10 and 20 for 226 to 3970 nodes. Random noise was not studied.
+- **The values are needed at the nodes.** A position error of the sensor becomes an error in the data; it was not studied.
+- **If the points are free**, spherical harmonics on well chosen points are much more accurate (Step 5).
 
 ## Details
 

@@ -5,7 +5,7 @@
 
 // Interpolation on the unit sphere at the nodes of spherical Lissajous curves: the points where
 // the curve (sin(m2 t) cos(m1 t), sin(m2 t) sin(m1 t), cos(m2 t)), m2 even, crosses itself, the two
-// poles included, (m1 - 1) m2 + 2 points in all. For m1 = m2 - 1 they are the analogue of the Padua points.
+// poles included, (m1 - 1) m2 + 2 points in all. One curve passes through all of them when m1 and m2 are coprime. For m1 = m2 - 1 they are the analogue of the Padua points.
 //
 // W. Erb, "A spectral interpolation scheme on the unit sphere based on the nodes of spherical
 // Lissajous curves", arXiv:1802.06546.
