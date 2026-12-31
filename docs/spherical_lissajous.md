@@ -1,0 +1,132 @@
+# Interpolation on the sphere with one closed curve: spherical Lissajous nodes
+
+![The spherical Lissajous curve for m1 = 7, m2 = 6 and its 38 nodes, on the sphere and unrolled in longitude and colatitude](assets/spherical_lissajous/curve.png)
+
+A teaching note, and the measurements behind it. It takes the points of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where one closed curve crosses itself, poles included. From the values of a function at those points the function is rebuilt on the whole sphere.
+
+**Interpolation** means finding the combination of given functions that takes given values at given points. **Colatitude** (theta) is the angle from the north pole, **longitude** (phi) the angle around the axis.
+
+**Why one curve.** A single sensor that follows the curve once visits every node. If no moving sensor is involved, well chosen points with spherical harmonics are far more accurate (Step 5).
+
+**Result in short.**
+
+- Erb's interpolant is not single-valued at the poles. The sine basis of H.-B. Cheong on the same nodes removes this, with errors equal or slightly lower in most cases.
+- The linear system splits into m2 small systems, one for each class of longitude frequencies.
+- A least squares fit with spherical harmonics on the same nodes is more accurate when the function is well resolved, and worse when it is not.
+
+Neither the nodes nor the two bases are new. The combination of the nodes with Cheong's basis was not found in a short web search, which does not show that nobody has done it.
+
+The module is `scripts/spherical_lissajous/spherical_lissajous.py`; run the examples from that folder.
+
+## Step 1: the nodes
+
+Two integers, m1 and m2 with m2 even, fix the curve and its nodes.
+
+```python
+from spherical_lissajous import nodes
+
+theta, phi = nodes(7, 6)
+print(len(theta))
+```
+
+This prints `38`: 36 crossings and the two poles. The colatitudes are a·pi/m1, the longitudes b·pi/m2, and only the pairs with a + b even are kept. The number of nodes is (m1 - 1)·m2 + 2.
+
+## Step 2: interpolate a function
+
+The function here is the field of a point source of sound at 1 kHz, sampled on a sphere of radius 0.5 m.
+
+```python
+import numpy as np
+from spherical_lissajous import nodes, fit, evaluate
+
+xyz = lambda t, p: np.stack([np.sin(t) * np.cos(p), np.sin(t) * np.sin(p), np.cos(t)], -1)
+dist = lambda t, p: np.linalg.norm(0.5 * xyz(t, p) - np.array([1.7, 1.1, 0.6]), axis=-1)
+f = lambda t, p: np.exp(2j * np.pi * 1000 / 343 * dist(t, p)) / dist(t, p)
+c = fit(19, 20, f(*nodes(19, 20)))
+t, p = np.full(5, 1.0), np.linspace(0, 6, 5)
+print(f"{np.abs(evaluate(19, 20, c, t, p) - f(t, p)).max():.1e}")
+```
+
+The printed number is the largest error at five points of the sphere. `fit` takes the values at the 362 nodes and returns 362 coefficients; `evaluate` gives the interpolant anywhere.
+
+## Step 3: the pole
+
+All the longitudes of colatitude zero are the same point, so the interpolant must take one value there.
+
+```python
+import numpy as np
+from spherical_lissajous import nodes, fit, evaluate
+
+theta, phi = nodes(11, 12)
+c = fit(11, 12, np.exp(np.cos(theta) + np.sin(theta) * np.cos(phi)))
+north = evaluate(11, 12, c, np.zeros(100), np.linspace(0, 2 * np.pi, 100))
+print(f"{np.ptp(north.real):.1e}")
+```
+
+The printed number is the spread of the values around the north pole, at the level of rounding. It is zero by construction: every basis function that depends on phi vanishes at theta = 0 and theta = pi.
+
+## Step 4: spherical harmonics on the same nodes
+
+The nodes of the curve can also carry a least squares fit with spherical harmonics up to a degree L, with fewer functions than nodes.
+
+```python
+import numpy as np
+from spherical_lissajous import nodes, fit_harmonics, harmonics
+
+theta, phi = nodes(19, 20)
+values = np.exp(np.cos(theta) + np.sin(theta) * np.cos(phi))
+a = fit_harmonics(19, 20, values, 14)
+t, p = np.full(5, 1.0), np.linspace(0, 6, 5)
+print(f"{np.abs(harmonics(14, t, p) @ a - np.exp(np.cos(t) + np.sin(t) * np.cos(p))).max():.1e}")
+```
+
+Spherical harmonics are smooth on the whole sphere, so there is no question at the poles. The degree is a choice: a higher L lowers the error on smooth data and raises the condition number, that is, the amplification of noise.
+
+## Step 5: the measurements
+
+Relative root mean square error at 3000 random points, for the source at 1 kHz. "Curve" columns use the nodes of the curve.
+
+| nodes | Erb | with the sine basis | curve + harmonics, L = 0.8·sqrt(N) - 1 | harmonics, Gauss grid | harmonics, QR-Fekete points | Yin-Yang grid |
+|---|---|---|---|---|---|---|
+| 50 | 1.1e+00 | 1.2e+00 | 1.0e+00 | 1.1e+00 | 1.3e+00 | 1.2e+00 |
+| 122 | 3.5e-01 | 3.5e-01 | 6.5e-01 | 6.9e-01 | 2.3e-01 | 7.4e-01 |
+| 226 | 5.6e-02 | 5.2e-02 | 6.0e-02 | 2.4e-01 | 7.6e-03 | 3.3e-01 |
+| 362 | 4.4e-03 | 4.0e-03 | 2.8e-03 | 2.0e-02 | 4.5e-05 | 9.0e-02 |
+
+The number of points of the Gauss, QR-Fekete and Yin-Yang columns is close to, not equal to, the number of nodes; the exact counts are in `errors.csv`.
+
+The spread of the values around the north pole, relative to the largest value of the function:
+
+| nodes | Erb | with the sine basis |
+|---|---|---|
+| 122 | 4.7e-01 | 8.9e-17 |
+| 226 | 3.1e-02 | 8.9e-17 |
+| 362 | 6.5e-03 | 2.5e-16 |
+
+## When to use it
+
+- **A sensor that moves along the curve** (the case of Erb's paper is magnetic resonance navigators): the nodes of this page, with the sine basis or with harmonics.
+- **Points that can be placed freely**: spherical harmonics on well chosen points.
+
+## Details
+
+**Nodes and Erb's basis.** The curve is (sin(m2 t) cos(m1 t), sin(m2 t) sin(m1 t), cos(m2 t)). The basis is cos(g1 theta) e^(i g2 phi) for even g2 and sin(g1 theta) e^(i g2 phi) for odd g2, with g1/m1 + |g2|/m2 at most 1. For m1 = m2 - 1 this is the analogue of the Padua points. Erb notes that the interpolant is in general not constant on the lines theta = 0 and theta = pi.
+
+**The sine basis.** For even nonzero g2 the functions cos(g1 theta) e^(i g2 phi) are replaced by sin(theta) sin(g1 theta) e^(i g2 phi), one function fewer for each such g2. There are m2 - 2 of them, exactly the difference between the m1·m2 functions of Erb and the (m1 - 1)·m2 + 2 nodes. This is the meridional basis that Cheong introduced for double Fourier series on the sphere; his paper was not read in full, only its abstract.
+
+**The small systems.** At colatitude a·pi/m1 the longitudes of the nodes are spaced by 2 pi/m2, so two frequencies that differ by m2 are not told apart, up to the sign (-1)^a. A Fourier transform in phi on each row therefore separates the system into one system for each class of g2 modulo m2, of size at most m2. `fit` does this. `conditioning.csv` has the difference from the dense solve.
+
+**Conditioning of the interpolation with the sine basis.** 3.2 at 50 nodes, 8.5 at 362, 17.5 at 1522, 26.5 at 3482; Erb's scheme is at 1.4 in the small cases of `small_cases.csv`.
+
+**Harmonics on the curve.** With L = sqrt(N) - 1 the errors at 362 nodes are lower (4.0e-4 at 1 kHz) but the condition number is 4.3e6; with L = 0.8·sqrt(N) - 1 it is 3.3. Both are in `harmonics_on_curve.csv`, together with the values at 500 Hz. A least squares fit does not reproduce the values at the nodes exactly.
+
+**Yin-Yang grid.** Two overlapping patches of latitude and longitude, turned one with respect to the other, with Chebyshev points in each patch and the best split between the two directions for each total. It has no pole, but the single curve is lost and the errors are the largest of the table. Another way of interpolating inside the patches may give other numbers.
+
+**Not done.** No proof that the matrix of the sine basis is always invertible: it was solved in the cases of the csv files. No noisy data, no real measurement, no comparison of running times with a fast transform, no C++ version.
+
+**Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
+
+**References.**
+
+- W. Erb, A spectral interpolation scheme on the unit sphere based on the nodes of spherical Lissajous curves, [arXiv:1802.06546](https://arxiv.org/abs/1802.06546).
+- H.-B. Cheong, Double Fourier series on a sphere: applications to elliptic and vorticity equations, Journal of Computational Physics 157 (2000) 327-349.
