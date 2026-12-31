@@ -19,7 +19,7 @@ If the points can be chosen freely and no sensor has to travel, well chosen poin
 | | |
 |---|---|
 | **One value at the poles** | Erb's interpolant takes several values there; with the sine basis of H.-B. Cheong on the same points it takes one (Step 3). |
-| **Always solvable** | The interpolant exists and is unique for every m1 and every even m2, and no linear system is solved. |
+| **Always solvable** | The interpolant exists and is unique for every m1 and every even m2, and no linear system is solved ([proof](#why-the-interpolant-exists-and-is-unique)). |
 | **Fast on a grid** | A 4K picture of the field, 2161 x 3840 points, takes about 0.12 s on one thread (Step 8). |
 | **Ready to use** | A header-only C++17 file, and a Python module (Steps 1 to 6). |
 | **What it costs** | Errors in the data can be amplified up to 10 to 20 times, more than with Erb's basis. No bound for this is proved. |
