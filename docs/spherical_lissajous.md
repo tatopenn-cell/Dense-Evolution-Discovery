@@ -218,54 +218,7 @@ The `grid` column is measured on the whole grid. The other two are estimated fro
 
 The picture shows the point source of Step 2 at 1 kHz, interpolated at 3970 nodes and evaluated by `grid` on 2161 x 3840 points; the sphere is drawn from the values of that grid, seen from the side of the source and slightly above. In the run that made it, `grid` took 0.15 s and the largest error at 2000 points of the grid was 1.3e-14. `grid_field.cpp` writes the grid to a file and `figure_grid.py` draws it: `grid_field field.bin`, then `python figure_grid.py field.bin`.
 
-## Practical uses
-
-The case for these nodes is a sensor that must be carried over a sphere, so that the path matters and the points cannot be chosen one by one.
-
-**The motion.** The curve needs two rotations at constant speed: the colatitude turns at speed m2 and the longitude at speed m1, as an arm that goes round on a turntable. With m1 = m2 - 1, the readings taken at the regular times t = k·pi/(m1·m2), k = 0, ..., 2·m1·m2 - 1, all fall on nodes and cover every node, most of them twice.
-
-```python
-import numpy as np
-from spherical_lissajous import nodes
-
-m1, m2 = 19, 20
-t = np.arange(2 * m1 * m2) * np.pi / (m1 * m2)
-point = lambda a, b: map(tuple, np.round(np.stack([np.sin(a) * np.cos(b), np.sin(a) * np.sin(b), np.cos(a)], 1), 9) + 0.0)
-print(len(t), len(set(point(m2 * t, m1 * t)) & set(point(*nodes(m1, m2)))))
-```
-
-This prints `760 362`: 760 readings, all 362 nodes.
-
-**Where this can serve.** These are applications that fit the method. Audio, antennas and magnetic resonance were tried on simulated data only (the files are listed under Reproducing), magnetics was not tried, and none was tried on real measurements.
-
-| field | what is measured along the curve | what is rebuilt |
-|---|---|---|
-| acoustics | pressure and phase of a source of fixed frequency, with a reference microphone | the field on the whole sphere |
-| magnetics | one component of the field of a magnet or a coil | that component on the sphere |
-| antennas | amplitude and phase of one polarisation | the pattern over all directions |
-| magnetic resonance | navigator signals on a sphere of k-space | the signal on the sphere, to follow motion |
-
-**What the simulations show.** Each picture is one case, drawn as a map of all the directions: longitude across, latitude upwards.
-
-![Three maps of the level at the left ear of a rigid-sphere head at 8 kHz: exact, rebuilt from 962 points, and their difference](assets/spherical_lissajous/uses_audio.png)
-
-**Audio.** The level that reaches the left ear at 8 kHz, for a source in every direction. It is high when the source is on the side of the ear (longitude 90) and has rings on the opposite side, the shadow of the head. Rebuilt from 962 points with 1 % noise, the median difference is 0.05 dB and the largest is 1.6 dB, in the shadow.
-
-![Three maps of the power radiated by 16 dipoles: exact, rebuilt from 362 points, and their difference, with the strongest direction marked](assets/spherical_lissajous/uses_antennas.png)
-
-**Antennas.** The power that 16 dipoles send in every direction. The circle is the strongest direction of the exact pattern, the cross the one found on the rebuilt pattern: here they are 1 degree apart. A second lobe is almost as strong as the first; with two lobes so close in strength, a small error can pick the wrong one.
-
-![Three maps of the signal of a simulated object on a sphere: before a turn of 10 degrees, after it, and their difference](assets/spherical_lissajous/uses_rotation.png)
-
-**Magnetic resonance.** The strength of the signal of a simulated object on a sphere, before and after the object turns by 10 degrees. The pattern moves with the object, and the size of the turn is found by looking for the rotation of the first map that gives the second. With 362 points and 1 % noise it finds 10.02 degrees, with an error of 0.05 degrees. This is one good case: the typical errors are in the files of the simulations.
-
-**What to check before using it.**
-
-- **One curve needs coprime frequencies.** For m1 = 6 and m2 = 6 one curve visits only 11 of the 32 nodes. The doubling of Step 7 gives frequencies with a common factor: it is for functions that can be computed anywhere, not for a moving sensor.
-- **The field must not change during the scan**, or the change must be measured by a fixed reference.
-- **Noise is amplified.** The Lebesgue constant of this basis, the worst-case gain, was measured between 10 and 20 for 226 to 3970 nodes. Random noise was tried only in the simulations listed under Reproducing.
-- **The values are needed at the nodes.** A position error of the sensor becomes an error in the data; it was not studied.
-- **If the points are free**, spherical harmonics on well chosen points are much more accurate (Step 5).
+The motion of the sensor, three simulations with their pictures and the limits are on the page [what it is for](spherical_lissajous_uses.md).
 
 ## Details
 
@@ -298,8 +251,6 @@ Let K(g) be the largest k allowed for the longitude frequency g, with the choice
 The argument gives the coefficients directly. It holds for every m1 >= 1 and every even m2 >= 2, coprime or not. It was also compared with a dense solve on the 435 pairs with 2 <= m1 <= 30 and even m2 <= 30: the largest relative difference of the coefficients was 3.0e-14.
 
 **Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. `python proof_check.py` checks the count of the proof and compares the direct formula with a dense solve. `python lebesgue.py` writes `lebesgue.csv`, the Lebesgue constants of the two bases, maximised on a grid and therefore lower estimates. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
-
-The simulations of the three uses are in `scripts/spherical_lissajous/uses/`, with seed 7. Run them from that folder. `python mri_rotation.py .. results.csv` turns a simulated object and estimates the rotation from the values on a sphere (about 5 minutes). `python uses_test.py ..` writes `audio.csv`, the field on a rigid sphere from 1 to 16 kHz, and `antennas.csv`, the direction of strongest emission of 16 dipoles (about 18 minutes). `python figures.py .. ../../../docs/assets/spherical_lissajous` draws the three pictures of the simulations. `python degree_check.py ..` repeats two audio cases with every degree of the spherical harmonics: the degree used in the tables is a cautious one, and a better one lowers their error.
 
 **References.**
 

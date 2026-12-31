@@ -107,6 +107,7 @@ nav:
           - "Interpolation points in the cube: approximate Fekete points": padua_points_3d.md
           - "Interpolation points in four variables: stacks and QR-Fekete": padua_points_4d.md
           - "Interpolation on the sphere with one curve: spherical Lissajous nodes": spherical_lissajous.md
+          - "Interpolation on the sphere: what it is for, with three simulations": spherical_lissajous_uses.md
           - "Heterogeneous-unit bivariate interpolation": unit_interpolation.md
           - "Parseval shearlets in 3D, cropped to 5-smooth boxes": shearlets_3d.md
       - "Signals and control":
