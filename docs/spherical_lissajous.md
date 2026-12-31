@@ -164,7 +164,7 @@ Let K(g) be the largest k allowed for the longitude frequency g, with the choice
 
 The argument gives the coefficients directly. It holds for every m1 >= 1 and every even m2 >= 2, coprime or not. It was also compared with a dense solve on the 435 pairs with 2 <= m1 <= 30 and even m2 <= 30: the largest relative difference of the coefficients was 3.0e-14.
 
-**Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
+**Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. `python proof_check.py` checks the count of the proof and compares the direct formula with a dense solve. `python lebesgue.py` writes `lebesgue.csv`, the Lebesgue constants of the two bases, maximised on a grid and therefore lower estimates. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
 
 **References.**
 
