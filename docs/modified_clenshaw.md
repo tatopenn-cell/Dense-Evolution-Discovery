@@ -35,8 +35,12 @@ Inspired by the structure-vs.-randomness dichotomy (T. Tao, `arXiv:math/0512114`
 | Chebyshev $T_k(x)$, $-1$ Reinsch | $x = -1 + 10^{-14}$ | $5.4 \times 10^{-17}$ | $s_k = b_k + b_{k+1}$ |
 | Hermite $H_k(x)$ | $x = 3.5$ | $4.5 \times 10^{-16}$ | Sum about $2.4 \times 10^{50}$ |
 | Laguerre $L_k(x)$ | $x = 2.2$ | $3.8 \times 10^{-16}$ | Variable $\alpha_k, \beta_k$ |
-| Bessel $J_k(x)$, minimal solution | $x = 4.5$ | $1.5 \times 10^{-16}$ | Backward, without the dominant $Y_k$ |
-| Bessel $J_k(x)$, turning point $k = x$ | $x = 12$ | $1.1 \times 10^{-16}$ | Oscillatory to evanescent |
+| Bessel $J_k(x)$, minimal solution | $x = 4.5$ | $2.9 \times 10^{-16}$ | Backward, without the dominant $Y_k$ |
+| Bessel $J_k(x)$, turning point $k = x$ | $x = 12$ | $3.2 \times 10^{-16}$ | Oscillatory to evanescent |
+| Bessel $J_k(x)$ | $x = 30$ | $5.6 \times 10^{-17}$ | Oscillatory up to $k = 30$ |
+| Bessel $J_k(x)$ | $x = 40$ | $2.5 \times 10^{-16}$ | Oscillatory up to $k = 40$ |
+| Bessel $J_k(x)$ | $x = 100$ | $6.1 \times 10^{-15}$ | All the terms oscillate |
+| Bessel $J_k(x)$, zero of $J_0$ | $x = 2.4048\ldots$ | $8.8 \times 10^{-17}$ | Normalized with $J_1$ |
 | Jacobi $P_k^{(1.5, 0.5)}(x)$ | $x = 1 - 10^{-13}$ | $2.7 \times 10^{-15}$ | One `(alpha_k, beta_k)` functor |
 | Chebyshev $T_k(z)$ | $z = 0.8 + 0.4i$ | $1.8 \times 10^{-15}$ | Sum about $8.9 \times 10^{11}$ |
 | Chebyshev, $c_{100} = 10^{-300}$, $c_{40} = 10^{100}$ only | $x = 3$ | $3.0 \times 10^{-16}$ | Sum about $2.1 \times 10^{130}$ |
@@ -49,6 +53,12 @@ g++ -O3 -std=c++17 measure.cpp -o measure
 ./measure > measure.txt
 python make_page.py measure.txt
 ```
+
+## The minimal solution: Bessel functions
+
+$J_k(x)$ is the solution of its recurrence that becomes small for $k > x$, so it is computed backward from a high index and then normalized. `modified_clenshaw_minimal(c, alpha, beta, p0, p1)` takes both first values. The starting index comes from the recurrence itself: it is run forward from N until the growing solution has passed the precision of the type, and the function returns NaN if that does not happen. The sum is normalized with p0 or p1, the larger of the two. The cost grows with x, because the start lies beyond it.
+
+**A correction.** Until this version the function started at the fixed index N + 24 and normalized with p0 alone. It gave wrong values with no warning when x was well above N + 24 (relative error 0.10 at x = 100 with N = 60, and 1.6 with N = 20), and at the zeros of $J_0$ (2.5 with N = 60). The argument list has changed: `p1` is now required.
 
 ## Where the classic recurrence fails: Hermite functions
 

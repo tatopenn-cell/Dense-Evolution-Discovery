@@ -22,8 +22,12 @@ int main()
    std::printf("chm %.17g\n", modified_clenshaw(c, [xm](int) { return 2.0 * xm; }, [](int) { return -1.0; }, 1.0, xm));
    std::printf("her %.17g\n", modified_clenshaw(c, [](int) { return 7.0; }, [](int k) { return -2.0 * k; }, 1.0, 7.0));
    std::printf("lag %.17g\n", modified_clenshaw(c, [](int k) { return (2.0 * k + 1.0 - 2.2) / (k + 1.0); }, lb, 1.0, 1.0 - 2.2));
-   std::printf("bes %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 4.5; }, [](int) { return -1.0; }, -0.3205425089851214243555));
-   std::printf("tur %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 12.0; }, [](int) { return -1.0; }, 0.04768931079683353662381));
+   std::printf("bes %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 4.5; }, [](int) { return -1.0; }, -0.3205425089851214243555, -0.2310604319233706340081));
+   std::printf("tur %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 12.0; }, [](int) { return -1.0; }, 0.04768931079683353662381, -0.2234471044906276123677));
+   std::printf("bes30 %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 30.0; }, [](int) { return -1.0; }, -0.08636798358104021133596, -0.1187510626166229365202));
+   std::printf("bes40 %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 40.0; }, [](int) { return -1.0; }, 0.007366890584237289553532, 0.1260383180375849992056));
+   std::printf("bes100 %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 100.0; }, [](int) { return -1.0; }, 0.01998585030422312242423, -0.07714535201411215803269));
+   std::printf("bes0 %.17g\n", boost::math::modified_clenshaw_minimal(c, [](int k) { return 2.0 * k / 2.404825557695773; }, [](int) { return -1.0; }, -6.108765259736730397082e-17, 0.5191474972894667627381));
    // Jacobi (a, b) = (1.5, 0.5): one functor returning (alpha_k, beta_k)
    const double a = 1.5, b = 0.5;
    const auto rec = [=](int k) {

@@ -33,6 +33,8 @@ ref = {
     'chp': series(lambda k: chebyt(k, xp)), 'chm': series(lambda k: chebyt(k, xm)),
     'her': series(lambda k: hermite(k, mpf('3.5'))), 'lag': series(lambda k: laguerre(k, 0, mpf(2.2))),
     'bes': series(lambda k: besselj(k, mpf('4.5'))), 'tur': series(lambda k: besselj(k, 12)),
+    'bes30': series(lambda k: besselj(k, 30)), 'bes40': series(lambda k: besselj(k, 40)),
+    'bes100': series(lambda k: besselj(k, 100)), 'bes0': series(lambda k: besselj(k, mpf(2.404825557695773))),
     'jac': series(lambda k: jacobi(k, mpf('1.5'), mpf('0.5'), xj)),
     'che': series(lambda k: chebyt(k, mpc(0.8, 0.4))),
     'tail': mpf(1e-300) * chebyt(100, 3) + mpf(1e100) * chebyt(40, 3),

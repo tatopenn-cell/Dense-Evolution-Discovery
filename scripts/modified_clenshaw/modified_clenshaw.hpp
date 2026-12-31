@@ -9,6 +9,7 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -71,6 +72,32 @@ scaled_state<T> scaled_backward(const RandomAccessContainer& c, AlphaFn& alpha, 
     }
     const T c0 = scaled_coefficient(static_cast<T>(c[0]));
     return {b1, b2, c0, exponent};
+}
+template <typename T>
+struct real_of { typedef T type; };
+template <typename U>
+struct real_of<std::complex<U>> { typedef U type; };
+
+// Where the backward recurrence of a minimal solution has to start: the recurrence is run forward from n until the
+// dominant solution has grown by more than the precision of T. Returns -1 if it does not within max_steps.
+template <typename T, typename AlphaFn, typename BetaFn>
+int minimal_start(int n, AlphaFn& alpha, BetaFn& beta, int max_steps = 1000000) {
+    const int needed = std::numeric_limits<typename real_of<T>::type>::digits + 8;
+    T y0(0), y1(1);
+    long long exponent = 0;
+    for (int k = n + 1; k <= n + max_steps; ++k) {
+        const T y2 = alpha(k) * y1 + beta(k) * y0;
+        y0 = y1;
+        y1 = y2;
+        const int e = binary_exponent(y1);
+        if (e > 16 || e < -16) {
+            y0 = scale_pow2(y0, -e);
+            y1 = scale_pow2(y1, -e);
+            exponent += e;
+        }
+        if (exponent > needed) return k + 1;
+    }
+    return -1;
 }
 } // namespace detail
 
@@ -154,28 +181,29 @@ T modified_clenshaw_log(const RandomAccessContainer& c, AlphaFn alpha, BetaFn be
 }
 
 
-// Minimal-solution Modified Clenshaw (Miller/Gautschi dual-backward recurrence)
-// For recurrences whose target sequence P_k is minimal (e.g. Bessel J_k(x) for k > x):
-// propagates homogeneous minimal state q_k alongside the partial sum in a single backward pass,
-// normalizing by p0 / q_0 at k = 0 so the dominant Neumann mode Y_k never corrupts the sum.
+// Minimal-solution Modified Clenshaw (Miller's backward recurrence)
+// For recurrences whose target sequence P_k is minimal (e.g. Bessel J_k(x) for k > x): the minimal state q_k and the
+// partial sum are carried in one backward pass, from a start found from the recurrence itself, and the sum is
+// normalized by p0 / q_0 or p1 / q_1, taking the larger of p0 and p1, so that a zero of p0 does no harm.
+// Returns NaN if no start is found (the sequence has no dominant growth).
 template <typename T, typename RandomAccessContainer, typename AlphaFn, typename BetaFn>
-T modified_clenshaw_minimal(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, T p0, int guard_steps = 24) {
+T modified_clenshaw_minimal(const RandomAccessContainer& c, AlphaFn alpha, BetaFn beta, T p0, T p1) {
     const int n = static_cast<int>(c.size()) - 1;
     if (n < 0) return T(0);
     if (n == 0) return static_cast<T>(c[0]) * p0;
-    const int M = n + guard_steps;
+    const int M = detail::minimal_start<T>(n, alpha, beta);
+    if (M < 0) return T(std::numeric_limits<double>::quiet_NaN());
     T q1(0), q2(0), acc(0);
     for (int k = M; k >= 0; --k) {
-        T q0 = (k == M) ? T(1) : ((q2 - alpha(k + 1) * q1) / beta(k + 1));
+        T q0 = (k == M) ? T(1) : T((q2 - alpha(k + 1) * q1) / beta(k + 1));
         if (k <= n) acc += static_cast<T>(c[k]) * q0;
-        const double mag = detail::scalar_abs(q0);
-        if (mag > 65536.0) {
-            const T s = T(1.0 / 65536.0);
-            q0 *= s; q1 *= s; acc *= s;
+        const int e = detail::binary_exponent(q0);
+        if (e > 16) {
+            q0 = detail::scale_pow2(q0, -e); q1 = detail::scale_pow2(q1, -e); acc = detail::scale_pow2(acc, -e);
         }
         q2 = q1; q1 = q0;
     }
-    return acc * (p0 / q1);
+    return detail::scalar_abs(p1) > detail::scalar_abs(p0) ? T(acc * (p1 / q2)) : T(acc * (p0 / q1));
 }
 
 // Boost.Math-style overload accepting a single functor k -> std::pair<T, T> (alpha_k, beta_k)
