@@ -1,3 +1,5 @@
+![A window of the Mittag-Leffler fractal: fan-shaped branches repeating at smaller and smaller scales](assets/home_banner.jpg)
+
 # Dense-Evolution-Discovery
 
 <!-- index:start -->
