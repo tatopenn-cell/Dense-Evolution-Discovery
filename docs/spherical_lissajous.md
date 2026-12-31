@@ -5,7 +5,7 @@
 ## What it is for
 
 - **3D audio in video games:** it could help to rebuild, from a limited number of measurements, the sound that reaches an ear from any direction, so that in your headphones you can hear whether an enemy is behind you or above. Tried only on a simulated head, a rigid sphere, without bounces; at 16 kHz it needed 3970 points.
-- **Satellites and radar:** one sensor moved along the curve could show in which direction an antenna is transmitting, without having to build a thousand sensors. Tried only on simulated antennas: with 962 points the typical error was under 1 degree, though now and then it picked a completely wrong direction, and it did no better than spherical harmonics.
+- **Testing an antenna:** before an antenna is installed, one probe moved around it along the curve could show where it radiates most. Tried only on simulated antennas.
 - **Hospital machines (magnetic resonance):** it could help to measure how much the head has turned during the exam. Tried only on simulated data, where it did no better than spherical harmonics.
 
 **Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
