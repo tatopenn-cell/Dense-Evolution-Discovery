@@ -3,7 +3,7 @@
 # Dense-Evolution-Discovery
 
 [![CI](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/actions/workflows/ci.yml/badge.svg)](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/1258407155.svg)](https://doi.org/10.5281/zenodo.21855620)
+[![DOI](https://zenodo.org/badge/1258407155.svg)](https://doi.org/10.5281/zenodo.21855619)
 
 Measured, reproducible work in numerical computing and quantum simulation: one page per topic, each with the script that produced its numbers, negative results included.
 

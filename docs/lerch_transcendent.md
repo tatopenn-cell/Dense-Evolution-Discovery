@@ -408,7 +408,7 @@ For Re(s) > 0 a line further to the right has a larger abs(a+u), so abs((a+u)^(-
   title        = {Numerical Evaluation of the {Lerch} Transcendent via Shifted {Mellin--Barnes} Contours},
   year         = {2026},
   howpublished = {Dense Evolution Discovery, \url{https://tatopenn-cell.github.io/Dense-Evolution-Discovery/lerch_transcendent/}},
-  doi          = {10.5281/zenodo.21855620}
+  doi          = {10.5281/zenodo.21855619}
 }
 ```
 

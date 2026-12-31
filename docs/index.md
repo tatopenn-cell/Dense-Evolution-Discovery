@@ -56,7 +56,7 @@ Every page, in the order of the menu. To search by words, open the [map of the p
 
 This repository holds measured, reproducible work in numerical computing and quantum simulation, one page per topic, each with the script that produced its numbers. The newest pages are numerics: the Gauss hypergeometric function 2F1 where SciPy returns nan or wrong digits, the Padua points for interpolation and cubature in two variables, Bode diagrams from a table, and float32 sums and variance. Next to them are the Dense-Armor experiments on robot safety monitoring and the experiments run on **Dense Evolution**, a *Statevector* quantum simulator with 64-bit double precision (`complex128`) and JAX XLA compilation: Transverse Field Ising Model (TFIM), tight-binding fermions, semiconductor thermodynamics and quantum error mitigation. The older experiments ran on Dense Evolution v8.1.61.
 
-Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/CITATION.cff) in the repository root, or cite directly via the concept DOI [10.5281/zenodo.21855620](https://doi.org/10.5281/zenodo.21855620).
+Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/CITATION.cff) in the repository root, or cite directly via the concept DOI [10.5281/zenodo.21855619](https://doi.org/10.5281/zenodo.21855619).
 
 **New here?** Start with the index above or with the Latest Results below. The 25 earlier experiments, the repository layout and the output datasets are on the page [Legacy experiments](legacy_experiments.md); every claim there links to the exact script that produced it, so you can run it yourself.
 

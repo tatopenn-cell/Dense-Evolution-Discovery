@@ -16,10 +16,10 @@ repository-code: "https://github.com/tatopenn-cell/Dense-Evolution-Discovery"
 url: "https://github.com/tatopenn-cell/Dense-Evolution-Discovery"
 license: "BUSL-1.1"
 version: "2.47.0"
-doi: "10.5281/zenodo.21855620"
+doi: "10.5281/zenodo.21855619"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.21855620"
+    value: "10.5281/zenodo.21855619"
     description: "The concept DOI for all versions of this repository."
   - type: doi
     value: "10.5281/zenodo.23034360"
@@ -30,3 +30,6 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.23844620"
     description: "The version-specific DOI for v2.39.0."
+  - type: doi
+    value: "10.5281/zenodo.25827713"
+    description: "The version-specific DOI for v2.47.0."
