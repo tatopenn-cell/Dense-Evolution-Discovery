@@ -11,7 +11,7 @@ A teaching note, and the measurements behind it. It takes the points of W. Erb o
 **Result in short.**
 
 - Erb's interpolant is not single-valued at the poles. The sine basis of H.-B. Cheong on the same nodes removes this, with errors equal or slightly lower in most cases.
-- The linear system splits into m2 small systems, one for each class of longitude frequencies.
+- With the sine basis the interpolant exists and is unique for every m1 and every even m2, and its coefficients are given by discrete Fourier, sine and cosine transforms ([proof](#why-the-interpolant-exists-and-is-unique)).
 - A least squares fit with spherical harmonics on the same nodes is more accurate when the function is well resolved, and worse when it is not.
 
 Neither the nodes nor the two bases are new. The combination of the nodes with Cheong's basis was not found in a short web search, which does not show that nobody has done it.
@@ -125,7 +125,7 @@ int main()
 }
 ```
 
-This prints `8.81739e-12`, the error at one point, and `17.1946`, the integral of exp(x + z) over the sphere, whose exact value is 4·pi·sinh(sqrt(2))/sqrt(2) = 17.19455. The construction uses the fast Fourier transform of `boost/math/tools/fft.hpp`, so a recent Boost.Math is needed.
+This prints `8.81695e-12`, the error at one point, and `17.1946`, the integral of exp(x + z) over the sphere, whose exact value is 4·pi·sinh(sqrt(2))/sqrt(2) = 17.19455. No linear system is solved: the coefficients are written directly as transforms, so building the interpolant costs O(N log N) operations for N nodes. The transforms use `boost/math/tools/fft.hpp`, so a recent Boost.Math is needed.
 
 The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/spherical_lissajous/boost_math): the header, the tests, the compile test, a Quickbook page and `PATCHES.txt`. The tests pass with zig/clang in C++17 and C++20 with `float`, `double`, `long double` and `cpp_bin_float_50`; GCC, MSVC and the `b2` build were not tried.
 
@@ -138,9 +138,9 @@ The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/t
 
 **Nodes and Erb's basis.** The curve is (sin(m2 t) cos(m1 t), sin(m2 t) sin(m1 t), cos(m2 t)). The basis is cos(g1 theta) e^(i g2 phi) for even g2 and sin(g1 theta) e^(i g2 phi) for odd g2, with g1/m1 + |g2|/m2 at most 1. For m1 = m2 - 1 this is the analogue of the Padua points. Erb notes that the interpolant is in general not constant on the lines theta = 0 and theta = pi.
 
-**The sine basis.** For even nonzero g2 the functions cos(g1 theta) e^(i g2 phi) are replaced by sin(theta) sin(g1 theta) e^(i g2 phi), one function fewer for each such g2. There are m2 - 2 of them, exactly the difference between the m1·m2 functions of Erb and the (m1 - 1)·m2 + 2 nodes. This is the meridional basis that Cheong introduced for double Fourier series on the sphere; his paper was not read in full, only its abstract.
+**The sine basis.** For even nonzero g2 the functions cos(g1 theta) e^(i g2 phi) are replaced by sin(theta) sin(g1 theta) e^(i g2 phi), one function fewer for each such g2. There are m2 - 2 of them, exactly the difference between the m1·m2 functions of Erb and the (m1 - 1)·m2 + 2 nodes. This is the meridional basis that Cheong introduced for double Fourier series on the sphere; his paper was not read in full, and the basis is taken from the account that H. Yoshimura gives of it.
 
-**The small systems.** At colatitude a·pi/m1 the longitudes of the nodes are spaced by 2 pi/m2, so two frequencies that differ by m2 are not told apart, up to the sign (-1)^a. A Fourier transform in phi on each row therefore separates the system into one system for each class of g2 modulo m2, of size at most m2. `fit` does this. `conditioning.csv` has the difference from the dense solve.
+**The small systems.** At colatitude a·pi/m1 the longitudes of the nodes are spaced by 2 pi/m2, so two frequencies that differ by m2 are not told apart, up to the sign (-1)^a. A Fourier transform in phi on each row therefore separates the system into one system for each class of g2 modulo m2, of size at most m2. The Python `fit` does this and solves each small system; the C++ header writes the solution directly. `conditioning.csv` has the difference from the dense solve.
 
 **Conditioning of the interpolation with the sine basis.** 3.2 at 50 nodes, 8.5 at 362, 17.5 at 1522, 26.5 at 3482; Erb's scheme is at 1.4 in the small cases of `small_cases.csv`.
 
@@ -148,7 +148,21 @@ The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/t
 
 **Yin-Yang grid.** Two overlapping patches of latitude and longitude, turned one with respect to the other, with Chebyshev points in each patch and the best split between the two directions for each total. It has no pole, but the single curve is lost and the errors are the largest of the table. Another way of interpolating inside the patches may give other numbers.
 
-**Not done.** No proof that the matrix of the sine basis is always invertible: it was solved in the cases of the csv files. No noisy data, no real measurement, no comparison of running times with other methods, no harmonic fit in the C++ header.
+**Not done.** No bound on the Lebesgue constant of the sine basis, that is, on how much the interpolation can amplify errors in the data. No noisy data, no real measurement, no comparison of running times with other methods, no harmonic fit in the C++ header.
+
+### Why the interpolant exists and is unique
+
+Let K(g) be the largest k allowed for the longitude frequency g, with the choice on the boundary k/m1 + |g|/m2 = 1 made for g <= 0.
+
+**Count.** For 0 < r < m2 one has K(r) + K(r - m2) = m1 - 1. So the number of functions is (m1 + 1) + (m2 - 1)(m1 - 1), which is the number of nodes, and it is enough to show that any data can be interpolated.
+
+**Separation.** On the row at colatitude a·pi/m1 the longitudes are spaced by 2 pi/m2. A discrete Fourier transform of the row separates the frequencies by their class r modulo m2. Every function with g different from zero vanishes at the poles, so the poles enter only the class r = 0.
+
+**Class 0.** The only frequency is g = 0, and the conditions are a type I discrete cosine transform of length m1 + 1, which is invertible.
+
+**Class r different from 0.** The frequencies are r and r - m2, of equal parity, and on row a the second one equals the first times (-1)^a. Divide the row value by sin(a·pi/m1) if r is even. Since (-1)^a sin(k a pi/m1) = -sin((m1 - k) a pi/m1), the functions of the frequency r - m2 become the sines of index m1 - k. By the count above these are exactly the indices that the frequency r leaves free. The conditions are then a type I discrete sine transform of length m1 - 1, which is invertible.
+
+The argument gives the coefficients directly. It holds for every m1 >= 1 and every even m2 >= 2, coprime or not. It was also compared with a dense solve on the 435 pairs with 2 <= m1 <= 30 and even m2 <= 30: the largest relative difference of the coefficients was 3.0e-14.
 
 **Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
 
@@ -156,3 +170,4 @@ The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/t
 
 - W. Erb, A spectral interpolation scheme on the unit sphere based on the nodes of spherical Lissajous curves, [arXiv:1802.06546](https://arxiv.org/abs/1802.06546).
 - H.-B. Cheong, Double Fourier series on a sphere: applications to elliptic and vorticity equations, Journal of Computational Physics 157 (2000) 327-349.
+- H. Yoshimura, Improved double Fourier series on a sphere and its application to a semi-implicit semi-Lagrangian shallow-water model, [Geoscientific Model Development 15 (2022) 2561-2597](https://doi.org/10.5194/gmd-15-2561-2022).

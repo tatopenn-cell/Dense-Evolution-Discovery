@@ -79,15 +79,20 @@ The nodes and the basis are those of Erb, with the parity-modified double Fourie
 interpolant is in general not constant along theta = 0 and theta = pi. Here, for even nonzero wavenumbers g2 in phi,
 the functions cos(g1 theta) are replaced by sin(theta) sin(g1 theta), the meridional basis of Cheong's double
 Fourier series, with one function fewer for each such g2. Every function that depends on phi then vanishes at
-the poles. A fast Fourier transform on each colatitude splits the linear system into m2 systems of size at most
-m1 + 1; the construction takes O(m1 m2 log m2 + m2 m1^3) operations and an evaluation O(m1 m2).
+the poles.
+
+The interpolant exists and is unique for every m1 >= 2 and even m2. A Fourier transform on each colatitude
+separates the classes of g2 modulo m2. The class of 0 < r < m2 holds g2 = r and g2 = r - m2 only, with K and L
+functions and K + L = m1 - 1, and on the nodes (-1)^a sin(k a pi / m1) = -sin((m1 - k) a pi / m1): together the two
+families are the sine basis of the interior colatitudes, after division by sin(a pi / m1) when r is even. The
+class r = 0 is a cosine basis. The coefficients are therefore sine and cosine transforms, computed with
+boost/math/tools/fft.hpp in O(N log N) operations for N nodes; an evaluation takes O(N).
 
 [heading Limitations]
 
-There is no proof here that the m2 systems are always nonsingular. A pivot not larger than the size of the system
-times the machine epsilon raises an evaluation error; the tests solve all the pairs with m1 and m2 up to 14.
-The condition number of the whole matrix was measured at 8.5 for m2 = 20 and 26.5 for m2 = 60, with m1 = m2 - 1.
-The combination of these nodes with this basis has not been analysed in the references.
+In a class of even r != 0 the data are divided by sin(a pi / m1), so an error in the values can be amplified by
+up to 1 / sin(pi / m1), about m1 / pi. The combination of these nodes with this basis has not been analysed in
+the references.
 
 [heading References]
 

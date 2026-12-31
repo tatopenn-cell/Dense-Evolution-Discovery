@@ -32,7 +32,6 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
-#include <utility>
 #include <vector>
 #endif
 #include <boost/math/policies/error_handling.hpp>
@@ -43,7 +42,6 @@
 #include <boost/math/constants/constants.hpp>
 #include <boost/math/tools/detail/complex_from_real.hpp>
 #include <boost/math/tools/fft.hpp>
-#include <boost/math/tools/precision.hpp>
 
 BOOST_MATH_NAMESPACE_BEGIN namespace interpolators {
 
@@ -117,80 +115,6 @@ Real lissajous_meridian(const lissajous_frequency& f, const Real& sin_theta, con
    return (f.g2 % 2 == 0) ? Real(sin_theta * sin_g1) : sin_g1;
 }
 
-// |re| + |im|, the size used to choose and to test the pivots.
-template <class Real, class Complex>
-Real lissajous_size(const Complex& z)
-{
-   BOOST_MATH_STD_USING
-   return Real(fabs(Real(z.real()))) + Real(fabs(Real(z.imag())));
-}
-
-// LU decomposition with partial pivoting of the n x n matrix stored by rows. The entries have modulus at most 1;
-// false if a pivot is not larger than n times the machine epsilon.
-template <class Real, class Complex>
-bool lissajous_factor(std::vector<Complex>& a, std::vector<std::size_t>& pivot, std::size_t n)
-{
-   const Real threshold = Real(n) * BOOST_MATH_NAMESPACE::tools::epsilon<Real>();
-   pivot.resize(n);
-   for (std::size_t k = 0; k < n; ++k)
-   {
-      std::size_t best = k;
-      for (std::size_t i = k + 1; i < n; ++i)
-      {
-         if (lissajous_size<Real>(a[i * n + k]) > lissajous_size<Real>(a[best * n + k]))
-         {
-            best = i;
-         }
-      }
-      pivot[k] = best;
-      if (!(lissajous_size<Real>(a[best * n + k]) > threshold))
-      {
-         return false;
-      }
-      if (best != k)
-      {
-         for (std::size_t j = 0; j < n; ++j)
-         {
-            std::swap(a[k * n + j], a[best * n + j]);
-         }
-      }
-      for (std::size_t i = k + 1; i < n; ++i)
-      {
-         a[i * n + k] /= a[k * n + k];
-         for (std::size_t j = k + 1; j < n; ++j)
-         {
-            a[i * n + j] -= a[i * n + k] * a[k * n + j];
-         }
-      }
-   }
-   return true;
-}
-
-template <class Complex>
-void lissajous_solve(const std::vector<Complex>& a, const std::vector<std::size_t>& pivot, std::vector<Complex>& b)
-{
-   const std::size_t n = b.size();
-   for (std::size_t k = 0; k < n; ++k)
-   {
-      std::swap(b[k], b[pivot[k]]);
-   }
-   for (std::size_t i = 1; i < n; ++i)
-   {
-      for (std::size_t j = 0; j < i; ++j)
-      {
-         b[i] -= a[i * n + j] * b[j];
-      }
-   }
-   for (std::size_t i = n; i-- > 0;)
-   {
-      for (std::size_t j = i + 1; j < n; ++j)
-      {
-         b[i] -= a[i * n + j] * b[j];
-      }
-      b[i] /= a[i * n + i];
-   }
-}
-
 } // namespace detail
 
 // The (m1 - 1) m2 + 2 nodes, m1 >= 2 and m2 >= 2 even. They are ordered by the index a of the colatitude
@@ -235,9 +159,14 @@ std::vector<spherical_lissajous_node<Real>> spherical_lissajous_nodes(unsigned m
 // Boost.Multiprecision complex type (<boost/multiprecision/cpp_complex.hpp>, ...) must be included.
 //
 // The nodes of one colatitude are spaced by 2 pi / m2 in longitude, so the wavenumbers in phi that differ by m2
-// are not told apart on them: a fast Fourier transform (boost/math/tools/fft.hpp) on each row splits the linear system into one system
-// for each class of g2 modulo m2, of size at most m1 + 1. The construction takes O(m1 m2 log m2 + m2 m1^3)
-// operations and the evaluation O(m1 m2).
+// are not told apart on them: a discrete Fourier transform on each row separates the classes of g2 modulo m2.
+// In the class of 0 < r < m2 there are only g2 = r and g2 = r - m2, with K and L functions and K + L = m1 - 1.
+// On the nodes (-1)^a sin(k a pi / m1) = -sin((m1 - k) a pi / m1), so the two families together are the sine
+// basis of the m1 - 1 interior colatitudes, after division by sin(a pi / m1) when r is even. The class r = 0,
+// which also holds the poles, is a cosine basis of the m1 + 1 colatitudes. The interpolant therefore exists and is
+// unique for every m1 >= 2 and every even m2, and the coefficients are a sine or cosine transform of the row
+// spectra: no linear system is solved. All transforms use boost/math/tools/fft.hpp, so the construction takes
+// O(N log N) operations for N nodes; an evaluation takes O(N).
 BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
 class spherical_lissajous_interpolant
 {
@@ -297,52 +226,70 @@ public:
             }
          }
       }
-      std::vector<std::size_t> columns, pivot;
-      std::vector<result_type> matrix, rhs;
-      for (int r = 0; r < n2; ++r)
+      // first[g2 + m2] is the place of the first function of wavenumber g2; its functions follow with growing g1.
+      std::vector<std::size_t> first(2 * static_cast<std::size_t>(m2) + 2, 0);
+      for (const auto& f : m_frequencies)
       {
-         columns.clear();
-         for (std::size_t k = 0; k < m_frequencies.size(); ++k)
+         ++first[static_cast<std::size_t>(f.g2 + n2) + 1];
+      }
+      for (std::size_t g = 1; g < first.size(); ++g)
+      {
+         first[g] += first[g - 1];
+      }
+      const std::size_t n = static_cast<std::size_t>(m1);
+      std::vector<result_type> line(2 * n);
+      BOOST_MATH_NAMESPACE::tools::fft<result_type> along_theta(2 * n);
+
+      // The class r = 0: the even extension of the row means gives their type I cosine transform.
+      for (std::size_t a = 0; a <= n; ++a)
+      {
+         line[a] = spectrum[a * m2];
+         if (a != 0 && a != n)
          {
-            if ((m_frequencies[k].g2 % n2 + n2) % n2 == r)
-            {
-               columns.push_back(k);
-            }
+            line[2 * n - a] = line[a];
          }
-         matrix.clear();
-         rhs.clear();
-         for (int a = 0; a <= n1; ++a)
+      }
+      along_theta.transform(line);
+      for (std::size_t k = 0; k <= n; ++k)
+      {
+         m_c[first[m2] + k] = line[k] / Real((k == 0 || k == n) ? 2 * n1 : n1);
+      }
+
+      for (int r = 1; r < n2; ++r)
+      {
+         // The odd extension of h gives its type I sine transform, b_j = i X_j / m1.
+         const Real shift = Real(r) / Real(n2);
+         const result_type turn(static_cast<Real>(BOOST_MATH_NAMESPACE::cos_pi(shift, pol)),
+                                static_cast<Real>(-BOOST_MATH_NAMESPACE::sin_pi(shift, pol)));
+         line[0] = result_type(0);
+         line[n] = result_type(0);
+         for (std::size_t a = 1; a < n; ++a)
          {
-            const bool pole = (a == 0 || a == n1);
-            if (pole && r != 0)
+            result_type h = spectrum[a * m2 + r];
+            if (a % 2 == 1)
             {
-               continue;
+               h *= turn;
             }
-            rhs.push_back(spectrum[static_cast<std::size_t>(a) * m2 + r]);
-            const Real st = static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(Real(a) / Real(n1), pol));
-            const Real v = pole ? Real(0) : Real(a % 2) / Real(n2);
-            for (std::size_t k : columns)
+            if (r % 2 == 0)
             {
-               const auto& f = m_frequencies[k];
-               const Real u = Real(static_cast<int>((static_cast<long long>(f.g1) * a) % (2 * n1))) / Real(n1);
-               const Real t = detail::lissajous_meridian<Real>(f, st,
-                  static_cast<Real>(BOOST_MATH_NAMESPACE::cos_pi(u, pol)),
-                  static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(u, pol)));
-               const Real w = Real(f.g2) * v;
-               matrix.push_back(result_type(t * static_cast<Real>(BOOST_MATH_NAMESPACE::cos_pi(w, pol)),
-                                            t * static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(w, pol))));
+               h /= static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(Real(a) / Real(n1), pol));
             }
+            line[a] = h;
+            line[2 * n - a] = -h;
          }
-         if (rhs.size() != columns.size() || !detail::lissajous_factor<Real>(matrix, pivot, rhs.size()))
+         along_theta.transform(line);
+         const auto sine = [&line, n1](std::size_t j) {
+            return result_type(Real(-line[j].imag() / Real(n1)), Real(line[j].real() / Real(n1)));
+         };
+         const std::size_t high = first[r + n2], high_end = first[r + n2 + 1];
+         for (std::size_t k = 0; high + k < high_end; ++k)
          {
-            fail(BOOST_MATH_NAMESPACE::policies::raise_evaluation_error<Real>(
-               function, "The system of the class %1% of wavenumbers cannot be solved.", Real(r), pol));
-            return;
+            m_c[high + k] = sine(k + 1);
          }
-         detail::lissajous_solve(matrix, pivot, rhs);
-         for (std::size_t k = 0; k < columns.size(); ++k)
+         const std::size_t low = first[r], low_end = first[r + 1];
+         for (std::size_t k = 0; low + k < low_end; ++k)
          {
-            m_c[columns[k]] = rhs[k];
+            m_c[low + k] = -sine(n - k - 1);
          }
       }
    }

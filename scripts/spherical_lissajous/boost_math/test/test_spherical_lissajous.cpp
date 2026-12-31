@@ -177,7 +177,7 @@ void test_errors()
    CHECK_THROW(s(3.2, 0.0), std::domain_error);
 }
 
-// Every pair up to 14 must give as many equations as unknowns in each class and a solvable system.
+// The interpolant exists for every pair, coprime or not, with m1 above and below m2.
 void test_all_small_pairs()
 {
    for (unsigned m1 = 2; m1 <= 14; ++m1)
@@ -209,5 +209,7 @@ int main()
    test_reference();
    test_errors();
    test_all_small_pairs();
+   test_interpolation<double>(97, 98, 20000);
+   test_interpolation<double>(101, 8, 20000);
    return boost::math::test::report_errors();
 }
