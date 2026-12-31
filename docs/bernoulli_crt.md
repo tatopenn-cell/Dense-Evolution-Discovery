@@ -14,6 +14,8 @@ The Bernoulli numbers of Boost.Math are computed all at once, B_2 up to B_2n, fr
 
 On the four values of m measured, from 100 to 1000, the congruence method uses between 3.0 and 32.9 times less peak memory than the tangent numbers in the same exact integers (25.9 KB against 420.3 KB at m = 500, B_1000), and is 40 to 52 times slower in time (24.5 s against 0.51 s at m = 500). Boost.Math itself was measured separately (the section on Boost.Math itself) and the numbers are **not comparable** with these: its numbers are of a fixed precision, in C++. A C++ version exists now (section "C++ against Boost.Math"): its first version uses less memory than Boost.Math from n of about 1000, 7 times less at n = 4000, and is 12 to 45 times slower. The header `bernoulli_single.hpp` (section "One number with no cache") is much faster: the exact value at n = 4000 in 1.8 s against 1.0 s for Boost.Math, and the value alone to 50 digits, with no congruences, in 3.4 ms.
 
+A whole table of Bernoulli numbers with many digits, computed with the zeta formula, takes 2.2 ms against 290 ms for Boost.Math at 100 digits and 2,000 values, and 87 ms against 1,007 ms at 1000 digits (section "The whole table, with many digits").
+
 ## Step 1: the denominator
 
 B_2m is a fraction N / D in lowest terms. The denominator is known in advance: the Von Staudt-Clausen theorem ([DLMF §24.10(i)](https://dlmf.nist.gov/24.10#i), 24.10.1) says that D is the product of the primes p for which p - 1 divides 2m.

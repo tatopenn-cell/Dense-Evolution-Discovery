@@ -70,6 +70,16 @@ Archived on Zenodo — see [CITATION.cff](https://github.com/tatopenn-cell/Dense
 
 ## 🆕 Latest Results (start here)
 
+- **[Bernoulli numbers: the whole table, and one number with no cache](bernoulli_crt.md)** — B_2 to B_2N with the zeta formula, each value from the one before, against Boost.Math 1.86, with about two digits less of accuracy:
+
+    | Digits | N | Zeta | Boost.Math |
+    | ---: | ---: | ---: | ---: |
+    | 100 | 2000 | 2.2 ms | 290 ms |
+    | 300 | 2000 | 9.5 ms | 438 ms |
+    | 1000 | 2000 | 87 ms | 1,007 ms |
+    | 1000 | 200 | 33 ms | 12 ms |
+
+    One exact B_2m at m = 4000, with the header `bernoulli_single.hpp`, takes 1.8 s on one thread and 0.66 s on four.
 - **[Interpolation on the sphere with one curve](spherical_lissajous.md)** — move a sensor along one curve and rebuild the field on the whole sphere. With a sine basis on Erb's points the interpolant takes one value at the poles and always exists; a 2161 x 3840 grid takes about 0.12 s. Errors in the data are amplified more than with Erb's basis, and no bound is proved. Also as [a paper](papers/spherical_lissajous.md), not peer reviewed.
 - **[The general Heun function by analytic continuation](heun_general.md)** and **[the confluent one](heun_confluent.md)** — in Python and C++17, checked against Arb, with an estimate of the error. On 30 random points for each of four sets of parameters the largest errors are 1.7e-10, 1.3e-10, 1.8e-14 and 1.0e-4, the last one a real loss of digits that the estimate reports.
 - **[A Caputo fractional differential equation in C++17](fractional_ode.md)** — predictor-corrector on a graded grid. For α = 0.3 and 1,280 steps the largest error goes from 7.4e-4 with equal steps to 2.8e-5 with the graded grid r = 2.
