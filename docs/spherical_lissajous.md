@@ -1,24 +1,34 @@
 # Interpolation on the sphere with one closed curve: spherical Lissajous nodes
 
+**Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
+
 ![The spherical Lissajous curve for m1 = 7, m2 = 6 and its 38 nodes, on the sphere and unrolled in longitude and colatitude](assets/spherical_lissajous/curve.png)
 
-A teaching note, and the measurements behind it. It takes the points of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where one closed curve crosses itself, poles included (one curve when the two integers that fix it have no common factor). From the values of a function at those points the function is rebuilt on the whole sphere.
+## What it is for
 
-The proof and the measurements are also written as [a paper](papers/spherical_lissajous.md).
+A quantity has to be known all over a sphere, and the sensor must travel to reach each point: the field of a sound source, of a magnet or of an antenna, or the navigator signals of magnetic resonance. Two rotations at constant speed, an arm on a turntable, take the sensor through every point needed. These uses fit the method; they were not tried here on real measurements ([Practical uses](#practical-uses), with the limits).
+
+If the points can be chosen freely and no sensor has to travel, well chosen points with spherical harmonics are far more accurate.
+
+## Key results
+
+| | |
+|---|---|
+| **One value at the poles** | Erb's interpolant takes several values there; with the sine basis of H.-B. Cheong on the same points it takes one (Step 3). |
+| **Always solvable** | The interpolant exists and is unique for every m1 and every even m2, and no linear system is solved ([proof](#why-the-interpolant-exists-and-is-unique)). |
+| **Fast on a grid** | A 4K picture of the field, 2161 x 3840 points, takes about 0.12 s on one thread (Step 8). |
+| **Ready to use** | A header-only C++17 file, and a Python module (Steps 1 to 6). |
+| **What it costs** | Errors in the data can be amplified up to 10 to 20 times, more than with Erb's basis. No bound for this is proved. |
+
+The proof and the measurements are also written as [a paper](papers/spherical_lissajous.md), not peer reviewed. Neither the points nor the basis are new; their combination was not found in a short web search, which does not show that nobody has done it.
+
+## The idea
+
+The points are those of W. Erb on the sphere, the analogue of the [Padua points](padua_points.md): the places where the curve crosses itself, poles included. From the values of a function at those points the function is rebuilt on the whole sphere. One curve visits all of them when m1 and m2, the two integers that fix it, have no common factor.
 
 **Interpolation** means finding the combination of given functions that takes given values at given points. **Colatitude** (theta) is the angle from the north pole, **longitude** (phi) the angle around the axis.
 
-**Why one curve.** When m1 and m2 have no common factor, a single sensor that follows the curve once visits every node. If no moving sensor is involved, well chosen points with spherical harmonics are far more accurate (Step 5).
-
-**Result in short.**
-
-- Erb's interpolant is not single-valued at the poles. The sine basis of H.-B. Cheong on the same nodes removes this, with errors equal or slightly lower in most cases.
-- With the sine basis the interpolant exists and is unique for every m1 and every even m2, and its coefficients are given by discrete Fourier, sine and cosine transforms ([proof](#why-the-interpolant-exists-and-is-unique)).
-- A least squares fit with spherical harmonics on the same nodes is more accurate when the function is well resolved, and worse when it is not.
-
-Neither the nodes nor the two bases are new. The combination of the nodes with Cheong's basis was not found in a short web search, which does not show that nobody has done it.
-
-The module is `scripts/spherical_lissajous/spherical_lissajous.py`; run the examples from that folder.
+The module of the examples in Python is `scripts/spherical_lissajous/spherical_lissajous.py`; run them from that folder. A least squares fit with spherical harmonics can use the same points (Step 4).
 
 ## Step 1: the nodes
 
