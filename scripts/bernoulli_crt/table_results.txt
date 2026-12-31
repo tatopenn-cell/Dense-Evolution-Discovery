@@ -1,0 +1,63 @@
+mine digits=100 N=200  0.6 ms  last=5.498355e+02
+boost digits=100 N=200  3.1 ms  last=5.498355e+02
+mine digits=100 N=200  0.6 ms  last=5.498355e+02
+boost digits=100 N=200  3.1 ms  last=5.498355e+02
+mine digits=100 N=200  0.6 ms  last=5.498355e+02
+boost digits=100 N=200  3.1 ms  last=5.498355e+02
+error digits=100 N=200  zeta=2.85e-99  boost=3.86e-100
+mine digits=100 N=1000  1.3 ms  last=4.139462e+03
+boost digits=100 N=1000  73.4 ms  last=4.139462e+03
+mine digits=100 N=1000  1.3 ms  last=4.139462e+03
+boost digits=100 N=1000  74.2 ms  last=4.139462e+03
+mine digits=100 N=1000  1.6 ms  last=4.139462e+03
+boost digits=100 N=1000  76.0 ms  last=4.139462e+03
+error digits=100 N=1000  zeta=1.26e-98  boost=7.59e-100
+mine digits=100 N=2000  2.2 ms  last=9.480844e+03
+boost digits=100 N=2000  290.3 ms  last=9.480844e+03
+mine digits=100 N=2000  2.2 ms  last=9.480844e+03
+boost digits=100 N=2000  294.5 ms  last=9.480844e+03
+mine digits=100 N=2000  2.2 ms  last=9.480844e+03
+boost digits=100 N=2000  288.7 ms  last=9.480844e+03
+error digits=100 N=2000  zeta=2.25e-98  boost=1.02e-99
+mine digits=300 N=200  3.8 ms  last=5.498355e+02
+boost digits=300 N=200  4.7 ms  last=5.498355e+02
+mine digits=300 N=200  3.3 ms  last=5.498355e+02
+boost digits=300 N=200  4.7 ms  last=5.498355e+02
+mine digits=300 N=200  3.3 ms  last=5.498355e+02
+boost digits=300 N=200  4.8 ms  last=5.498355e+02
+error digits=300 N=200  zeta=1.57e-299  boost=2.84e-300
+mine digits=300 N=1000  6.2 ms  last=4.139462e+03
+boost digits=300 N=1000  114.0 ms  last=4.139462e+03
+mine digits=300 N=1000  6.3 ms  last=4.139462e+03
+boost digits=300 N=1000  109.2 ms  last=4.139462e+03
+mine digits=300 N=1000  6.2 ms  last=4.139462e+03
+boost digits=300 N=1000  109.8 ms  last=4.139462e+03
+error digits=300 N=1000  zeta=1.51e-298  boost=8.89e-300
+mine digits=300 N=2000  9.5 ms  last=9.480844e+03
+boost digits=300 N=2000  432.2 ms  last=9.480844e+03
+mine digits=300 N=2000  9.5 ms  last=9.480844e+03
+boost digits=300 N=2000  454.0 ms  last=9.480844e+03
+mine digits=300 N=2000  9.5 ms  last=9.480844e+03
+boost digits=300 N=2000  437.6 ms  last=9.480844e+03
+error digits=300 N=2000  zeta=3.21e-298  boost=1.16e-299
+mine digits=1000 N=200  32.5 ms  last=5.498355e+02
+boost digits=1000 N=200  11.8 ms  last=5.498355e+02
+mine digits=1000 N=200  32.5 ms  last=5.498355e+02
+boost digits=1000 N=200  11.7 ms  last=5.498355e+02
+mine digits=1000 N=200  33.0 ms  last=5.498355e+02
+boost digits=1000 N=200  11.7 ms  last=5.498355e+02
+mine digits=1000 N=1000  65.3 ms  last=4.139462e+03
+boost digits=1000 N=1000  246.8 ms  last=4.139462e+03
+mine digits=1000 N=1000  63.6 ms  last=4.139462e+03
+boost digits=1000 N=1000  244.3 ms  last=4.139462e+03
+mine digits=1000 N=1000  63.2 ms  last=4.139462e+03
+boost digits=1000 N=1000  249.3 ms  last=4.139462e+03
+mine digits=1000 N=2000  87.9 ms  last=9.480844e+03
+boost digits=1000 N=2000  1012.9 ms  last=9.480844e+03
+mine digits=1000 N=2000  86.1 ms  last=9.480844e+03
+boost digits=1000 N=2000  1006.5 ms  last=9.480844e+03
+mine digits=1000 N=2000  84.9 ms  last=9.480844e+03
+boost digits=1000 N=2000  1006.7 ms  last=9.480844e+03
+error digits=1000 N=200  zeta=2.320e-1001  boost=2.320e-1001
+error digits=1000 N=1000  zeta=3.438e-998  boost=6.619e-1000
+error digits=1000 N=2000  zeta=7.169e-998  boost=7.702e-1000

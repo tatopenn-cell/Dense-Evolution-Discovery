@@ -160,6 +160,31 @@ Time on one machine, clang at -O3 (zig c++), one value per process, median of th
 
 The relative error of `value<cpp_bin_float_50>` against the same function in `cpp_bin_float_100` grows with m, from about 3e-49 at m = 100 to 1.1e-47 at m = 4000: a few of the last digits are lost in the product. `check_single.py` compares `exact` with `sympy.bernoulli` for 72 values of m up to 1000, among them 270, 360, 420 and 504: no difference. Only clang was tried, not GCC or MSVC.
 
+## The whole table, with many digits
+
+In [#303](https://github.com/boostorg/math/issues/303#issuecomment-7925779357) C. Kormanyos pointed at the cost of computing all the Bernoulli numbers at the start of a program when the digit count is high. Boost.Math 1.86 takes them from the tangent numbers also in multiprecision. `scripts/bernoulli_crt/bernoulli_table.cpp` computes B_2 to B_2N with the zeta formula, each value from the one before: the factor 2 (2m)! / (2π)^(2m) takes one multiplication and one division, and each term k^(-2m) of zeta(2m) one division by k². The first p / 12 values, p being the bits of the type, still come from the tangent numbers, so that at most 64 terms are needed afterwards. To time it, from that folder, with the program built against the headers of Boost:
+
+```text
+bernoulli_table mine  2000 100
+bernoulli_table boost 2000 100
+```
+
+Time of the whole table in `cpp_bin_float`, clang at -O2 (zig c++), one machine, one table per process, median of three runs, and the largest relative error against Boost.Math run with more digits:
+
+| Digits | N | Zeta | Boost.Math | Error, zeta | Error, Boost.Math |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 200 | 0.6 ms | 3.1 ms | 2.9e-99 | 3.9e-100 |
+| 100 | 1000 | 1.3 ms | 73 ms | 1.3e-98 | 7.6e-100 |
+| 100 | 2000 | 2.2 ms | 290 ms | 2.3e-98 | 1.0e-99 |
+| 300 | 200 | 3.3 ms | 4.7 ms | 1.6e-299 | 2.8e-300 |
+| 300 | 1000 | 6.2 ms | 110 ms | 1.5e-298 | 8.9e-300 |
+| 300 | 2000 | 9.5 ms | 438 ms | 3.2e-298 | 1.2e-299 |
+| 1000 | 200 | 33 ms | 12 ms | 2.3e-1001 | 2.3e-1001 |
+| 1000 | 1000 | 64 ms | 247 ms | 3.4e-998 | 6.6e-1000 |
+| 1000 | 2000 | 87 ms | 1,007 ms | 7.2e-998 | 7.7e-1000 |
+
+For long tables the zeta formula is 4 to 130 times faster and loses about two digits more. At 1000 digits and N = 200 it is 3 times slower: all 200 values are below p / 12 and come from the tangent loop of the program, which is slower than that of Boost.Math. The memory was not measured. Boost.Math also keeps the tangent numbers in its cache, which this table does not. The formula is classical; the literature on computing tables of Bernoulli numbers was not reviewed. Only clang and Boost 1.86 were tried. The raw lines are in `table_results.txt`.
+
 ## For #303
 
 In exact integers, a single B_2m can be computed with much less peak memory than the tangent triangle needs (up to 32.9 times less at m = 1000, in Python). In C++ (`bernoulli_crt_64.cpp`, no external library) the exact value of one B_2m against `boost::math::bernoulli_b2n<cpp_bin_float_50>` of the same index: Boost.Math is 12 times faster at n = 100 and 45 times faster at n = 4000, and the congruence method uses less memory from n of about 1000 (1.6 times less at n = 1000, 2.7 times at 2000, 7.0 times at 4000). Those are the figures of the first version of the code. With `bernoulli_single.hpp` the exact value takes less than twice the time of Boost.Math at n = 4000 on one thread. For a single value of fixed precision neither residues nor a cache are needed: the zeta formula took 3.4 ms at n = 4000. Whether Boost.Math should use it for one isolated index was not studied.
@@ -181,4 +206,4 @@ This experiment grew out of looking at modular projections before decimal carry 
 
 ### Files
 
-`scripts/bernoulli_crt/`: `bernoulli_crt_64.cpp` (the C++ version; `--print`, `--mem`), `check_crt64.py` (against sympy), `results_cpp.txt`, `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `bernoulli_single.hpp`, `test_bernoulli_single.cpp` (`--compare` and `--time m`, needs the headers of Boost), `check_single.py` (takes the compiled test as argument; needs `sympy`), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
+`scripts/bernoulli_crt/`: `bernoulli_crt_64.cpp` (the C++ version; `--print`, `--mem`), `check_crt64.py` (against sympy), `results_cpp.txt`, `bernoulli_crt.py` (the two methods), `check_exact.py` (against sympy; needs `sympy`), `benchmark.py` (`python benchmark.py 100 250 500 1000`), `bernoulli_single.hpp`, `test_bernoulli_single.cpp` (`--compare` and `--time m`, needs the headers of Boost), `check_single.py` (takes the compiled test as argument; needs `sympy`), `bernoulli_table.cpp` and `table_results.txt` (the whole table), `boost_bernoulli_b2n.cpp` (needs the headers of Boost.Math and, to build with MinGW, `-lpsapi`) and `results.txt`, with every output quoted above.
