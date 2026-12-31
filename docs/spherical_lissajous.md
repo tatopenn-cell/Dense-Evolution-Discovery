@@ -6,7 +6,7 @@
 
 - **3D audio in video games:** to record how sound bounces in all directions, and to let you hear in your headphones whether an enemy is coming from behind or from above.
 - **Satellites and radar:** to work out in which direction an antenna is transmitting, without having to build a thousand sensors.
-- **Hospital machines (magnetic resonance):** it serves as a "stabiliser", so that the head scan does not come out blurred if a child moves a little during the exam.
+- **Hospital machines (magnetic resonance):** it could help to measure how much the head has turned during the exam. Tried only on simulated data, where it did no better than spherical harmonics.
 
 **Move a sensor along one curve, read it at known instants, and get the whole field on the sphere.**
 
