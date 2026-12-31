@@ -1,0 +1,97 @@
+[/
+Copyright (c) 2026 Salvatore Pennacchio
+Use, modification and distribution are subject to the
+Boost Software License, Version 1.0. (See accompanying file
+LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
+]
+
+[section:spherical_lissajous Interpolation on the sphere at spherical Lissajous nodes]
+
+[heading Synopsis]
+
+``
+#include <boost/math/interpolators/spherical_lissajous.hpp>
+
+namespace boost::math::interpolators {
+
+template <class Real>
+struct spherical_lissajous_node
+{
+   Real theta;
+   Real phi;
+   Real x;
+   Real y;
+   Real z;
+};
+
+template <class Real, class Policy = policies::policy<>>
+std::vector<spherical_lissajous_node<Real>> spherical_lissajous_nodes(unsigned m1, unsigned m2, const Policy& pol = Policy());
+
+template <class Real, class Policy = policies::policy<>>
+class spherical_lissajous_interpolant
+{
+public:
+   using result_type = /* std::complex<Real>, or the Boost.Multiprecision complex type of Real */;
+
+   template <class RandomAccessContainer>
+   spherical_lissajous_interpolant(unsigned m1, unsigned m2, const RandomAccessContainer& values, const Policy& pol = Policy());
+
+   result_type operator()(Real theta, Real phi) const;
+   result_type integrate() const;
+   unsigned m1() const;
+   unsigned m2() const;
+};
+
+}
+``
+
+[heading Description]
+
+The curve (sin(m2 t) cos(m1 t), sin(m2 t) sin(m1 t), cos(m2 t)), with m2 even, crosses itself at (m1 - 1) m2 + 2 points,
+the two poles included. These are the nodes. For m1 = m2 - 1 they are the analogue on the sphere of the Padua points.
+`theta` is the angle from the north pole, `phi` the longitude.
+
+``
+using boost::math::interpolators::spherical_lissajous_nodes;
+using boost::math::interpolators::spherical_lissajous_interpolant;
+
+auto nodes = spherical_lissajous_nodes<double>(19, 20);
+std::vector<double> values;
+for (const auto& p : nodes)
+{
+   values.push_back(std::exp(p.x + p.z));
+}
+spherical_lissajous_interpolant<double> f(19, 20, values);
+double v = f(1.0, 2.0).real();
+double total = f.integrate().real();
+``
+
+The values may be real or complex and are given in the order of the nodes. The result is complex.
+
+[heading When to use it]
+
+All the nodes lie on one closed curve, so a single sensor that follows the curve once visits each of them.
+If the points can be placed freely, a fit with spherical harmonics on well chosen points is much more accurate.
+
+[heading Method]
+
+The nodes and the basis are those of Erb, with the parity-modified double Fourier basis. In Erb's space the
+interpolant is in general not constant along theta = 0 and theta = pi. Here, for even nonzero wavenumbers g2 in phi,
+the functions cos(g1 theta) are replaced by sin(theta) sin(g1 theta), the meridional basis of Cheong's double
+Fourier series, with one function fewer for each such g2. Every function that depends on phi then vanishes at
+the poles. A fast Fourier transform on each colatitude splits the linear system into m2 systems of size at most
+m1 + 1; the construction takes O(m1 m2 log m2 + m2 m1^3) operations and an evaluation O(m1 m2).
+
+[heading Limitations]
+
+There is no proof here that the m2 systems are always nonsingular. A pivot not larger than the size of the system
+times the machine epsilon raises an evaluation error; the tests solve all the pairs with m1 and m2 up to 14.
+The condition number of the whole matrix was measured at 8.5 for m2 = 20 and 26.5 for m2 = 60, with m1 = m2 - 1.
+The combination of these nodes with this basis has not been analysed in the references.
+
+[heading References]
+
+* W. Erb, ['A spectral interpolation scheme on the unit sphere based on the nodes of spherical Lissajous curves], arXiv:1802.06546.
+* H.-B. Cheong, ['Double Fourier series on a sphere: applications to elliptic and vorticity equations], Journal of Computational Physics 157 (2000) 327-349.
+
+[endsect]

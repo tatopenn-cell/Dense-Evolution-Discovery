@@ -103,6 +103,32 @@ The spread of the values around the north pole, relative to the largest value of
 | 226 | 3.1e-02 | 8.9e-17 |
 | 362 | 6.5e-03 | 2.5e-16 |
 
+## Step 6: in C++
+
+The same interpolant is a header-only C++17 file in the layout of Boost.Math. It is not part of Boost.Math.
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <vector>
+#include <boost/math/interpolators/spherical_lissajous.hpp>
+
+int main()
+{
+   using namespace boost::math::interpolators;
+   std::vector<double> v;
+   for (const auto& p : spherical_lissajous_nodes<double>(19, 20))
+      v.push_back(std::exp(p.x + p.z));
+   spherical_lissajous_interpolant<double> s(19, 20, v);
+   std::cout << std::abs(s(1.0, 2.0).real() - std::exp(std::sin(1.0) * std::cos(2.0) + std::cos(1.0))) << "\n";
+   std::cout << s.integrate().real() << "\n";
+}
+```
+
+This prints `8.81739e-12`, the error at one point, and `17.1946`, the integral of exp(x + z) over the sphere, whose exact value is 4·pi·sinh(sqrt(2))/sqrt(2) = 17.19455. The construction uses the fast Fourier transform of `boost/math/tools/fft.hpp`, so a recent Boost.Math is needed.
+
+The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/spherical_lissajous/boost_math): the header, the tests, the compile test, a Quickbook page and `PATCHES.txt`. The tests pass with zig/clang in C++17 and C++20 with `float`, `double`, `long double` and `cpp_bin_float_50`; GCC, MSVC and the `b2` build were not tried.
+
 ## When to use it
 
 - **A sensor that moves along the curve** (the case of Erb's paper is magnetic resonance navigators): the nodes of this page, with the sine basis or with harmonics.
@@ -122,7 +148,7 @@ The spread of the values around the north pole, relative to the largest value of
 
 **Yin-Yang grid.** Two overlapping patches of latitude and longitude, turned one with respect to the other, with Chebyshev points in each patch and the best split between the two directions for each total. It has no pole, but the single curve is lost and the errors are the largest of the table. Another way of interpolating inside the patches may give other numbers.
 
-**Not done.** No proof that the matrix of the sine basis is always invertible: it was solved in the cases of the csv files. No noisy data, no real measurement, no comparison of running times with a fast transform, no C++ version.
+**Not done.** No proof that the matrix of the sine basis is always invertible: it was solved in the cases of the csv files. No noisy data, no real measurement, no comparison of running times with other methods, no harmonic fit in the C++ header.
 
 **Reproducing.** `python tables.py` writes the five csv files (test points with seed 1, candidate points of QR-Fekete with seed 2), `python figure.py` draws the figure. Python with NumPy, SciPy 1.15 and Matplotlib, double precision.
 
