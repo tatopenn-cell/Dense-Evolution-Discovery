@@ -1,5 +1,7 @@
 ![A window of the Mittag-Leffler fractal: fan-shaped branches repeating at smaller and smaller scales](assets/home_banner.jpg)
 
+<p><small>Mittag-Leffler fractal, z → E<sub>α</sub>(z) + c: each pixel is a value of c, the colour is the number of steps before z runs away, and black pixels did not run away. A crop of the 4000 × 4000 picture of <a href="mellin_table/">the Mellin-Barnes table page</a>.</small></p>
+
 # Dense-Evolution-Discovery
 
 <!-- index:start -->
