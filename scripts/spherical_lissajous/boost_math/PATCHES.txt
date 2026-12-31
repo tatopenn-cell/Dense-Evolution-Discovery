@@ -5,6 +5,7 @@ doc/math.qbk, after the line "[include interpolators/padua.qbk]":
 test/Jamfile.v2, in "test-suite interpolators", after the test_padua.cpp line:
 
    [ run test_spherical_lissajous.cpp : : : [ requires cxx17_if_constexpr ] <debug-symbols>off <toolset>msvc:<cxxflags>/bigobj release ]
+   [ run test_spherical_lissajous_adaptive.cpp : : : [ requires cxx17_if_constexpr ] <debug-symbols>off <toolset>msvc:<cxxflags>/bigobj release ]
 
 test/Jamfile.v2, in the compile tests, after the test_interpolators_padua_incl.cpp line:
 

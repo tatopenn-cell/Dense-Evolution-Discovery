@@ -131,6 +131,40 @@ This prints `8.81695e-12`, the error at one point, and `17.1946`, the integral o
 
 The files are in [`scripts/spherical_lissajous/boost_math`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/spherical_lissajous/boost_math): the header, the tests, the compile test, a Quickbook page and `PATCHES.txt`. The tests pass with zig/clang in C++17 and C++20 with `float`, `double`, `long double` and `cpp_bin_float_50`; GCC, MSVC and the `b2` build were not tried.
 
+## Step 7: choosing m1 and m2 automatically
+
+When a function is costly and the number of nodes it needs is not known, both frequencies can be doubled until the result stops changing. Every node of one level is a node of the next, so no point is computed twice.
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <boost/math/interpolators/spherical_lissajous_adaptive.hpp>
+
+int main()
+{
+   using namespace boost::math::interpolators;
+   const auto f = [](double theta, double phi) { return std::cos(8 * std::sin(theta) * std::cos(phi)); };
+   const auto r = spherical_lissajous_adaptive<double>(f, 1e-8);
+   std::cout << r.converged << " " << r.interpolant.m1() << " " << r.interpolant.m2() << " " << r.evaluations << "\n";
+   std::cout << r.error_estimate << " " << std::abs(r.interpolant(1.0, 2.0).real() - f(1.0, 2.0)) << "\n";
+}
+```
+
+This prints `1 112 128 14210` and then `5.49561e-15 6.66134e-16`: the tolerance was reached, at m1 = 112 and m2 = 128, with 14210 evaluations of the function; the estimate is 5.5e-15 and the error at one point is 6.7e-16.
+
+The estimate is the largest difference, at the new nodes of a level, between the function and the interpolant of the level before, divided by the largest sampled value. It is therefore an estimate for the coarser of the two interpolants, and can ask for one doubling more than needed. It is not a bound: a function that happens to vanish on the new nodes would deceive it. The doubling stops at `max_nodes` (20000 by default), with `converged` false.
+
+**It does not make a cheap function faster.** An evaluation of the interpolant adds up all its coefficients. The field here is the Lerch transcendent with z = radius·(x + iy) and a = 1.5, at tolerance 1e-6, measured at 3000 random points:
+
+| radius, s | evaluations | converged | estimate | error | direct call | interpolant |
+|---|---|---|---|---|---|---|
+| 0.5, s = 2 | 3522 | yes | 7.6e-10 | 3.4e-15 | 3 µs | 17 µs |
+| 0.5, s = 0.5 + 40i | 3522 | yes | 3.4e-08 | 3.7e-15 | 5 µs | 18 µs |
+| 0.9, s = 2 | 14210 | no | 1.4e-05 | 5.4e-09 | 13 µs | 56 µs |
+| 0.99, s = 2 | 14210 | no | 6.7e-03 | 1.4e-03 | 43 µs | 58 µs |
+
+Calling the function was faster in every row. The doubling is useful to choose the resolution; as a surrogate it pays only for a function that costs much more per point than the interpolant. The times are from one run on one machine. `adaptive_lerch.cpp` writes `adaptive_lerch.csv`, with the rows at tolerance 1e-10 too; it uses the header of `scripts/lerch_transcendent/complex_a`.
+
 ## When to use it
 
 - **A sensor that moves along the curve** (the case of Erb's paper is magnetic resonance navigators): the nodes of this page, with the sine basis or with harmonics.
