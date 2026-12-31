@@ -154,7 +154,7 @@ This prints `1 112 128 14210` and then `5.49561e-15 6.66134e-16`: the tolerance 
 
 The estimate is the largest difference, at the new nodes of a level, between the function and the interpolant of the level before, divided by the largest sampled value. It is therefore an estimate for the coarser of the two interpolants, and can ask for one doubling more than needed. It is not a bound: a function that happens to vanish on the new nodes would deceive it. The doubling stops at `max_nodes` (20000 by default), with `converged` false.
 
-**It does not make a cheap function faster.** An evaluation of the interpolant adds up all its coefficients. The field here is the Lerch transcendent with z = radius·(x + iy) and a = 1.5, at tolerance 1e-6, measured at 3000 random points:
+**At scattered points it does not make a cheap function faster.** An evaluation of the interpolant adds up all its coefficients; on a whole grid there is a faster way (Step 8). The field here is the Lerch transcendent with z = radius·(x + iy) and a = 1.5, at tolerance 1e-6, measured at 3000 random points:
 
 | radius, s | evaluations | converged | estimate | error | direct call | interpolant |
 |---|---|---|---|---|---|---|
@@ -163,7 +163,42 @@ The estimate is the largest difference, at the new nodes of a level, between the
 | 0.9, s = 2 | 14210 | no | 1.4e-05 | 5.4e-09 | 13 µs | 56 µs |
 | 0.99, s = 2 | 14210 | no | 6.7e-03 | 1.4e-03 | 43 µs | 58 µs |
 
-Calling the function was faster in every row. The doubling is useful to choose the resolution; as a surrogate it pays only for a function that costs much more per point than the interpolant. The times are from one run on one machine. `adaptive_lerch.cpp` writes `adaptive_lerch.csv`, with the rows at tolerance 1e-10 too; it uses the header of `scripts/lerch_transcendent/complex_a`.
+Calling the function was faster in every row. The doubling is useful to choose the resolution; at scattered points the interpolant pays only for a function that costs much more per point than it does. The times are from one run on one machine. `adaptive_lerch.cpp` writes `adaptive_lerch.csv`, with the rows at tolerance 1e-10 too; it uses the header of `scripts/lerch_transcendent/complex_a`.
+
+## Step 8: a whole grid at once
+
+To draw a picture the interpolant is needed on a grid of colatitudes and longitudes. `grid` computes all of it with FFTs, one in theta for each longitude frequency and one in phi for each row, instead of adding up the coefficients at every point.
+
+```cpp
+#include <cmath>
+#include <iostream>
+#include <vector>
+#include <boost/math/interpolators/spherical_lissajous.hpp>
+
+int main()
+{
+   using namespace boost::math::interpolators;
+   std::vector<double> v;
+   for (const auto& p : spherical_lissajous_nodes<double>(19, 20))
+      v.push_back(std::exp(p.x + p.z));
+   spherical_lissajous_interpolant<double> s(19, 20, v);
+   const auto g = s.grid(180, 360);
+   const double pi = boost::math::constants::pi<double>();
+   std::cout << g.size() << " " << std::abs(g[60 * 360 + 90] - s(pi / 3, pi / 2)) << "\n";
+}
+```
+
+This prints the number of values, `65160`, that is 181 rows of 360, and the difference from the point by point evaluation at one of them, `1.11461e-15`. The value at theta = i·pi/180 and phi = 2 pi j/360 is at position i·360 + j.
+
+Times for a grid of 2161 x 3840 points, a 4K picture, with the Lerch field of Step 7 at radius 0.5 and s = 2:
+
+| nodes | sampling and construction | `grid` | point by point | calling the function | largest error |
+|---|---|---|---|---|---|
+| 362 | 0.002 s | 0.12 s | 30 s | 27 s | 4.5e-07 |
+| 3970 | 0.014 s | 0.12 s | 166 s | 28 s | 1.4e-15 |
+| 16130 | 0.055 s | 0.12 s | 539 s | 30 s | 1.5e-15 |
+
+The `grid` column is measured on the whole grid. The other two are estimated from about 1000 of its points, on one thread, and so is the error. On a grid the interpolant is therefore more than a hundred times faster than the direct calls, also for this function, which is faster than the interpolant at scattered points. `grid_timing.cpp` writes `grid_timing.csv`, with the smaller grids too.
 
 ## When to use it
 

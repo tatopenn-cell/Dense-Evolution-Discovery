@@ -29,6 +29,7 @@
 #endif
 
 #ifndef BOOST_MATH_BUILD_MODULE
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -166,7 +167,7 @@ std::vector<spherical_lissajous_node<Real>> spherical_lissajous_nodes(unsigned m
 // which also holds the poles, is a cosine basis of the m1 + 1 colatitudes. The interpolant therefore exists and is
 // unique for every m1 >= 2 and every even m2, and the coefficients are a sine or cosine transform of the row
 // spectra: no linear system is solved. All transforms use boost/math/tools/fft.hpp, so the construction takes
-// O(N log N) operations for N nodes; an evaluation takes O(N).
+// O(N log N) operations for N nodes; an evaluation takes O(N), and grid() evaluates on a whole grid with FFTs.
 BOOST_MATH_EXPORT template <class Real, class Policy = BOOST_MATH_NAMESPACE::policies::policy<>>
 class spherical_lissajous_interpolant
 {
@@ -332,6 +333,72 @@ public:
          sum += m_c[k] * turn * detail::lissajous_meridian<Real>(f, st, c1[f.g1], s1[f.g1]);
       }
       return sum;
+   }
+
+   // Values at theta = i pi / intervals, i = 0, ..., intervals, and phi = 2 pi j / longitudes, j < longitudes,
+   // row by row: the value of (i, j) is at i * longitudes + j. One FFT in theta for each wavenumber in phi and
+   // one FFT in phi for each row, with no other approximation than rounding.
+   std::vector<result_type> grid(unsigned intervals, unsigned longitudes) const
+   {
+      constexpr const char* function = "boost::math::interpolators::spherical_lissajous_interpolant<%1%>::grid(unsigned, unsigned)";
+      if (intervals == 0 || longitudes == 0)
+      {
+         BOOST_MATH_NAMESPACE::policies::raise_domain_error<Real>(
+            function, "The grid needs at least one interval and one longitude, but got %1% intervals.", Real(intervals), m_policy);
+         return std::vector<result_type>();
+      }
+      const std::size_t rows = static_cast<std::size_t>(intervals) + 1;
+      const std::size_t period = 2 * static_cast<std::size_t>(intervals);
+      if (m_frequencies.empty())
+      {
+         return std::vector<result_type>(rows * longitudes, m_c.front());
+      }
+      std::vector<result_type> out(rows * longitudes, result_type(0));
+      std::vector<result_type> line(period), row(longitudes);
+      BOOST_MATH_NAMESPACE::tools::fft<result_type> along_theta(period);
+      BOOST_MATH_NAMESPACE::tools::fft<result_type> along_phi(longitudes);
+      std::vector<Real> st(rows);
+      for (std::size_t i = 0; i < rows; ++i)
+      {
+         st[i] = static_cast<Real>(BOOST_MATH_NAMESPACE::sin_pi(Real(i) / Real(intervals), m_policy));
+      }
+      std::size_t k = 0;
+      while (k < m_frequencies.size())
+      {
+         const int g = m_frequencies[k].g2;
+         std::fill(line.begin(), line.end(), result_type(0));
+         for (; k < m_frequencies.size() && m_frequencies[k].g2 == g; ++k)
+         {
+            const std::size_t up = static_cast<std::size_t>(m_frequencies[k].g1) % period;
+            const std::size_t down = (period - up) % period;
+            const result_type half = m_c[k] / Real(2);
+            if (g == 0)
+            {
+               line[up] += half;
+               line[down] += half;
+            }
+            else
+            {
+               const result_type turned(-half.imag(), half.real());
+               line[up] += turned;
+               line[down] -= turned;
+            }
+         }
+         along_theta.transform(line);
+         const long n = static_cast<long>(longitudes);
+         const std::size_t column = static_cast<std::size_t>(((-g) % n + n) % n);
+         for (std::size_t i = 0; i < rows; ++i)
+         {
+            out[i * longitudes + column] += (g != 0 && g % 2 == 0) ? result_type(line[i] * st[i]) : line[i];
+         }
+      }
+      for (std::size_t i = 0; i < rows; ++i)
+      {
+         std::copy(out.begin() + i * longitudes, out.begin() + (i + 1) * longitudes, row.begin());
+         along_phi.transform(row);
+         std::copy(row.begin(), row.end(), out.begin() + i * longitudes);
+      }
+      return out;
    }
 
    // The integral of the interpolant over the unit sphere. Only the functions that do not depend on phi

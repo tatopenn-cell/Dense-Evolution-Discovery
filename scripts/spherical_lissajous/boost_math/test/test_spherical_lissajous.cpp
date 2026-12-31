@@ -189,6 +189,36 @@ void test_all_small_pairs()
    }
 }
 
+template <class Real>
+void test_grid(unsigned m1, unsigned m2, Real tolerance)
+{
+   using std::abs;
+   using std::cos;
+   using std::sin;
+   std::vector<Real> values;
+   for (const auto& p : boost::math::interpolators::spherical_lissajous_nodes<Real>(m1, m2))
+   {
+      values.push_back(Real(cos(Real(2) * p.x + p.z) + sin(Real(3) * p.y)));
+   }
+   const boost::math::interpolators::spherical_lissajous_interpolant<Real> s(m1, m2, values);
+   const Real pi = boost::math::constants::pi<Real>();
+   const unsigned sizes[4][2] = {{1, 1}, {2, 3}, {7, 5}, {40, 48}};
+   for (const auto& size : sizes)
+   {
+      const auto grid = s.grid(size[0], size[1]);
+      CHECK_EQUAL(grid.size(), static_cast<std::size_t>(size[0] + 1) * size[1]);
+      for (std::size_t n = 0; n < grid.size(); ++n)
+      {
+         const Real theta = pi * Real(n / size[1]) / Real(size[0]);
+         const Real phi = Real(2) * pi * Real(n % size[1]) / Real(size[1]);
+         const Real difference = static_cast<Real>(abs(grid[n] - s(theta > pi ? pi : theta, phi)));
+         CHECK_LE(difference, tolerance);
+      }
+   }
+   CHECK_THROW(s.grid(0, 4), std::domain_error);
+   CHECK_THROW(s.grid(4, 0), std::domain_error);
+}
+
 int main()
 {
    test_nodes<float>(7, 6);
@@ -211,5 +241,11 @@ int main()
    test_all_small_pairs();
    test_interpolation<double>(97, 98, 20000);
    test_interpolation<double>(101, 8, 20000);
+   test_grid<float>(7, 8, 1e-4f);
+   test_grid<double>(2, 2, 1e-13);
+   test_grid<double>(19, 20, 1e-12);
+   test_grid<double>(12, 8, 1e-12);
+   test_grid<long double>(9, 10, 1e-14L);
+   test_grid<boost::multiprecision::cpp_bin_float_50>(5, 6, boost::multiprecision::cpp_bin_float_50("1e-40"));
    return boost::math::test::report_errors();
 }

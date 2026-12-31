@@ -37,6 +37,7 @@ public:
    spherical_lissajous_interpolant(unsigned m1, unsigned m2, const RandomAccessContainer& values, const Policy& pol = Policy());
 
    result_type operator()(Real theta, Real phi) const;
+   std::vector<result_type> grid(unsigned intervals, unsigned longitudes) const;
    result_type integrate() const;
    unsigned m1() const;
    unsigned m2() const;
@@ -67,6 +68,10 @@ double total = f.integrate().real();
 ``
 
 The values may be real or complex and are given in the order of the nodes. The result is complex.
+
+`grid(intervals, longitudes)` returns the values at theta = i pi / intervals, i = 0, ..., intervals, and
+phi = 2 pi j / longitudes, row by row. It uses one FFT in theta for each wavenumber in phi and one FFT in phi
+for each row, and agrees with `operator()` up to rounding.
 
 [heading When to use it]
 
