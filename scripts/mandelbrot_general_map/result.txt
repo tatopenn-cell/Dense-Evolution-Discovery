@@ -1,3 +1,6 @@
 result_full    : true
 result_seahorse: true
 result_failed  : true
+result_bounded : true
+result_escaped : true
+result_mirrored: true
