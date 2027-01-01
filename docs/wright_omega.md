@@ -50,9 +50,29 @@ The errors of `cpp_bin_float_50` are below 1.6 ulp for x > 1. Below that, they c
 
 The table of every point is `scripts/wright_omega/check.csv`, written by `python check.py 1`. It needs `numpy`, `scipy`, `python-flint`, `matplotlib`, a C++17 compiler and Boost.
 
+## Prepared for Boost.Math
+
+The same function written as a Boost.Math contribution is in [wright_omega.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/wright_omega/boost/wright_omega.patch), made against `develop` at commit `45f191374`. It has not been proposed to Boost.
+
+It adds `boost::math::wright_omega` with and without a policy, its declarations, `test/test_wright_omega.cpp`, the line in `test/Jamfile.v2` and a QuickBook page. Unlike the header above, it follows the promotion settings of the policy: by default `float` is computed in `double`.
+
+Apply it from the root of a Boost.Math clone with `git apply wright_omega.patch`.
+
+GCC 13.3 on Kaggle, with Boost 1.89 for the other libraries, runs the new test with no errors and no warnings in the new files in `c++17`, `gnu++17`, `c++20`, `c++23` and `gnu++23`. clang (`zig c++`) on Windows with `c++17` also runs it with no errors.
+
+The two plots are made by [ulp.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/wright_omega/boost/ulp.cpp) with `ulps_plot.hpp` of Boost.Math: 20,000 points from -40 to 40, against a separate Newton iteration in `cpp_bin_float_100`. The vertical axis is the error in ulp.
+
+![ULP plot of wright_omega in double](assets/wright_omega/wright_omega_double.svg)
+
+![ULP plot of wright_omega in float](assets/wright_omega/wright_omega_float.svg)
+
+Not tried: a build with `b2`, the build of the documentation, MSVC, and other platforms.
+
 ## Details
 
 ### Limits
+
+These are the limits of the header of Step 1; the Boost.Math version has its own section above.
 
 - Real arguments only. For complex z the identity ω(z) = W(e^z) holds with the principal branch only for -π < Im z <= π; outside that strip other branches are needed, and this header does not do it.
 - The `promote_float` and `promote_double` settings of the Boost.Math policy are not applied to the iteration.

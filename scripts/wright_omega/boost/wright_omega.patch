@@ -1,0 +1,314 @@
+diff --git a/doc/math.qbk b/doc/math.qbk
+index d5918f297..ae64c9b1f 100644
+--- a/doc/math.qbk
++++ b/doc/math.qbk
+@@ -714,6 +714,9 @@ and as a CD ISBN 0-9504833-2-X  978-0-9504833-2-0, Classification 519.2-dc22.
+ [/ Lambert W function]
+ [include sf/lambert_w.qbk]
+ 
++[/ Wright omega function]
++[include sf/wright_omega.qbk]
++
+ [section:zetas Zeta Functions]
+ [include sf/zeta.qbk]
+ [include sf/hurwitz_zeta.qbk]
+diff --git a/include/boost/math/special_functions.hpp b/include/boost/math/special_functions.hpp
+index 73c833db9..a31947705 100644
+--- a/include/boost/math/special_functions.hpp
++++ b/include/boost/math/special_functions.hpp
+@@ -81,6 +81,7 @@
+ #include <boost/math/special_functions/ulp.hpp>
+ #include <boost/math/special_functions/relative_difference.hpp>
+ #include <boost/math/special_functions/lambert_w.hpp>
++#include <boost/math/special_functions/wright_omega.hpp>
+ #include <boost/math/special_functions/gegenbauer.hpp>
+ #include <boost/math/special_functions/jacobi.hpp>
+ #include <boost/math/special_functions/pow1p.hpp>
+diff --git a/include/boost/math/special_functions/math_fwd.hpp b/include/boost/math/special_functions/math_fwd.hpp
+index b08fa41bb..5ef246511 100644
+--- a/include/boost/math/special_functions/math_fwd.hpp
++++ b/include/boost/math/special_functions/math_fwd.hpp
+@@ -1312,6 +1312,12 @@ BOOST_MATH_NAMESPACE_BEGIN // Math functions (in roughly alphabetic order).
+                                        const unsigned number_of_bernoullis_b2n,
+                                        OutputIterator out_it);
+ 
++   // Wright omega:
++   BOOST_MATH_EXPORT template <class T, class Policy>
++   BOOST_MATH_NAMESPACE::tools::promote_args_t<T> wright_omega(T x, const Policy& pol);
++   BOOST_MATH_EXPORT template <class T>
++   BOOST_MATH_NAMESPACE::tools::promote_args_t<T> wright_omega(T x);
++
+    // Lambert W:
+    BOOST_MATH_EXPORT template <class T, class Policy>
+    BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0(T z, const Policy& pol);
+@@ -1983,6 +1989,7 @@ template <class OutputIterator, class T>\
+    OutputIterator tangent_t2n(int start_index, unsigned number_of_bernoullis_b2n, OutputIterator out_it)\
+    { return BOOST_MATH_NAMESPACE::tangent_t2n<T>(start_index, number_of_bernoullis_b2n, out_it, Policy()); }\
+    \
++   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> wright_omega(T x) { return BOOST_MATH_NAMESPACE::wright_omega(x, Policy()); }\
+    template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+    template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_wm1(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+    template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0_prime(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
+index a0abf1d23..235806c5d 100644
+--- a/test/Jamfile.v2
++++ b/test/Jamfile.v2
+@@ -561,6 +561,7 @@ test-suite special_fun :
+    [ run test_orthogonal_polynomial_zeros.cpp ]
+ 
+    [ run test_lambert_w.cpp  ]
++   [ run test_wright_omega.cpp : : : [ requires cxx17_if_constexpr ] ]
+    [ run test_lambert_w.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION=1  $(float128_type) [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] : test_lambert_w_multiprecision_1 ]
+    [ run test_lambert_w.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION=2  $(float128_type) [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] : test_lambert_w_multiprecision_2 ]
+    [ run test_lambert_w.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION=3  $(float128_type) [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] : test_lambert_w_multiprecision_3 ]
+diff --git a/doc/sf/wright_omega.qbk b/doc/sf/wright_omega.qbk
+new file mode 100644
+index 000000000..0664c5b34
+--- /dev/null
++++ b/doc/sf/wright_omega.qbk
+@@ -0,0 +1,55 @@
++[/
++Copyright Salvatore Pennacchio 2027.
++Distributed under the Boost Software License, Version 1.0.
++(See accompanying file LICENSE_1_0.txt or copy at
++http://www.boost.org/LICENSE_1_0.txt).
++]
++
++[section:wright_omega Wright Omega Function]
++
++[h4 Synopsis]
++
++``
++#include <boost/math/special_functions/wright_omega.hpp>
++``
++
++  namespace boost{ namespace math{
++
++  template <class T>
++  ``__sf_result`` wright_omega(T x);
++
++  template <class T, class ``__Policy``>
++  ``__sf_result`` wright_omega(T x, const ``__Policy``&);
++
++  }} // namespaces
++
++[h4 Description]
++
++Returns the Wright omega function of the real argument /x/: the positive number /w/ with /w + ln w = x/.
++It equals __lambert_w of /e[super x]/, but /e[super x]/ overflows long before the result does:
++the function never forms it for /x > 1/.
++
++[optional_policy]
++
++A NaN argument raises a __domain_error. Positive infinity returns infinity, negative infinity returns zero.
++
++[h4 Accuracy]
++
++For `float`, `double` and 80-bit `long double` the largest error found against Arb is below 2 ulp.
++With `cpp_bin_float_50` and /x <= 1/ the error is that of `exp` of Boost.Multiprecision,
++which reaches some hundreds of ulp for /x/ near -600.
++
++[$../graphs/wright_omega_double.svg]
++
++[$../graphs/wright_omega_float.svg]
++
++[h4 Implementation]
++
++For /x <= 1/ the result is `lambert_w0(exp(x))`, and `exp(x)` itself when it is below the machine epsilon.
++For /x > 1/ the equation /w + ln w - x = 0/ is solved by Halley's method starting from /x - ln x/.
++
++[h4 References]
++
++R. M. Corless and D. J. Jeffrey, ['The Wright omega function], 2002.
++
++[endsect] [/section:wright_omega]
+diff --git a/include/boost/math/special_functions/wright_omega.hpp b/include/boost/math/special_functions/wright_omega.hpp
+new file mode 100644
+index 000000000..61f215daa
+--- /dev/null
++++ b/include/boost/math/special_functions/wright_omega.hpp
+@@ -0,0 +1,90 @@
++//  Copyright Salvatore Pennacchio 2027.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++#ifndef BOOST_MATH_SF_WRIGHT_OMEGA_HPP
++#define BOOST_MATH_SF_WRIGHT_OMEGA_HPP
++
++#include <boost/math/tools/config.hpp>
++#include <boost/math/tools/promotion.hpp>
++#include <boost/math/policies/error_handling.hpp>
++#include <boost/math/special_functions/math_fwd.hpp>
++#include <boost/math/special_functions/fpclassify.hpp>
++#include <boost/math/special_functions/lambert_w.hpp>
++
++#include <cmath>
++#include <limits>
++
++namespace boost { namespace math {
++
++namespace detail {
++
++template <class T, class Policy>
++T wright_omega_imp(const T& x, const Policy& pol)
++{
++   BOOST_MATH_STD_USING
++   static const char* function = "boost::math::wright_omega<%1%>(%1%)";
++
++   const T eps = tools::epsilon<T>();
++   if (x <= 1)
++   {
++      const T e = exp(x);
++      return e < eps ? e : T(boost::math::lambert_w0(e, pol));
++   }
++
++   T w = x - log(x);
++   const std::uintmax_t max_iter = policies::get_max_root_iterations<Policy>();
++   for (std::uintmax_t i = 0; i < max_iter; ++i)
++   {
++      const T f = (w - x) + log(w);
++      const T d = 1 + 1 / w;
++      const T step = f / (d + f / (2 * w * w * d));
++      w -= step;
++      if (fabs(step) <= 4 * eps * w)
++      {
++         return w;
++      }
++   }
++   return policies::raise_evaluation_error<T>(function, "The iteration did not converge for x = %1%", x, pol);
++}
++
++} // namespace detail
++
++BOOST_MATH_EXPORT template <class T, class Policy>
++inline tools::promote_args_t<T> wright_omega(T x, const Policy& pol)
++{
++   BOOST_FPU_EXCEPTION_GUARD
++   using result_type = tools::promote_args_t<T>;
++   using value_type = typename policies::evaluation<result_type, Policy>::type;
++   using forwarding_policy = typename policies::normalise<
++      Policy,
++      policies::promote_float<false>,
++      policies::promote_double<false>,
++      policies::discrete_quantile<>,
++      policies::assert_undefined<> >::type;
++   static const char* function = "boost::math::wright_omega<%1%>(%1%)";
++
++   const result_type z = static_cast<result_type>(x);
++   if ((boost::math::isnan)(z))
++   {
++      return policies::raise_domain_error<result_type>(function, "The argument must be a number, got %1%", z, pol);
++   }
++   if ((boost::math::isinf)(z))
++   {
++      return z > 0 ? z : result_type(0);
++   }
++
++   return policies::checked_narrowing_cast<result_type, forwarding_policy>(
++      detail::wright_omega_imp(static_cast<value_type>(z), forwarding_policy()), function);
++}
++
++BOOST_MATH_EXPORT template <class T>
++inline tools::promote_args_t<T> wright_omega(T x)
++{
++   return wright_omega(x, policies::policy<>());
++}
++
++}} // namespaces
++
++#endif // BOOST_MATH_SF_WRIGHT_OMEGA_HPP
+diff --git a/test/test_wright_omega.cpp b/test/test_wright_omega.cpp
+new file mode 100644
+index 000000000..14a976072
+--- /dev/null
++++ b/test/test_wright_omega.cpp
+@@ -0,0 +1,88 @@
++//  Copyright Salvatore Pennacchio 2027.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++#include "math_unit_test.hpp"
++#include <boost/math/special_functions/wright_omega.hpp>
++#include <boost/math/tools/big_constant.hpp>
++#include <boost/multiprecision/cpp_bin_float.hpp>
++#include <limits>
++#if __has_include(<stdfloat>)
++#include <stdfloat>
++#endif
++
++template <class Real>
++void test_values(int ulp, int ulp_below_one)
++{
++   struct point { Real x; Real omega; };
++   static const point data[] = {
++      { static_cast<Real>(-700.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 9.859676543759770856705372947849465105115600181400941711e-305) },
++      { static_cast<Real>(-50.5), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 1.169845917706196468585025664507071477753295010615797621e-22) },
++      { static_cast<Real>(-10.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 4.539786874921542957014804256719953235574858082906198410e-5) },
++      { static_cast<Real>(-2.5), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.07607221340790255567834409632864813480901076053036687830) },
++      { static_cast<Real>(-1.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.2784645427610737951093587390229801554394774886197457655) },
++      { static_cast<Real>(-0.25), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.4812884663975864439659279037583522085873685019592840149) },
++      { static_cast<Real>(0.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.5671432904097838729999686622103555497538157871865125081) },
++      { static_cast<Real>(0.5), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.7662486081617502588774686445312600637082523073221626762) },
++      { static_cast<Real>(0.999755859375), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 0.9998779334128660885303959586472438302701509176844908326) },
++      { static_cast<Real>(1.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 1.000000000000000000000000000000000000000000000000000000) },
++      { static_cast<Real>(1.000244140625), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 1.000122074037714506080467518217885371853434372130261606) },
++      { static_cast<Real>(1.5), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 1.264959720125500541968367186715323910965765938410071077) },
++      { static_cast<Real>(2.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 1.557145598997611416858672000000663180283737870626520315) },
++      { static_cast<Real>(3.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 2.207940031569322998581604122114577938134077806829902117) },
++      { static_cast<Real>(5.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 3.693441358960649804323739345700168220835593765197200793) },
++      { static_cast<Real>(10.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 7.929420095019697348561728266172117706825620038844504048) },
++      { static_cast<Real>(33.25), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 29.85369149948328749855795493249993624366476940410688302) },
++      { static_cast<Real>(100.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 95.44148664557583184017203524618067495378314460641732953) },
++      { static_cast<Real>(708.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 701.4468548626108836039430778915064027985506122817948833) },
++      { static_cast<Real>(710.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 703.4440117119545643178311549636031761146940115653299114) },
++      { static_cast<Real>(1000.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 993.0991694723891043882391958872488573826503185237164187) },
++      { static_cast<Real>(100000.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 99988.48718966976082275499735578450509491494779468056470) },
++      { static_cast<Real>(1000000.0), BOOST_MATH_BIG_CONSTANT(Real, std::numeric_limits<Real>::digits, 999986.1845032576279031220957988452354950909179407770933) }
++   };
++   for (const point& p : data)
++   {
++      CHECK_ULP_CLOSE(p.omega, boost::math::wright_omega(p.x), p.x > 1 ? ulp : ulp_below_one);
++   }
++}
++
++template <class Real>
++void test_special()
++{
++   using boost::math::wright_omega;
++   const Real inf = std::numeric_limits<Real>::infinity();
++   CHECK_EQUAL(wright_omega(Real(1)), Real(1));
++   CHECK_EQUAL(wright_omega(inf), inf);
++   CHECK_EQUAL(wright_omega(Real(-inf)), Real(0));
++   CHECK_EQUAL(wright_omega(-(std::numeric_limits<Real>::max)()), Real(0));
++   const Real big = (std::numeric_limits<Real>::max)();
++   CHECK_ULP_CLOSE(big, wright_omega(big), 1);
++   using nothrow = boost::math::policies::policy<boost::math::policies::domain_error<boost::math::policies::ignore_error>>;
++   CHECK_NAN(wright_omega(std::numeric_limits<Real>::quiet_NaN(), nothrow()));
++}
++
++int main()
++{
++   test_values<float>(2, 2);
++   test_values<double>(3, 3);
++   test_values<long double>(4, 4);
++   test_values<boost::multiprecision::cpp_bin_float_50>(4, 1000);
++
++   test_special<float>();
++   test_special<double>();
++   test_special<long double>();
++
++#ifdef __STDCPP_FLOAT32_T__
++   test_values<std::float32_t>(2, 2);
++   test_special<std::float32_t>();
++#endif
++#ifdef __STDCPP_FLOAT64_T__
++   test_values<std::float64_t>(3, 3);
++   test_special<std::float64_t>();
++#endif
++
++   CHECK_ULP_CLOSE(1.0, boost::math::wright_omega(1), 0);
++
++   return boost::math::test::report_errors();
++}
