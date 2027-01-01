@@ -102,6 +102,33 @@ Relative errors; all rows are in `modified_clenshaw_log.csv`.
 - The terms that matter reach about $N = x^2/2$: with fewer, the sum is far below the range of `double`.
 - The error grows with $x$ because $\ln \psi_0 \approx -x^2/2$ is itself a rounded `double`.
 
+## Prepared for Boost.Math
+
+The scaled recurrence written as a Boost.Math contribution is in [clenshaw.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/clenshaw.patch), made against `develop` at commit `82eda2293`. It has not been proposed to Boost.
+
+It adds `boost::math::tools::clenshaw_recurrence` and `clenshaw_recurrence_log`, a test, a compile test, the lines in `test/Jamfile.v2`, a QuickBook page and a release note. Apply it from the root of a Boost.Math clone with `git apply clenshaw.patch`.
+
+GCC 13.3 on Kaggle, with Boost 1.89 for the other libraries, builds and runs both tests with no errors and no warnings in the new files in `c++17`, `gnu++17`, `c++20`, `c++23` and `gnu++23`. clang (`zig c++`) on Windows with `c++17` also runs the test with no errors.
+
+**It does not handle minimal solutions.** It does not contain `modified_clenshaw_minimal`. With the Bessel functions J_k(x), starting values J_0 and J_1, and c_k = 1/(k+1), the relative error in `double` is:
+
+| x | n = 10 | n = 30 | n = 60 |
+|---:|---:|---:|---:|
+| 0.5 | 3.3e-07 | 4.2e+30 | 2.9e+97 |
+| 2 | 5.4e-12 | 4.8e+13 | 3.0e+62 |
+| 10 | 4.5e-16 | 1.3e-06 | 4.2e+21 |
+| 40 | 3.8e-17 | 1.6e-16 | 4.4e-12 |
+
+No error is raised. The program is [bessel_limit.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/bessel_limit.cpp).
+
+The two plots are made by [ulp.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/ulp.cpp) with `ulps_plot.hpp` of Boost.Math: a Legendre sum of 61 terms at 20,000 points from -0.99 to 0.99, against the forward sum in `cpp_bin_float_100`. The vertical axis is the error in ulp.
+
+![ULP plot of the Legendre sum in double](assets/modified_clenshaw/clenshaw_legendre_double.svg)
+
+![ULP plot of the Legendre sum in float](assets/modified_clenshaw/clenshaw_legendre_float.svg)
+
+Not tried: a build with `b2`, the build of the documentation, MSVC, and other platforms.
+
 ## Details & Limits
 
 - **Scope:** Standalone header-only C++17 (`scripts/modified_clenshaw/modified_clenshaw.hpp`, Boost Software License 1.0) templated over real, complex, and multiprecision types with $O(1)$ auxiliary memory.

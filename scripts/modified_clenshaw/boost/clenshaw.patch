@@ -1,0 +1,551 @@
+diff --git a/doc/math.qbk b/doc/math.qbk
+index d5918f297..4025f51a2 100644
+--- a/doc/math.qbk
++++ b/doc/math.qbk
+@@ -830,6 +830,7 @@ and as a CD ISBN 0-9504833-2-X  978-0-9504833-2-0, Classification 519.2-dc22.
+ [include internals/luroth_expansion.qbk]
+ [include internals/engel_expansion.qbk]
+ [include internals/recurrence.qbk]
++[include internals/clenshaw.qbk]
+ [include internals/cohen_acceleration.qbk]
+ [/include internals/rational.qbk] [/moved to tools]
+ [include internals/tuple.qbk]
+diff --git a/doc/overview/roadmap.qbk b/doc/overview/roadmap.qbk
+index 153eb57cb..17c882314 100644
+--- a/doc/overview/roadmap.qbk
++++ b/doc/overview/roadmap.qbk
+@@ -26,6 +26,7 @@ as the policy asks (it used to return a real value whatever the policy), and the
+ for the old geometric results).
+ * [*Breaking change:] `boost/math/tools/signal_statistics.hpp`, deprecated since 2019, is removed: use `boost/math/statistics/signal_statistics.hpp`.
+ `absolute_gini_coefficient` no longer accepts complex data.
++* Add `tools::clenshaw_recurrence` and `tools::clenshaw_recurrence_log`: Clenshaw's recurrence for a sum over any three term recurrence, without overflow or underflow of the intermediate values, see [@https://github.com/boostorg/math/issues/303 303].
+ * Add `padua_points`, `padua_lebesgue_weights` and `padua_interpolant`: the four families of Padua points on a rectangle with their cubature weights for the Chebyshev and the Lebesgue measures, and the interpolant of total degree n with its `integrate()`, see [@https://github.com/boostorg/math/issues/1713 1713].
+ 
+ [h4 Math-4.2.1 (Boost-1.86)]
+diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
+index 837f15238..10be21974 100644
+--- a/test/Jamfile.v2
++++ b/test/Jamfile.v2
+@@ -574,6 +574,7 @@ test-suite special_fun :
+    [ run test_lambert_w_derivative.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION  $(float128_type_gcc)  ]
+ 
+    [ run test_legendre.cpp test_instances//test_instances pch_light /boost/test//boost_unit_test_framework : : : $(float128_type)  ]
++   [ run test_clenshaw.cpp : : : [ requires cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_auto_declarations cxx11_decltype ] ]
+    [ run test_chebyshev.cpp  : : : [ requires cxx11_inline_namespaces cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for cxx11_constexpr ] $(float128_type)  ]
+    [ run test_chebyshev_transform.cpp : : : <define>TEST1 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_1 ]
+    [ run test_chebyshev_transform.cpp : : : <define>TEST2 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_2 ]
+@@ -1808,6 +1809,7 @@ test-suite concepts :
+    [ compile  compile_test/test_tools_toms748_inc.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_agm_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_assert_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
++   [ compile  compile_test/test_tools_clenshaw_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_atomic_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_big_constant_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_centered_continued_fraction_incl.cpp   : [ requires cxx17_if_constexpr cxx17_std_apply ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+@@ -1950,6 +1952,7 @@ alias no_eh_tests :
+    test_tools_toms748_inc
+    test_tools_agm_incl
+    test_tools_assert_incl
++   test_tools_clenshaw_incl
+    test_tools_atomic_incl
+    test_tools_big_constant_incl
+    #test_tools_centered_continued_fraction_incl
+diff --git a/doc/internals/clenshaw.qbk b/doc/internals/clenshaw.qbk
+new file mode 100644
+index 000000000..bb8ba0a85
+--- /dev/null
++++ b/doc/internals/clenshaw.qbk
+@@ -0,0 +1,56 @@
++[/
++Copyright Salvatore Pennacchio 2027.
++Distributed under the Boost Software License, Version 1.0.
++(See accompanying file LICENSE_1_0.txt or copy at
++http://www.boost.org/LICENSE_1_0.txt).
++]
++
++[section:clenshaw Clenshaw's recurrence for any three term recurrence]
++
++[h4 Synopsis]
++
++``
++#include <boost/math/tools/clenshaw.hpp>
++``
++
++   namespace boost { namespace math { namespace tools {
++
++   template <class Container, class Recurrence, class T>
++   T clenshaw_recurrence(const Container& c, Recurrence recurrence, const T& p0, const T& p1);
++
++   template <class Container, class Recurrence, class T, class ``__Policy``>
++   T clenshaw_recurrence(const Container& c, Recurrence recurrence, const T& p0, const T& p1, const ``__Policy``&);
++
++   template <class Container, class Recurrence, class T>
++   T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, int sign0 = 1, int sign1 = 1);
++
++   template <class Container, class Recurrence, class T, class ``__Policy``>
++   T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, int sign0, int sign1, const ``__Policy``&);
++
++   }}} // namespaces
++
++[h4 Description]
++
++Computes the sum of /c[k] p[sub k]/ for /k/ from 0 to `c.size() - 1`, where the /p[sub k]/ satisfy
++
++/p[sub k+1] = alpha[sub k] p[sub k] + beta[sub k] p[sub k-1]/
++
++`recurrence(k)` returns the pair or tuple /(alpha[sub k], beta[sub k])/ for /k >= 1/, and `p0`, `p1` are the two starting values.
++Legendre, Laguerre, Hermite and Chebyshev sums are all of this form.
++
++The intermediate values of Clenshaw's backward recurrence can be far outside the range of `T` while the sum is not.
++They are kept near one, and their common power of two is kept in an integer which is applied once to the result.
++`clenshaw_recurrence_log` is for starting values that are themselves outside the range of `T`, such as
++the Hermite functions at large argument: it takes the logarithms of their absolute values and their signs.
++
++A result too large for `T` raises an __overflow_error.
++
++[h4 Accuracy]
++
++The scaling is by powers of two, and the rounding error is that of Clenshaw's recurrence itself.
++
++[important This function is not suitable for a minimal solution of the recurrence, the one that decays while another solution grows,
++such as the Bessel functions /J[sub k](x)/ for /k > x/. The result can then be wrong by many orders of magnitude with no error raised:
++with /c[sub k] = 1\/(k+1)/, /x = 0.5/ and 61 terms the relative error in `double` is about 10[super 97].]
++
++[endsect] [/section:clenshaw]
+diff --git a/include/boost/math/tools/clenshaw.hpp b/include/boost/math/tools/clenshaw.hpp
+new file mode 100644
+index 000000000..17f659603
+--- /dev/null
++++ b/include/boost/math/tools/clenshaw.hpp
+@@ -0,0 +1,188 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++
++#ifndef BOOST_MATH_TOOLS_CLENSHAW_HPP
++#define BOOST_MATH_TOOLS_CLENSHAW_HPP
++
++#include <boost/math/tools/config.hpp>
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/policies/error_handling.hpp>
++#include <boost/math/special_functions/fpclassify.hpp>
++#include <boost/math/special_functions/trunc.hpp>
++
++#ifndef BOOST_MATH_BUILD_MODULE
++#include <cmath>
++#include <cstddef>
++#include <limits>
++#include <tuple>
++#include <utility>
++#endif
++
++//
++// Clenshaw's backward recurrence for S = sum_{k = 0}^{n} c[k] p_k, where p_(k+1) = alpha_k p_k + beta_k p_(k-1):
++//
++//    b_k = c[k] + alpha_k b_(k+1) + beta_(k+1) b_(k+2),   S = c[0] p_0 + b_1 p_1 + beta_1 b_2 p_0.
++//
++// The b_k can be far outside the range of T while S is not, for example when p_0 is tiny, so they are kept near one and
++// their common power of two in an integer, applied once to the final sum.
++//
++BOOST_MATH_NAMESPACE_BEGIN namespace tools { namespace detail {
++
++template <class T>
++struct clenshaw_state
++{
++   T b1, b2, c0, beta1;   // b_1, b_2 and c[0] divided by 2^exponent
++   long long exponent;
++};
++
++template <class T>
++inline long long clenshaw_exponent(const T& x)
++{
++   BOOST_MATH_STD_USING
++   int e = 0;
++   frexp(x, &e);
++   return e;
++}
++
++template <class T>
++inline T clenshaw_ldexp(const T& x, long long e)
++{
++   BOOST_MATH_STD_USING
++   const long long limit = (std::numeric_limits<int>::max)();
++   return ldexp(x, static_cast<int>(e > limit ? limit : (e < -limit ? -limit : e)));
++}
++
++template <class T, class Container, class Recurrence>
++clenshaw_state<T> clenshaw_backward(const Container& c, Recurrence& recurrence)
++{
++   BOOST_MATH_STD_USING
++   T b1(0), b2(0), beta_next(0);
++   long long exponent = 0;
++
++   const auto shift_state = [&](long long e)
++   {
++      b1 = clenshaw_ldexp(b1, -e);
++      b2 = clenshaw_ldexp(b2, -e);
++      exponent += e;
++   };
++   // x / 2^exponent: a coefficient much larger than the state raises the exponent first
++   const auto scaled = [&](const T& x) -> T
++   {
++      if (!(BOOST_MATH_NAMESPACE::isfinite)(x) || (x == 0))
++         return x;
++      const long long e = clenshaw_exponent(x);
++      if ((b1 == 0) && (b2 == 0))
++         exponent = e;
++      else if (e - exponent > 16)
++         shift_state(e - exponent);
++      return clenshaw_ldexp(x, -exponent);
++   };
++
++   for (std::size_t k = c.size() - 1; k >= 1; --k)
++   {
++      using std::get;
++      const auto r = recurrence(static_cast<int>(k));
++      const T alpha = static_cast<T>(get<0>(r));
++      const T ck = scaled(static_cast<T>(c[k]));
++      const T b0 = ck + alpha * b1 + beta_next * b2;
++      beta_next = static_cast<T>(get<1>(r));
++      b2 = b1;
++      b1 = b0;
++      const T m1 = fabs(b1), m2 = fabs(b2);
++      const T m = m1 > m2 ? m1 : m2;
++      if ((BOOST_MATH_NAMESPACE::isfinite)(m) && (m != 0) && ((m > 65536) || (m * 65536 < 1)))
++         shift_state(clenshaw_exponent(m));
++   }
++   const T c0 = scaled(static_cast<T>(c[0]));
++   return { b1, b2, c0, beta_next, exponent };
++}
++
++} // namespace detail
++
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T, class Policy>
++T clenshaw_recurrence(const Container& c, Recurrence recurrence, const T& p0, const T& p1, const Policy& pol)
++{
++   BOOST_MATH_STD_USING
++   static const char* function = "boost::math::tools::clenshaw_recurrence<%1%>";
++   if (c.size() == 0)
++      return T(0);
++   const detail::clenshaw_state<T> s = detail::clenshaw_backward<T>(c, recurrence);
++   // the starting values are brought near one too, so that no product overflows before the exponent is applied
++   const T a0 = fabs(p0), a1 = fabs(p1);
++   const T m = a0 > a1 ? a0 : a1;
++   const long long e = ((BOOST_MATH_NAMESPACE::isfinite)(m) && (m != 0)) ? detail::clenshaw_exponent(m) : 0;
++   const T q0 = detail::clenshaw_ldexp(p0, -e), q1 = detail::clenshaw_ldexp(p1, -e);
++   const T sum = s.c0 * q0 + s.b1 * q1 + s.beta1 * s.b2 * q0;
++   const T result = detail::clenshaw_ldexp(sum, s.exponent + e);
++   if ((BOOST_MATH_NAMESPACE::isinf)(result) && (BOOST_MATH_NAMESPACE::isfinite)(sum))
++      return (sum < 0 ? -1 : 1) * policies::raise_overflow_error<T>(function, nullptr, pol);
++   return result;
++}
++
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T>
++inline T clenshaw_recurrence(const Container& c, Recurrence recurrence, const T& p0, const T& p1)
++{
++   return clenshaw_recurrence(c, recurrence, p0, p1, policies::policy<>());
++}
++
++// The same sum from p_0 = sign0 * exp(log_p0) and p_1 = sign1 * exp(log_p1), for starting values outside the range of T.
++// log_p1 is -infinity when p_1 = 0.
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T, class Policy>
++T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, int sign0, int sign1, const Policy& pol)
++{
++   BOOST_MATH_STD_USING
++   static const char* function = "boost::math::tools::clenshaw_recurrence_log<%1%>";
++   if (c.size() == 0)
++      return T(0);
++   T u, v(0);
++   long long exponent = 0;
++   if (c.size() == 1)
++   {
++      u = static_cast<T>(c[0]);
++   }
++   else
++   {
++      const detail::clenshaw_state<T> s = detail::clenshaw_backward<T>(c, recurrence);
++      u = s.c0 + s.beta1 * s.b2;
++      v = s.b1;
++      exponent = s.exponent;
++   }
++   const T top = log_p0 > log_p1 ? log_p0 : log_p1;
++   if ((BOOST_MATH_NAMESPACE::isinf)(top) && (top < 0))
++      return T(0);
++   const T inner = sign0 * u * exp(log_p0 - top) + sign1 * v * exp(log_p1 - top);
++   if ((inner == 0) || !(BOOST_MATH_NAMESPACE::isfinite)(inner))
++      return inner;
++   // inner * 2^exponent * exp(top): the two large logarithms are added before the exponential
++   const T ln_two = constants::ln_two<T>();
++   const T t = top + static_cast<T>(exponent) * ln_two;
++   const T j = floor(t / ln_two);
++   if (j > static_cast<T>((std::numeric_limits<int>::max)() / 2))
++      return (inner < 0 ? -1 : 1) * policies::raise_overflow_error<T>(function, nullptr, pol);
++   if (j < -static_cast<T>((std::numeric_limits<int>::max)() / 2))
++      return T(0);
++   const T mantissa = inner * exp(t - j * ln_two);
++   const T result = detail::clenshaw_ldexp(mantissa, static_cast<long long>(lltrunc(j)));
++   if ((BOOST_MATH_NAMESPACE::isinf)(result))
++      return (inner < 0 ? -1 : 1) * policies::raise_overflow_error<T>(function, nullptr, pol);
++   return result;
++}
++
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T, class Policy>
++inline T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, const Policy& pol)
++{
++   return clenshaw_recurrence_log(c, recurrence, log_p0, log_p1, 1, 1, pol);
++}
++
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T>
++inline T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, int sign0 = 1, int sign1 = 1)
++{
++   return clenshaw_recurrence_log(c, recurrence, log_p0, log_p1, sign0, sign1, policies::policy<>());
++}
++
++} // namespace tools
++BOOST_MATH_NAMESPACE_END
++
++#endif
+diff --git a/test/compile_test/test_tools_clenshaw_incl.cpp b/test/compile_test/test_tools_clenshaw_incl.cpp
+new file mode 100644
+index 000000000..d4c8fec97
+--- /dev/null
++++ b/test/compile_test/test_tools_clenshaw_incl.cpp
+@@ -0,0 +1,43 @@
++//  Copyright Salvatore Pennacchio 2027.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++// Basic sanity check that header
++// #includes all the files that it needs to.
++//
++#include <boost/math/tools/clenshaw.hpp>
++//
++// Note this header includes no other headers, this is
++// important if this test is to be meaningful:
++//
++#include "test_compile_result.hpp"
++
++template <class T>
++struct chebyshev_coefficients
++{
++   std::pair<T, T> operator()(int) const { return std::pair<T, T>(T(1), T(-1)); }
++};
++
++template <class T>
++struct two_terms
++{
++   std::size_t size() const { return 2; }
++   T operator[](std::size_t) const { return T(1); }
++};
++
++template <class T>
++void instantiate(const T& x)
++{
++   check_result<T>(boost::math::tools::clenshaw_recurrence(two_terms<T>(), chebyshev_coefficients<T>(), x, x));
++   check_result<T>(boost::math::tools::clenshaw_recurrence_log(two_terms<T>(), chebyshev_coefficients<T>(), x, x));
++}
++
++void compile_and_link_test()
++{
++   instantiate<float>(f);
++   instantiate<double>(d);
++#ifndef BOOST_MATH_NO_LONG_DOUBLE_MATH_FUNCTIONS
++   instantiate<long double>(l);
++#endif
++}
+diff --git a/test/test_clenshaw.cpp b/test/test_clenshaw.cpp
+new file mode 100644
+index 000000000..fde32b02a
+--- /dev/null
++++ b/test/test_clenshaw.cpp
+@@ -0,0 +1,188 @@
++//  Copyright Salvatore Pennacchio 2026.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++// The references are the sums computed with the forward recurrence in a type with more digits and a much larger range.
++
++#include "math_unit_test.hpp"
++#include <boost/math/tools/clenshaw.hpp>
++#include <boost/multiprecision/cpp_bin_float.hpp>
++#include <cmath>
++#include <limits>
++#include <stdexcept>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++using boost::math::tools::clenshaw_recurrence;
++using boost::math::tools::clenshaw_recurrence_log;
++using boost::multiprecision::cpp_bin_float_50;
++using boost::multiprecision::cpp_bin_float_100;
++
++template <class T> struct chebyshev_t
++{
++   T x;
++   std::pair<T, T> operator()(int) const { return std::pair<T, T>(T(2) * x, T(-1)); }
++};
++template <class T> struct legendre_t
++{
++   T x;
++   std::pair<T, T> operator()(int k) const { return std::pair<T, T>(T(2 * k + 1) * x / T(k + 1), T(-k) / T(k + 1)); }
++};
++template <class T> struct laguerre_t
++{
++   T x;
++   std::tuple<T, T> operator()(int k) const { return std::tuple<T, T>((T(2 * k + 1) - x) / T(k + 1), T(-k) / T(k + 1)); }
++};
++template <class T> struct hermite_t
++{
++   T x;
++   std::pair<T, T> operator()(int k) const { return std::pair<T, T>(T(2) * x, T(-2 * k)); }
++};
++// The Hermite functions psi_k(x) = H_k(x) exp(-x^2 / 2) / sqrt(2^k k! sqrt(pi)), which stay bounded
++template <class T> struct hermite_function_t
++{
++   T x;
++   std::pair<T, T> operator()(int k) const
++   {
++      using std::sqrt;
++      return std::pair<T, T>(x * sqrt(T(2) / T(k + 1)), -sqrt(T(k) / T(k + 1)));
++   }
++};
++
++template <class R, class T, class Recurrence>
++R forward_sum(const std::vector<T>& c, Recurrence recurrence, R p0, R p1)
++{
++   using std::get;
++   R sum = static_cast<R>(c[0]) * p0;
++   for (std::size_t k = 1; k < c.size(); ++k)
++   {
++      sum += static_cast<R>(c[k]) * p1;
++      const auto r = recurrence(static_cast<int>(k));
++      const R next = get<0>(r) * p1 + get<1>(r) * p0;
++      p0 = p1;
++      p1 = next;
++   }
++   return sum;
++}
++
++template <class T>
++std::vector<T> inverse_coefficients(int n)
++{
++   std::vector<T> c;
++   for (int k = 0; k <= n; ++k)
++      c.push_back(T(1) / T(k + 1));
++   return c;
++}
++
++template <class T, class R>
++void test_families(int ulps)
++{
++   const std::vector<T> c = inverse_coefficients<T>(60);
++   const T x = T(3) / 10, y = T(9) / 4, z = T(7) / 2;
++   const T legendre = static_cast<T>(forward_sum<R>(c, legendre_t<R>{R(x)}, R(1), R(x)));
++   CHECK_ULP_CLOSE(legendre, clenshaw_recurrence(c, legendre_t<T>{x}, T(1), x), ulps);
++   const T laguerre = static_cast<T>(forward_sum<R>(c, laguerre_t<R>{R(y)}, R(1), R(1) - R(y)));
++   CHECK_ULP_CLOSE(laguerre, clenshaw_recurrence(c, laguerre_t<T>{y}, T(1), T(1) - y), ulps);
++   // H_60(3.5) is of order 1e50, above the range of float
++   const std::vector<T> short_c = inverse_coefficients<T>(30);
++   const T hermite = static_cast<T>(forward_sum<R>(short_c, hermite_t<R>{R(z)}, R(1), R(2) * R(z)));
++   CHECK_ULP_CLOSE(hermite, clenshaw_recurrence(short_c, hermite_t<T>{z}, T(1), T(2) * z), ulps);
++}
++
++template <class T, class R>
++void test_extreme_coefficients(int ulps)
++{
++   using std::ldexp;
++   // a tiny last coefficient followed, downwards, by a much larger one
++   std::vector<T> c(91, T(0));
++   c[90] = ldexp(T(1), std::numeric_limits<T>::min_exponent + 2);
++   c[40] = ldexp(T(1), std::numeric_limits<T>::max_exponent / 8);
++   const T expected = static_cast<T>(forward_sum<R>(c, chebyshev_t<R>{R(3)}, R(1), R(3)));
++   CHECK_ULP_CLOSE(expected, clenshaw_recurrence(c, chebyshev_t<T>{T(3)}, T(1), T(3)), ulps);
++}
++
++// p_0 = exp(-x^2 / 2) / pi^(1/4), with or without underflow in T
++template <class T, class R>
++void test_hermite_functions(int x, int n)
++{
++   using std::exp; using std::log; using std::sqrt;
++   const std::vector<T> c = inverse_coefficients<T>(n);
++   const R rx = x;
++   const R p0 = exp(-rx * rx / 2) / sqrt(sqrt(boost::math::constants::pi<R>()));
++   const T expected = static_cast<T>(forward_sum<R>(c, hermite_function_t<R>{rx}, p0, sqrt(R(2)) * rx * p0));
++   const T tx = x;
++   const T log_p0 = -tx * tx / 2 - log(boost::math::constants::pi<T>()) / 4;
++   const T log_p1 = log_p0 + log(sqrt(T(2)) * tx);
++   // log(p_0) is itself rounded, so the error grows with x^2
++   const T tol = std::numeric_limits<T>::epsilon() * (4 * x * x + 200);
++   CHECK_MOLLIFIED_CLOSE(expected, clenshaw_recurrence_log(c, hermite_function_t<T>{tx}, log_p0, log_p1), tol);
++}
++
++// The b_k overflow here while the sum does not
++void test_large_intermediate_values()
++{
++   std::vector<double> c;
++   for (int k = 0; k <= 800; ++k)
++      c.push_back(1e20 / (k + 1));
++   const cpp_bin_float_50 x = 37;
++   const cpp_bin_float_50 p0 = exp(-x * x / 2) / sqrt(sqrt(boost::math::constants::pi<cpp_bin_float_50>()));
++   const double expected = static_cast<double>(forward_sum<cpp_bin_float_50>(c, hermite_function_t<cpp_bin_float_50>{x}, p0, sqrt(cpp_bin_float_50(2)) * x * p0));
++   const double q0 = std::exp(-37.0 * 37.0 / 2) / std::sqrt(std::sqrt(boost::math::constants::pi<double>()));
++   const double computed = clenshaw_recurrence(c, hermite_function_t<double>{37.0}, q0, std::sqrt(2.0) * 37.0 * q0);
++   CHECK_MOLLIFIED_CLOSE(expected, computed, 1e-12);
++}
++
++template <class T>
++void test_edges()
++{
++   using std::exp; using std::log;
++   const chebyshev_t<T> r{T(3)};
++   const std::vector<T> empty, one(1, T(5)), two{T(5), T(2)};
++   CHECK_EQUAL(T(0), clenshaw_recurrence(empty, r, T(1), T(3)));
++   CHECK_EQUAL(T(5), clenshaw_recurrence(one, r, T(1), T(3)));
++   CHECK_EQUAL(T(11), clenshaw_recurrence(two, r, T(1), T(3)));
++   CHECK_ULP_CLOSE(T(11), clenshaw_recurrence_log(two, r, T(0), T(log(T(3)))), 8);
++   // p_1 < 0 and p_1 = 0
++   CHECK_ULP_CLOSE(T(-1), clenshaw_recurrence_log(two, r, T(0), T(log(T(3))), 1, -1), 8);
++   CHECK_ULP_CLOSE(T(5), clenshaw_recurrence_log(two, r, T(0), -std::numeric_limits<T>::infinity()), 1);
++
++   // T_n(3) is above 2^(2.5 n - 1), so this index overflows every type
++   const int n = std::numeric_limits<T>::max_exponent / 2;
++   std::vector<T> big(n + 1, T(0));
++   big[n] = 1;
++   CHECK_THROW(clenshaw_recurrence(big, r, T(1), T(3)), std::overflow_error);
++   CHECK_THROW(clenshaw_recurrence_log(big, r, T(0), T(log(T(3)))), std::overflow_error);
++   using namespace boost::math::policies;
++   const auto quiet = make_policy(overflow_error<ignore_error>());
++   CHECK_EQUAL(std::numeric_limits<T>::infinity(), clenshaw_recurrence(big, r, T(1), T(3), quiet));
++   CHECK_EQUAL(std::numeric_limits<T>::infinity(), clenshaw_recurrence_log(big, r, T(0), T(log(T(3))), quiet));
++}
++
++int main()
++{
++   test_families<float, cpp_bin_float_50>(100);
++   test_families<double, cpp_bin_float_50>(100);
++   test_families<long double, cpp_bin_float_50>(100);
++   test_families<cpp_bin_float_50, cpp_bin_float_100>(1000);
++
++   test_extreme_coefficients<float, cpp_bin_float_50>(400);
++   test_extreme_coefficients<double, cpp_bin_float_50>(400);
++   test_extreme_coefficients<long double, cpp_bin_float_100>(400);
++
++   test_hermite_functions<float, cpp_bin_float_50>(15, 300);
++   test_hermite_functions<double, cpp_bin_float_50>(10, 800);
++   test_hermite_functions<double, cpp_bin_float_50>(40, 1200);
++   test_hermite_functions<double, cpp_bin_float_50>(100, 6000);
++   test_hermite_functions<long double, cpp_bin_float_50>(40, 1200);
++   test_hermite_functions<cpp_bin_float_50, cpp_bin_float_100>(40, 1200);
++
++   test_large_intermediate_values();
++
++   test_edges<float>();
++   test_edges<double>();
++   test_edges<long double>();
++
++   return boost::math::test::report_errors();
++}
