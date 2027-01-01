@@ -1,0 +1,228 @@
+Runs on Kaggle, GCC 13.3, Intel Xeon at 2.20 GHz, Multiprecision 0ced0a0. Four runs; machine code counts are in the first, the table of Step 5 is from the last.
+
+===== g++ -std=c++17
+library_number           16.15 ns
+library_backend          15.95 ns
+no_checks                1.46 ns
+checks_std               1.46 ns
+checks_lib_fpclassify    13.69 ns
+checks_lib_fabs          2.25 ns
+checks_lib_fma           1.47 ns
+checks_lib_all           13.72 ns
+add_library_number       15.98 ns
+add_no_checks            1.46 ns
+
+  v_add_no_checks              36 instructions, 0 fma, 2 wide moves, calls {}
+  v_no_checks                  30 instructions, 2 fma, 1 wide moves, calls {}
+  v_checks_lib_all             74 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_std                 22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fma             22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fabs            36 instructions, 2 fma, 0 wide moves, calls {}
+  v_library_backend           290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_library_number            290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_checks_lib_fpclassify      69 instructions, 2 fma, 0 wide moves, calls {}
+  v_add_library_number        267 instructions, 0 fma, 2 wide moves, calls {}
+===== g++ -std=c++20
+library_number           16.07 ns
+library_backend          16.17 ns
+no_checks                1.45 ns
+checks_std               1.45 ns
+checks_lib_fpclassify    13.42 ns
+checks_lib_fabs          2.27 ns
+checks_lib_fma           1.45 ns
+checks_lib_all           13.82 ns
+add_library_number       18.02 ns
+add_no_checks            1.45 ns
+
+  v_add_no_checks              36 instructions, 0 fma, 2 wide moves, calls {}
+  v_no_checks                  30 instructions, 2 fma, 1 wide moves, calls {}
+  v_checks_lib_all             74 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fma             22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_std                 22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fabs            36 instructions, 2 fma, 0 wide moves, calls {}
+  v_library_backend           290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_library_number            290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_checks_lib_fpclassify      69 instructions, 2 fma, 0 wide moves, calls {}
+  v_add_library_number        267 instructions, 0 fma, 2 wide moves, calls {}
+===== g++ -std=c++17 -fno-tree-slp-vectorize
+library_number           17.83 ns
+library_backend          17.83 ns
+no_checks                1.45 ns
+checks_std               1.67 ns
+checks_lib_fpclassify    14.33 ns
+checks_lib_fabs          2.90 ns
+checks_lib_fma           1.46 ns
+checks_lib_all           13.81 ns
+add_library_number       17.66 ns
+add_no_checks            1.45 ns
+
+  v_add_no_checks              36 instructions, 0 fma, 2 wide moves, calls {}
+  v_no_checks                  30 instructions, 2 fma, 1 wide moves, calls {}
+  v_checks_lib_all             74 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_std                 22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fma             22 instructions, 2 fma, 0 wide moves, calls {}
+  v_checks_lib_fabs            36 instructions, 2 fma, 0 wide moves, calls {}
+  v_library_backend           290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_library_number            290 instructions, 6 fma, 0 wide moves, calls {'<ldexp@plt>': 4}
+  v_checks_lib_fpclassify      69 instructions, 2 fma, 0 wide moves, calls {}
+  v_add_library_number        267 instructions, 0 fma, 2 wide moves, calls {}
+
+===== as merged, random signs
+library_number           16.79 ns
+library_backend          16.37 ns
+no_checks                1.71 ns
+checks_std               1.51 ns
+checks_lib_fpclassify    14.12 ns
+checks_lib_fabs          2.35 ns
+checks_lib_fma           1.51 ns
+checks_lib_all           13.98 ns
+add_library_number       16.42 ns
+add_no_checks            1.70 ns
+
+===== as merged, all positive
+library_number           9.88 ns
+library_backend          9.85 ns
+no_checks                1.69 ns
+checks_std               1.51 ns
+checks_lib_fpclassify    6.93 ns
+checks_lib_fabs          3.00 ns
+checks_lib_fma           1.74 ns
+checks_lib_all           7.42 ns
+add_library_number       10.57 ns
+add_no_checks            1.69 ns
+
+===== patched is_normal_limb, random signs
+library_number           16.88 ns
+library_backend          16.81 ns
+no_checks                1.69 ns
+checks_std               1.51 ns
+checks_lib_fpclassify    15.11 ns
+checks_lib_fabs          3.02 ns
+checks_lib_fma           1.74 ns
+checks_lib_all           14.81 ns
+add_library_number       19.00 ns
+add_no_checks            1.69 ns
+
+===== std::isnormal in is_normal_limb
+library_number           11.24 ns
+library_backend          8.73 ns
+add_library_number       10.27 ns
+
+===== std::isnormal and std::fabs
+library_number           3.53 ns
+library_backend          3.52 ns
+add_library_number       4.34 ns
+
+===== as merged, random signs
+library_number           17.96 ns
+library_backend          16.48 ns
+no_checks                1.51 ns
+checks_std               1.50 ns
+checks_lib_fpclassify    14.30 ns
+checks_lib_fabs          3.02 ns
+checks_lib_fma           1.70 ns
+checks_lib_all           14.31 ns
+add_library_number       16.50 ns
+pair_add                 19.28 ns
+pair_sub                 17.52 ns
+pair_mul                 21.96 ns
+pair_div                 23.72 ns
+add_no_checks            1.50 ns
+===== as merged, all positive
+library_number           9.48 ns
+library_backend          12.57 ns
+no_checks                1.51 ns
+checks_std               1.69 ns
+checks_lib_fpclassify    6.98 ns
+checks_lib_fabs          2.36 ns
+checks_lib_fma           1.50 ns
+checks_lib_all           7.43 ns
+add_library_number       11.18 ns
+pair_add                 10.35 ns
+pair_sub                 7.92 ns
+pair_mul                 11.37 ns
+pair_div                 13.09 ns
+add_no_checks            1.50 ns
+===== std::isnormal
+library_number           11.78 ns
+library_backend          11.70 ns
+no_checks                1.50 ns
+checks_std               1.51 ns
+checks_lib_fpclassify    14.29 ns
+checks_lib_fabs          3.01 ns
+checks_lib_fma           1.51 ns
+checks_lib_all           14.43 ns
+add_library_number       10.83 ns
+pair_add                 19.83 ns
+pair_sub                 17.47 ns
+pair_mul                 23.04 ns
+pair_div                 23.77 ns
+add_no_checks            1.52 ns
+===== std::isnormal and std::fabs
+library_number           3.67 ns
+library_backend          3.72 ns
+no_checks                1.51 ns
+checks_std               1.51 ns
+checks_lib_fpclassify    14.37 ns
+checks_lib_fabs          3.05 ns
+checks_lib_fma           1.51 ns
+checks_lib_all           14.48 ns
+add_library_number       4.54 ns
+pair_add                 19.28 ns
+pair_sub                 17.95 ns
+pair_mul                 23.37 ns
+pair_div                 24.28 ns
+add_no_checks            1.51 ns
+===== std functions in the whole header
+library_number           3.75 ns
+library_backend          5.69 ns
+no_checks                1.52 ns
+checks_std               1.67 ns
+checks_lib_fpclassify    15.32 ns
+checks_lib_fabs          3.04 ns
+checks_lib_fma           1.51 ns
+checks_lib_all           14.73 ns
+add_library_number       4.38 ns
+pair_add                 8.07 ns
+pair_sub                 8.84 ns
+pair_mul                 10.71 ns
+pair_div                 11.84 ns
+add_no_checks            1.55 ns
+
+Same script, clang through zig on Windows (i5-8250U):
+
+===== as merged, random signs
+library_number           3.47 ns
+add_library_number       3.65 ns
+pair_add                 8.94 ns
+pair_sub                 9.23 ns
+pair_mul                 12.60 ns
+pair_div                 13.26 ns
+===== as merged, all positive
+library_number           3.50 ns
+add_library_number       3.68 ns
+pair_add                 9.01 ns
+pair_sub                 9.29 ns
+pair_mul                 12.98 ns
+pair_div                 13.22 ns
+===== std::isnormal
+library_number           3.49 ns
+add_library_number       3.65 ns
+pair_add                 8.92 ns
+pair_sub                 9.24 ns
+pair_mul                 14.03 ns
+pair_div                 13.25 ns
+===== std::isnormal and std::fabs
+library_number           3.26 ns
+add_library_number       3.30 ns
+pair_add                 8.95 ns
+pair_sub                 9.23 ns
+pair_mul                 12.25 ns
+pair_div                 13.22 ns
+===== std functions in the whole header
+library_number           3.25 ns
+add_library_number       3.30 ns
+pair_add                 8.68 ns
+pair_sub                 9.02 ns
+pair_mul                 11.80 ns
+pair_div                 13.30 ns

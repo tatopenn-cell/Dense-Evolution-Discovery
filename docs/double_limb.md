@@ -77,7 +77,30 @@ The same two programs with GCC 13.3 on Linux (a shared Intel Xeon at 2.20 GHz on
 | x · y | 2.71 | 1.83 |
 | x + y | 1.97 | 1.97 |
 
-**Inside the library the gain is much smaller than with clang:** the product is 1.4 times faster and the sum is about the same, against 3.7 and 2.3 times above. The formulas without checks stay several times faster. The cause was not examined. The errors differ a little from Step 2 because the standard library of GCC draws other points from the same seed.
+**Inside the library the gain is much smaller than with clang:** the product is 1.4 times faster and the sum is about the same, against 3.7 and 2.3 times above. The formulas without checks stay several times faster. The cause is in Step 5. The errors differ a little from Step 2 because the standard library of GCC draws other points from the same seed.
+
+## Step 5: why GCC gains so little
+
+The library classifies the arguments of its operations with its own `ccmath::fpclassify`, `fabs`, `isinf` and `isnan`. Some of these are chains of comparisons, one of them on the sign. The same measurement with copies of the header that differ only in these checks. Times are in ns; x and y are a pair and a `double`, X and Y are two pairs.
+
+| checks in the library | signs | x · y | x + y | X · Y | X + Y | X − Y | X / Y |
+|---|---|---:|---:|---:|---:|---:|---:|
+| as merged | random | 18.0 | 16.5 | 22.0 | 19.3 | 17.5 | 23.7 |
+| as merged | all positive | 9.5 | 11.2 | 11.4 | 10.3 | 7.9 | 13.1 |
+| `std::isnormal` | random | 11.8 | 10.8 | 23.0 | 19.8 | 17.5 | 23.8 |
+| and `std::fabs` in the short path | random | 3.7 | 4.5 | 23.4 | 19.3 | 17.9 | 24.3 |
+| standard functions in the whole header | random | 3.8 | 4.4 | 10.7 | 8.1 | 8.8 | 11.8 |
+| as merged, **clang** | random | 3.5 | 3.6 | 12.6 | 8.9 | 9.2 | 13.3 |
+
+**The argument checks are the cause, and they slow the pair-by-pair operations too.** With the standard functions in the whole header GCC takes about half the time for `+ - * /` between two pairs, and reaches the times of clang, which are the same with and without the change. With positive data the merged header is faster with GCC, which shows that branches on the sign cost time. The `fma` call costs nothing measurable. The pair-by-pair operations were not changed by pull request 805.
+
+The rows with the standard functions are a test on a local copy, **not a fix**: the library needs these checks during constant evaluation too, and `std::isnormal` is `constexpr` only from C++23. The results of the changed copies were not compared with those of the merged header.
+
+```bash
+python cause.py path/to/multiprecision
+```
+
+The script takes a clone at commit `0ced0a0` and prints all the rows from `cause.cpp`. The table is in `cause.csv`, and the output of both compilers, with the isolated checks and the machine code counts, in [`cause_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/cause_kaggle.txt).
 
 ## Limits
 

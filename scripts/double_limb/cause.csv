@@ -1,0 +1,11 @@
+compiler,case,add_library_number,library_number,pair_add,pair_sub,pair_mul,pair_div
+gcc,as merged; random signs,16.50,17.96,19.28,17.52,21.96,23.72
+gcc,as merged; all positive,11.18,9.48,10.35,7.92,11.37,13.09
+gcc,std::isnormal,10.83,11.78,19.83,17.47,23.04,23.77
+gcc,std::isnormal and std::fabs,4.54,3.67,19.28,17.95,23.37,24.28
+gcc,std functions in the whole header,4.38,3.75,8.07,8.84,10.71,11.84
+clang,as merged; random signs,3.65,3.47,8.94,9.23,12.60,13.26
+clang,as merged; all positive,3.68,3.50,9.01,9.29,12.98,13.22
+clang,std::isnormal,3.65,3.49,8.92,9.24,14.03,13.25
+clang,std::isnormal and std::fabs,3.30,3.26,8.95,9.23,12.25,13.22
+clang,std functions in the whole header,3.30,3.25,8.68,9.02,11.80,13.30
