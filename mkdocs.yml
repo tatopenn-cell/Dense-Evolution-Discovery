@@ -75,6 +75,7 @@ nav:
           - "The Mittag-Leffler and Fox H functions on a Mellin-Barnes contour": mittag_leffler_mellin.md
           - "A table for Mellin-Barnes integrals, when only z changes": mellin_table.md
           - "Modified Clenshaw recurrence for 3-term special functions": modified_clenshaw.md
+          - "The Wright omega function for real arguments": wright_omega.md
           - "Visual audit of a special function, who answers, and the error against ball arithmetic": visual_audit.md
       - "Hypergeometric 2F1":
           - "hyp2f1 with large parameters": hyp2f1_large_parameters.md
