@@ -53,7 +53,7 @@ References:
 
 import numpy as np
 from scipy.linalg import eigh
-from scipy.special import lambertw
+from scipy.special import wrightomega
 from mpmath import mp, mpf, zeta, diff as mpdiff, log, quad, cosh, sqrt
 import time
 
@@ -96,7 +96,7 @@ def alpha_LW(beta, k):
     E = E_gas(beta, k)
     if E <= 0:
         return np.nan
-    return lambertw(E * np.exp(E + c_k(k))).real / E
+    return wrightomega(E + np.log(E) + c_k(k)).real / E
 
 
 def ell2_gas(beta, k):

@@ -16,7 +16,7 @@
 # ============================================================
 import numpy as np
 from mpmath import mp, mpf, zeta, diff as mpdiff, log
-from scipy.special import lambertw
+from scipy.special import wrightomega
 from scipy.optimize import brentq
 import matplotlib.pyplot as plt
 
@@ -37,7 +37,7 @@ def c_k(k):
 def alpha_LW(E, k):
     if E <= 1e-60:
         return float(np.exp(c_k(k)))
-    return float(lambertw(E * np.exp(E + c_k(k))).real / E)
+    return float(wrightomega(E + np.log(E) + c_k(k)).real / E)
 
 def ell2_of_beta(beta, k, G=1.0):
     return G / (np.pi * alpha_LW(E_gas(beta, k), k))

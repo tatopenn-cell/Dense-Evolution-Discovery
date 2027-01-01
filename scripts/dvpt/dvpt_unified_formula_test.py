@@ -4,7 +4,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.linalg import eigh
-from scipy.special import lambertw
+from scipy.special import wrightomega
 from scipy.optimize import brentq
 from mpmath import mp, mpf, zeta, diff as mpdiff, log, pi as mpi
 
@@ -45,7 +45,7 @@ def S_k(beta, k):
 # ---------- MAP Φ ----------
 def alpha_LW(E, k):
     if E <= 0: return np.nan
-    return lambertw(E * np.exp(E + c_k(k))).real / E
+    return wrightomega(E + np.log(E) + c_k(k)).real / E
 
 def alpha_brentq(E, k):
     ck = c_k(k)
