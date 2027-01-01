@@ -1,0 +1,17 @@
+equation,coefficients,largest_error
+legendre,5,1.2e-03
+legendre,10,1.6e-09
+legendre,15,7.5e-15
+legendre,20,8.0e-15
+legendre,25,8.0e-15
+chebyshev,5,5.9e-04
+chebyshev,10,5.8e-10
+chebyshev,15,1.3e-15
+chebyshev,20,1.3e-15
+chebyshev,25,1.3e-15
+hermite,10,1.4e-01
+hermite,20,2.5e-04
+hermite,30,4.0e-08
+hermite,40,1.2e-12
+hermite,50,1.7e-15
+hermite,60,2.2e-15

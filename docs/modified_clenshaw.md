@@ -110,6 +110,22 @@ It adds `boost::math::tools::clenshaw_recurrence`, `clenshaw_recurrence_log` and
 
 GCC 13.3 on Kaggle, with Boost 1.89 for the other libraries, builds and runs both tests with no errors and no warnings in the new files in `c++17`, `gnu++17`, `c++20`, `c++23` and `gnu++23`. clang (`zig c++`) on Windows with `c++17` also runs the test with no errors.
 
+### Three differential equations in a basis of eigenfunctions
+
+A solution expanded in the eigenfunctions of the operator is kept as its vector of coefficients and rebuilt at any point with the recurrence. The coefficients come from the right hand side, by quadrature; the exact solution is used only to measure the error.
+
+| equation | exact solution | eigenfunctions | coefficients | largest error |
+|---|---|---|---:|---:|
+| ((1 - x^2) u')' = f on (-1, 1) | exp(x) - sinh(1) | Legendre | 15 | 7.5e-15 |
+| (1 - x^2) u'' - x u' - u = f on (-1, 1) | exp(x) | Chebyshev | 15 | 1.3e-15 |
+| -u'' + x^2 u = f on the line, checked on [-10, 16] | exp(-(x - 3)^2 / 2) | Hermite functions | 50 | 1.7e-15 |
+
+The third one uses `clenshaw_recurrence_log`, so that the first Hermite function, which underflows far from zero, is passed as its logarithm. The errors at other numbers of coefficients are in [results_gcc.csv](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/ode/results_gcc.csv), from [clenshaw_ode_example.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/ode/clenshaw_ode_example.cpp) built with g++ 13.3. The same three cases are a test in `test_clenshaw.cpp`, with tolerance 1e-13.
+
+The vector of coefficients with the program gives an upper bound on the description length of the solution, not its Kolmogorov complexity.
+
+### The limit of the ordinary recurrence
+
 **Minimal solutions need their own function.** `clenshaw_recurrence` is not suitable for a solution that decays while another one grows. With the Bessel functions J_k(x), starting values J_0 and J_1, and c_k = 1/(k+1), its relative error in `double` is:
 
 | x | n = 10 | n = 30 | n = 60 |

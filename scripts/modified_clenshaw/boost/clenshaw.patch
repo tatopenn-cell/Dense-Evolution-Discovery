@@ -1,61 +1,9 @@
-diff --git a/doc/math.qbk b/doc/math.qbk
-index d5918f297..4025f51a2 100644
---- a/doc/math.qbk
-+++ b/doc/math.qbk
-@@ -830,6 +830,7 @@ and as a CD ISBN 0-9504833-2-X  978-0-9504833-2-0, Classification 519.2-dc22.
- [include internals/luroth_expansion.qbk]
- [include internals/engel_expansion.qbk]
- [include internals/recurrence.qbk]
-+[include internals/clenshaw.qbk]
- [include internals/cohen_acceleration.qbk]
- [/include internals/rational.qbk] [/moved to tools]
- [include internals/tuple.qbk]
-diff --git a/doc/overview/roadmap.qbk b/doc/overview/roadmap.qbk
-index 153eb57cb..b8326fa66 100644
---- a/doc/overview/roadmap.qbk
-+++ b/doc/overview/roadmap.qbk
-@@ -26,6 +26,7 @@ as the policy asks (it used to return a real value whatever the policy), and the
- for the old geometric results).
- * [*Breaking change:] `boost/math/tools/signal_statistics.hpp`, deprecated since 2019, is removed: use `boost/math/statistics/signal_statistics.hpp`.
- `absolute_gini_coefficient` no longer accepts complex data.
-+* Add `tools::clenshaw_recurrence`, `tools::clenshaw_recurrence_log` and `tools::clenshaw_recurrence_minimal`: Clenshaw's recurrence for a sum over any three term recurrence, without overflow or underflow of the intermediate values, see [@https://github.com/boostorg/math/issues/303 303].
- * Add `padua_points`, `padua_lebesgue_weights` and `padua_interpolant`: the four families of Padua points on a rectangle with their cubature weights for the Chebyshev and the Lebesgue measures, and the interpolant of total degree n with its `integrate()`, see [@https://github.com/boostorg/math/issues/1713 1713].
- 
- [h4 Math-4.2.1 (Boost-1.86)]
-diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
-index 837f15238..10be21974 100644
---- a/test/Jamfile.v2
-+++ b/test/Jamfile.v2
-@@ -574,6 +574,7 @@ test-suite special_fun :
-    [ run test_lambert_w_derivative.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION  $(float128_type_gcc)  ]
- 
-    [ run test_legendre.cpp test_instances//test_instances pch_light /boost/test//boost_unit_test_framework : : : $(float128_type)  ]
-+   [ run test_clenshaw.cpp : : : [ requires cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_auto_declarations cxx11_decltype ] ]
-    [ run test_chebyshev.cpp  : : : [ requires cxx11_inline_namespaces cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for cxx11_constexpr ] $(float128_type)  ]
-    [ run test_chebyshev_transform.cpp : : : <define>TEST1 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_1 ]
-    [ run test_chebyshev_transform.cpp : : : <define>TEST2 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_2 ]
-@@ -1808,6 +1809,7 @@ test-suite concepts :
-    [ compile  compile_test/test_tools_toms748_inc.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ compile  compile_test/test_tools_agm_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ compile  compile_test/test_tools_assert_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-+   [ compile  compile_test/test_tools_clenshaw_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ compile  compile_test/test_tools_atomic_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ compile  compile_test/test_tools_big_constant_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-    [ compile  compile_test/test_tools_centered_continued_fraction_incl.cpp   : [ requires cxx17_if_constexpr cxx17_std_apply ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
-@@ -1950,6 +1952,7 @@ alias no_eh_tests :
-    test_tools_toms748_inc
-    test_tools_agm_incl
-    test_tools_assert_incl
-+   test_tools_clenshaw_incl
-    test_tools_atomic_incl
-    test_tools_big_constant_incl
-    #test_tools_centered_continued_fraction_incl
 diff --git a/doc/internals/clenshaw.qbk b/doc/internals/clenshaw.qbk
 new file mode 100644
-index 000000000..45121832d
+index 000000000..5f392968f
 --- /dev/null
 +++ b/doc/internals/clenshaw.qbk
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,102 @@
 +[/
 +Copyright Salvatore Pennacchio 2027.
 +Distributed under the Boost Software License, Version 1.0.
@@ -130,14 +78,77 @@ index 000000000..45121832d
 +For Bessel functions with /c[sub k] = 1\/(k+1)/ and up to 61 terms it stayed below 100 ulp at the seven tested values of /x/ from 0.5 to 100, the largest at /x = 100/.
 +The cost grows with the starting index, which is at least as large as the argument at which the solutions stop oscillating.
 +
++[h4 Solving differential equations]
++
++When the solution of a differential equation is expanded in the eigenfunctions of its operator, the vector of coefficients
++together with the recurrence of the eigenfunctions is a compact form of the solution, which `clenshaw_recurrence` evaluates at any point.
++The program [@../../example/clenshaw_ode_example.cpp clenshaw_ode_example.cpp] does this for three equations:
++
++[table
++[[Equation] [Eigenfunctions] [Coefficients needed in `double`]]
++[[/((1 - x[super 2]) u')' = f/] [Legendre] [15]]
++[[/(1 - x[super 2]) u'' - x u' - u = f/] [Chebyshev] [15]]
++[[/-u'' + x[super 2] u = f/] [Hermite functions] [50]]
++]
++
++[import ../../example/clenshaw_ode_example.cpp]
++
++The recurrences:
++
++[clenshaw_ode_recurrences]
++
++The solution rebuilt from its coefficients:
++
++[clenshaw_ode_rebuild]
++
++The coefficients, by quadrature of the right hand side:
++
++[clenshaw_ode_solve]
++
 +[endsect] [/section:clenshaw]
+diff --git a/doc/math.qbk b/doc/math.qbk
+index d5918f297..4025f51a2 100644
+--- a/doc/math.qbk
++++ b/doc/math.qbk
+@@ -830,6 +830,7 @@ and as a CD ISBN 0-9504833-2-X  978-0-9504833-2-0, Classification 519.2-dc22.
+ [include internals/luroth_expansion.qbk]
+ [include internals/engel_expansion.qbk]
+ [include internals/recurrence.qbk]
++[include internals/clenshaw.qbk]
+ [include internals/cohen_acceleration.qbk]
+ [/include internals/rational.qbk] [/moved to tools]
+ [include internals/tuple.qbk]
+diff --git a/doc/overview/roadmap.qbk b/doc/overview/roadmap.qbk
+index 153eb57cb..b8326fa66 100644
+--- a/doc/overview/roadmap.qbk
++++ b/doc/overview/roadmap.qbk
+@@ -26,6 +26,7 @@ as the policy asks (it used to return a real value whatever the policy), and the
+ for the old geometric results).
+ * [*Breaking change:] `boost/math/tools/signal_statistics.hpp`, deprecated since 2019, is removed: use `boost/math/statistics/signal_statistics.hpp`.
+ `absolute_gini_coefficient` no longer accepts complex data.
++* Add `tools::clenshaw_recurrence`, `tools::clenshaw_recurrence_log` and `tools::clenshaw_recurrence_minimal`: Clenshaw's recurrence for a sum over any three term recurrence, without overflow or underflow of the intermediate values, see [@https://github.com/boostorg/math/issues/303 303].
+ * Add `padua_points`, `padua_lebesgue_weights` and `padua_interpolant`: the four families of Padua points on a rectangle with their cubature weights for the Chebyshev and the Lebesgue measures, and the interpolant of total degree n with its `integrate()`, see [@https://github.com/boostorg/math/issues/1713 1713].
+ 
+ [h4 Math-4.2.1 (Boost-1.86)]
+diff --git a/example/Jamfile.v2 b/example/Jamfile.v2
+index 64268d023..c42bd006b 100644
+--- a/example/Jamfile.v2
++++ b/example/Jamfile.v2
+@@ -48,6 +48,7 @@ test-suite examples :
+    [ run neumann_zeros_example_1.cpp : : : [ check-target-builds ../config//is_ci_standalone_run "Standalone CI run" : <build>no ] <exception-handling>off:<build>no  ]
+ 
+    [ run test_cpp_float_close_fraction.cpp ../../test/build//boost_unit_test_framework/<link>static : : : <exception-handling>off:<build>no  ]
++   [ run clenshaw_ode_example.cpp : : : [ requires cxx11_unified_initialization_syntax cxx11_auto_declarations cxx11_lambdas ] ]
+    [ run binomial_coinflip_example.cpp : : : <exception-handling>off:<build>no  ]
+    [ run binomial_confidence_limits.cpp  ]
+    [ run binomial_example_nag.cpp  ]
 diff --git a/include/boost/math/tools/clenshaw.hpp b/include/boost/math/tools/clenshaw.hpp
 new file mode 100644
-index 000000000..167b68b48
+index 000000000..452dae273
 --- /dev/null
 +++ b/include/boost/math/tools/clenshaw.hpp
 @@ -0,0 +1,298 @@
-+//  Copyright Salvatore Pennacchio 2026.
++//  Copyright Salvatore Pennacchio 2027.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
 +//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -435,6 +446,34 @@ index 000000000..167b68b48
 +BOOST_MATH_NAMESPACE_END
 +
 +#endif
+diff --git a/test/Jamfile.v2 b/test/Jamfile.v2
+index 837f15238..10be21974 100644
+--- a/test/Jamfile.v2
++++ b/test/Jamfile.v2
+@@ -574,6 +574,7 @@ test-suite special_fun :
+    [ run test_lambert_w_derivative.cpp : : : <define>BOOST_MATH_TEST_MULTIPRECISION  $(float128_type_gcc)  ]
+ 
+    [ run test_legendre.cpp test_instances//test_instances pch_light /boost/test//boost_unit_test_framework : : : $(float128_type)  ]
++   [ run test_clenshaw.cpp : : : [ requires cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_auto_declarations cxx11_decltype ] ]
+    [ run test_chebyshev.cpp  : : : [ requires cxx11_inline_namespaces cxx11_unified_initialization_syntax cxx11_hdr_tuple cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for cxx11_constexpr ] $(float128_type)  ]
+    [ run test_chebyshev_transform.cpp : : : <define>TEST1 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_1 ]
+    [ run test_chebyshev_transform.cpp : : : <define>TEST2 [ requires cxx11_smart_ptr cxx11_defaulted_functions cxx11_auto_declarations cxx11_range_based_for ] : chebyshev_transform_test_2 ]
+@@ -1808,6 +1809,7 @@ test-suite concepts :
+    [ compile  compile_test/test_tools_toms748_inc.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_agm_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_assert_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
++   [ compile  compile_test/test_tools_clenshaw_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_atomic_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_big_constant_incl.cpp   : [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+    [ compile  compile_test/test_tools_centered_continued_fraction_incl.cpp   : [ requires cxx17_if_constexpr cxx17_std_apply ] [ check-target-builds ../config//is_ci_sanitizer_run "Sanitizer CI run" : <build>no ] ]
+@@ -1950,6 +1952,7 @@ alias no_eh_tests :
+    test_tools_toms748_inc
+    test_tools_agm_incl
+    test_tools_assert_incl
++   test_tools_clenshaw_incl
+    test_tools_atomic_incl
+    test_tools_big_constant_incl
+    #test_tools_centered_continued_fraction_incl
 diff --git a/test/compile_test/test_tools_clenshaw_incl.cpp b/test/compile_test/test_tools_clenshaw_incl.cpp
 new file mode 100644
 index 000000000..521d7927e
@@ -487,11 +526,11 @@ index 000000000..521d7927e
 +}
 diff --git a/test/test_clenshaw.cpp b/test/test_clenshaw.cpp
 new file mode 100644
-index 000000000..37828f2a7
+index 000000000..9b58e93cb
 --- /dev/null
 +++ b/test/test_clenshaw.cpp
-@@ -0,0 +1,258 @@
-+//  Copyright Salvatore Pennacchio 2026.
+@@ -0,0 +1,339 @@
++//  Copyright Salvatore Pennacchio 2027.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
 +//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -501,6 +540,7 @@ index 000000000..37828f2a7
 +#include "math_unit_test.hpp"
 +#include <boost/math/tools/clenshaw.hpp>
 +#include <boost/math/special_functions/bessel.hpp>
++#include <boost/math/quadrature/gauss.hpp>
 +#include <boost/multiprecision/cpp_bin_float.hpp>
 +#include <cmath>
 +#include <limits>
@@ -713,8 +753,88 @@ index 000000000..37828f2a7
 +   CHECK_THROW(clenshaw_recurrence_minimal(two, legendre_t<T>{T(0.5)}, T(1), T(0.5)), boost::math::evaluation_error);
 +}
 +
++// Three differential equations solved in a basis of eigenfunctions: the coefficients come from the right hand side,
++// the exact solution is used only to check the function rebuilt from them. See example/clenshaw_ode_example.cpp.
++void test_ode_legendre()
++{
++   // ((1 - x^2) u')' = f with zero mean, u = exp(x) - sinh(1)
++   const auto f = [](double x) { return std::exp(x) * (1 - x * x - 2 * x); };
++   std::vector<double> c(20, 0.0);
++   for (int k = 1; k < 20; ++k)
++   {
++      std::vector<double> unit(k + 1, 0.0);
++      unit[k] = 1;
++      const auto integrand = [&](double x) { return f(x) * clenshaw_recurrence(unit, legendre_t<double>{x}, 1.0, x); };
++      c[k] = -(2 * k + 1) / 2.0 * boost::math::quadrature::gauss<double, 60>::integrate(integrand, -1.0, 1.0) / (k * (k + 1.0));
++   }
++   for (int i = -20; i <= 20; ++i)
++   {
++      const double x = i / 20.0;
++      CHECK_ABSOLUTE_ERROR(std::exp(x) - std::sinh(1.0), clenshaw_recurrence(c, legendre_t<double>{x}, 1.0, x), 1e-13);
++   }
++}
++
++void test_ode_chebyshev()
++{
++   // (1 - x^2) u'' - x u' - u = f, u = exp(x)
++   const int m = 200;
++   std::vector<double> c(20, 0.0);
++   for (int k = 0; k < 20; ++k)
++   {
++      double fk = 0;
++      for (int j = 0; j < m; ++j)
++      {
++         const double a = boost::math::constants::pi<double>() * (j + 0.5) / m;
++         const double x = std::cos(a);
++         fk -= (x * x + x) * std::exp(x) * std::cos(k * a);
++      }
++      c[k] = -fk * (k == 0 ? 1.0 : 2.0) / m / (k * k + 1.0);
++   }
++   for (int i = -20; i <= 20; ++i)
++   {
++      const double x = i / 20.0;
++      CHECK_ABSOLUTE_ERROR(std::exp(x), clenshaw_recurrence(c, chebyshev_t<double>{x}, 1.0, x), 1e-13);
++   }
++}
++
++void test_ode_harmonic_oscillator()
++{
++   // -u'' + x^2 u = f on the real line, u = exp(-(x - 3)^2 / 2)
++   const int n = 50;
++   const double h = 0.05;
++   const double root4_pi = std::sqrt(std::sqrt(boost::math::constants::pi<double>()));
++   std::vector<double> c(n, 0.0);
++   for (int j = -400; j <= 400; ++j)
++   {
++      const double x = j * h;
++      const double f = (6 * x - 8) * std::exp(-(x - 3) * (x - 3) / 2);
++      double p0 = std::exp(-x * x / 2) / root4_pi;
++      double p1 = std::sqrt(2.0) * x * p0;
++      for (int k = 0; k < n; ++k)
++      {
++         c[k] += h * f * p0 / (2 * k + 1);
++         const auto r = hermite_function_t<double>{x}(k + 1);
++         const double p2 = r.first * p1 + r.second * p0;
++         p0 = p1;
++         p1 = p2;
++      }
++   }
++   for (int i = -20; i <= 32; ++i)
++   {
++      const double x = i / 2.0;
++      const double log_p0 = -x * x / 2 - std::log(root4_pi);
++      const double log_p1 = log_p0 + std::log(std::sqrt(2.0) * std::fabs(x));
++      const double u = clenshaw_recurrence_log(c, hermite_function_t<double>{x}, log_p0, log_p1, 1, x < 0 ? -1 : 1);
++      CHECK_ABSOLUTE_ERROR(std::exp(-(x - 3) * (x - 3) / 2), u, 1e-13);
++   }
++}
++
 +int main()
 +{
++   test_ode_legendre();
++   test_ode_chebyshev();
++   test_ode_harmonic_oscillator();
++
 +   test_families<float, cpp_bin_float_50>(100);
 +   test_families<double, cpp_bin_float_50>(100);
 +   test_families<long double, cpp_bin_float_50>(100);
@@ -748,4 +868,168 @@ index 000000000..37828f2a7
 +   test_minimal_edges<long double>();
 +
 +   return boost::math::test::report_errors();
++}
+diff --git a/example/clenshaw_ode_example.cpp b/example/clenshaw_ode_example.cpp
+new file mode 100644
+index 000000000..82725079a
+--- /dev/null
++++ b/example/clenshaw_ode_example.cpp
+@@ -0,0 +1,158 @@
++//  Copyright Salvatore Pennacchio 2027.
++//  Use, modification and distribution are subject to the
++//  Boost Software License, Version 1.0. (See accompanying file
++//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
++//
++// Three differential equations solved in a basis of eigenfunctions. A solution is kept as the vector of its
++// coefficients and rebuilt at any point with clenshaw_recurrence. The coefficients come from the right hand side f,
++// the exact solution is used only to measure the error.
++
++#include <boost/math/tools/clenshaw.hpp>
++#include <boost/math/constants/constants.hpp>
++#include <boost/math/quadrature/gauss.hpp>
++#include <cmath>
++#include <cstddef>
++#include <cstdio>
++#include <utility>
++#include <vector>
++
++using boost::math::tools::clenshaw_recurrence;
++using boost::math::tools::clenshaw_recurrence_log;
++
++//[clenshaw_ode_recurrences
++struct legendre
++{
++   double x;
++   std::pair<double, double> operator()(int k) const { return { (2 * k + 1) * x / (k + 1), -double(k) / (k + 1) }; }
++};
++
++struct chebyshev
++{
++   double x;
++   std::pair<double, double> operator()(int) const { return { 2 * x, -1.0 }; }
++};
++
++// The Hermite functions, the orthonormal eigenfunctions of -u'' + x^2 u
++struct hermite_function
++{
++   double x;
++   std::pair<double, double> operator()(int k) const { return { x * std::sqrt(2.0 / (k + 1)), -std::sqrt(double(k) / (k + 1)) }; }
++};
++//]
++
++//[clenshaw_ode_rebuild
++double legendre_solution(const std::vector<double>& c, double x)
++{
++   return clenshaw_recurrence(c, legendre{ x }, 1.0, x);
++}
++
++double chebyshev_solution(const std::vector<double>& c, double x)
++{
++   return clenshaw_recurrence(c, chebyshev{ x }, 1.0, x);
++}
++
++// psi_0(x) = exp(-x^2 / 2) / pi^(1/4) underflows for large x, so its logarithm is passed
++double hermite_solution(const std::vector<double>& c, double x)
++{
++   const double log_p0 = -x * x / 2 - std::log(boost::math::constants::pi<double>()) / 4;
++   const double log_p1 = log_p0 + std::log(std::sqrt(2.0) * std::fabs(x));
++   return clenshaw_recurrence_log(c, hermite_function{ x }, log_p0, log_p1, 1, x < 0 ? -1 : 1);
++}
++//]
++
++//[clenshaw_ode_solve
++// ((1 - x^2) u')' = f on (-1, 1), f and u with zero mean: the eigenvalues are -k (k + 1)
++template <class F>
++std::vector<double> solve_legendre(F f, int n)
++{
++   std::vector<double> c(n, 0.0);
++   for (int k = 1; k < n; ++k)
++   {
++      auto integrand = [&](double x)
++      {
++         std::vector<double> unit(k + 1, 0.0);
++         unit[k] = 1;
++         return f(x) * legendre_solution(unit, x);
++      };
++      const double fk = (2 * k + 1) / 2.0 * boost::math::quadrature::gauss<double, 60>::integrate(integrand, -1.0, 1.0);
++      c[k] = -fk / (k * (k + 1.0));
++   }
++   return c;
++}
++
++// (1 - x^2) u'' - x u' - u = f on (-1, 1): the eigenvalues are -(k^2 + 1)
++template <class F>
++std::vector<double> solve_chebyshev(F f, int n)
++{
++   const int m = 200;
++   std::vector<double> c(n, 0.0);
++   for (int k = 0; k < n; ++k)
++   {
++      double fk = 0;
++      for (int j = 0; j < m; ++j)
++      {
++         const double t = boost::math::constants::pi<double>() * (j + 0.5) / m;
++         fk += f(std::cos(t)) * std::cos(k * t);
++      }
++      fk *= (k == 0 ? 1.0 : 2.0) / m;
++      c[k] = -fk / (double(k) * k + 1);
++   }
++   return c;
++}
++
++// -u'' + x^2 u = f on the real line: the eigenvalues are 2 k + 1
++template <class F>
++std::vector<double> solve_hermite(F f, int n)
++{
++   const double h = 0.05;
++   std::vector<double> c(n, 0.0);
++   for (int j = -400; j <= 400; ++j)
++   {
++      const double x = j * h;
++      const double fx = f(x);
++      double p0 = std::exp(-x * x / 2) / std::sqrt(std::sqrt(boost::math::constants::pi<double>()));
++      double p1 = std::sqrt(2.0) * x * p0;
++      for (int k = 0; k < n; ++k)
++      {
++         c[k] += h * fx * p0 / (2 * k + 1);
++         const auto r = hermite_function{ x }(k + 1);
++         const double p2 = r.first * p1 + r.second * p0;
++         p0 = p1;
++         p1 = p2;
++      }
++   }
++   return c;
++}
++//]
++
++template <class Solution, class Exact>
++double largest_error(const std::vector<double>& c, Solution solution, Exact exact, double lower, double upper)
++{
++   double worst = 0;
++   for (int i = 0; i <= 1000; ++i)
++   {
++      const double x = lower + (upper - lower) * i / 1000;
++      const double e = std::fabs(solution(c, x) - exact(x));
++      if (e > worst) { worst = e; }
++   }
++   return worst;
++}
++
++int main()
++{
++   const double mean = std::sinh(1.0);
++   auto f1 = [](double x) { return std::exp(x) * (1 - x * x - 2 * x); };
++   auto u1 = [mean](double x) { return std::exp(x) - mean; };
++   auto f2 = [](double x) { return -(x * x + x) * std::exp(x); };
++   auto u2 = [](double x) { return std::exp(x); };
++   auto f3 = [](double x) { return (6 * x - 8) * std::exp(-(x - 3) * (x - 3) / 2); };
++   auto u3 = [](double x) { return std::exp(-(x - 3) * (x - 3) / 2); };
++
++   std::printf("equation,coefficients,largest_error\n");
++   for (int n : { 5, 10, 15, 20, 25 })
++      std::printf("legendre,%d,%.1e\n", n, largest_error(solve_legendre(f1, n), legendre_solution, u1, -1, 1));
++   for (int n : { 5, 10, 15, 20, 25 })
++      std::printf("chebyshev,%d,%.1e\n", n, largest_error(solve_chebyshev(f2, n), chebyshev_solution, u2, -1, 1));
++   for (int n : { 10, 20, 30, 40, 50, 60 })
++      std::printf("hermite,%d,%.1e\n", n, largest_error(solve_hermite(f3, n), hermite_solution, u3, -10, 16));
 +}
