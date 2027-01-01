@@ -68,6 +68,19 @@ The two plots are made by [ulp.cpp](https://github.com/tatopenn-cell/Dense-Evolu
 
 Not tried: a build with `b2`, the build of the documentation, MSVC, and other platforms.
 
+## A defect found on the way, in `math_fwd.hpp`
+
+In Boost.Math `develop` at commit `82eda2293`, in a namespace made with `BOOST_MATH_DECLARE_SPECIAL_FUNCTIONS`, three Lambert functions return the value of `lambert_w0`, with no error.
+
+| call with argument -0.2 | `boost::math` | in the policy namespace |
+|---|---:|---:|
+| `lambert_wm1` | -2.5426 | -0.2592 |
+| `lambert_w0_prime` | 1.7492 | -0.2592 |
+
+`lambert_wm1_prime` has the same fault. The three forwarding lines of the macro all call `lambert_w0`.
+
+[lambert_policy_macro.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/wright_omega/boost/lambert_policy_macro.patch) corrects the three lines and adds the four Lambert functions to `test/test_policy_sf.cpp`. With clang (`zig c++`) and `c++17` on Windows the test has three failures before the change and none after. It was not run with GCC or MSVC, and it has not been proposed to Boost.
+
 ## Details
 
 ### Limits

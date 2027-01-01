@@ -1,0 +1,32 @@
+diff --git a/include/boost/math/special_functions/math_fwd.hpp b/include/boost/math/special_functions/math_fwd.hpp
+index b08fa41bb..68f758f14 100644
+--- a/include/boost/math/special_functions/math_fwd.hpp
++++ b/include/boost/math/special_functions/math_fwd.hpp
+@@ -1984,9 +1984,9 @@ template <class OutputIterator, class T>\
+    { return BOOST_MATH_NAMESPACE::tangent_t2n<T>(start_index, number_of_bernoullis_b2n, out_it, Policy()); }\
+    \
+    template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+-   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_wm1(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+-   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0_prime(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
+-   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_wm1_prime(T z) { return BOOST_MATH_NAMESPACE::lambert_w0(z, Policy()); }\
++   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_wm1(T z) { return BOOST_MATH_NAMESPACE::lambert_wm1(z, Policy()); }\
++   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_w0_prime(T z) { return BOOST_MATH_NAMESPACE::lambert_w0_prime(z, Policy()); }\
++   template <class T> inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T> lambert_wm1_prime(T z) { return BOOST_MATH_NAMESPACE::lambert_wm1_prime(z, Policy()); }\
+    \
+    template <class T, class U>\
+    inline BOOST_MATH_NAMESPACE::tools::promote_args_t<T, U> hypergeometric_1F0(const T& a, const U& z)\
+diff --git a/test/test_policy_sf.cpp b/test/test_policy_sf.cpp
+index 93701c3e7..7b587427a 100644
+--- a/test/test_policy_sf.cpp
++++ b/test/test_policy_sf.cpp
+@@ -46,6 +46,10 @@ BOOST_AUTO_TEST_CASE( test_main )
+    TEST_POLICY_SF(lgamma(50.0));
+    TEST_POLICY_SF(lgamma(50.0, &i));
+    TEST_POLICY_SF(digamma(12.0));
++   TEST_POLICY_SF(lambert_w0(-0.2));
++   TEST_POLICY_SF(lambert_wm1(-0.2));
++   TEST_POLICY_SF(lambert_w0_prime(-0.2));
++   TEST_POLICY_SF(lambert_wm1_prime(-0.2));
+    TEST_POLICY_SF(tgamma_ratio(12.0, 13.5));
+    TEST_POLICY_SF(tgamma_delta_ratio(100.0, 0.25));
+    TEST_POLICY_SF(factorial<double>(8));
