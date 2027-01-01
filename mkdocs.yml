@@ -82,6 +82,7 @@ nav:
           - "hyp2f1 for abs(z) >= 1.1: the 1/z transformation": hyp2f1_ariadne_387.md
           - "hyp2f1 for 0 < a <= 1, b < c < 0, abs(z) near 1": hyp2f1_3716.md
           - "hyp2f1 for b - a an integer and abs(z) > 1": hyp2f1_463.md
+          - "hyp2f1 near abs(z) = 1: a selector for four formulas": hyp2f1_ring.md
       - "Zeta, Lerch and Bernoulli numbers":
           - "The Lerch transcendent and polylogarithms": lerch_transcendent.md
           - "Complex Hurwitz zeta in double-double C++17": hurwitz_zeta.md
