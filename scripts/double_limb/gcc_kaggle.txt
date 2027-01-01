@@ -1,0 +1,28 @@
+$ git clone -q https://github.com/boostorg/multiprecision && git -C multiprecision checkout -q 0ced0a02d77b42b7146aeb423420ebe2b894172b 
+
+$ g++ --version | head -1; lscpu | grep 'Model name' 
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Model name:                              Intel(R) Xeon(R) CPU @ 2.20GHz
+
+$ g++ -std=c++17 -O3 -march=native -ffp-contract=off -DBOOST_MP_STANDALONE -Imultiprecision/include libbench.cpp -o libbench && ./libbench 
+mul dd*dd    largest 2.705 u^2  mean 0.2343 u^2
+mul dd*d     largest 1.830 u^2  mean 0.1791 u^2
+add dd+dd    largest 1.965 u^2  mean 0.0762 u^2
+add dd+d     largest 1.965 u^2  mean 0.0762 u^2
+mul dd*dd    21.41 ns
+mul dd*d     15.24 ns
+add dd+dd    15.55 ns
+add dd+d     14.87 ns
+-1.04932e+06
+
+$ g++ -std=c++17 -O3 -march=native -ffp-contract=off -DBOOST_MP_STANDALONE -Imultiprecision/include bench.cpp -o bench && ./bench 
+mul current  largest 2.705 u^2  mean 0.2343 u^2
+mul limb     largest 1.830 u^2  mean 0.1791 u^2
+add current  largest 1.965 u^2  mean 0.0762 u^2
+add limb     largest 1.965 u^2  mean 0.0762 u^2
+mul current  16.04 ns
+mul limb     1.44 ns
+add current  13.17 ns
+add limb     1.58 ns
+-1.04932e+06
+

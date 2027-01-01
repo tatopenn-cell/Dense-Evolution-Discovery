@@ -63,11 +63,27 @@ g++ -std=c++17 -O3 -march=native -ffp-contract=off -DBOOST_MP_STANDALONE -Imulti
 
 The program writes `results.csv`, `timing.csv` and `histogram.csv`. The last column comes from `libbench.cpp`, built the same way with the headers of the pull request in place of `multiprecision/include`; it writes the files whose names start with `library_`.
 
+## Step 4: with GCC
+
+The same two programs with GCC 13.3 on Linux (a shared Intel Xeon at 2.20 GHz on Kaggle), against `develop` at commit `0ced0a0`, where the pull request is merged. The output is in [`gcc_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/gcc_kaggle.txt).
+
+| operation | pair by pair | by double, no checks | by double, inside the library |
+|---|---:|---:|---:|
+| x · y | 21.41 ns | 1.44 ns | 15.24 ns |
+| x + y | 15.55 ns | 1.58 ns | 14.87 ns |
+
+| operation | largest error, pair by pair | largest error, by double |
+|---|---:|---:|
+| x · y | 2.71 | 1.83 |
+| x + y | 1.97 | 1.97 |
+
+**Inside the library the gain is much smaller than with clang:** the product is 1.4 times faster and the sum is about the same, against 3.7 and 2.3 times above. The formulas without checks stay several times faster. The cause was not examined. The errors differ a little from Step 2 because the standard library of GCC draws other points from the same seed.
+
 ## Limits
 
 1. **No special values.** `limb.hpp` does not treat zero with its sign, infinity, NaN, overflow or subnormal numbers.
 2. **Only `double`.** `float` and `long double` were not measured.
 3. **Sample.** One million points with exponents between −30 and 30, seed 1; one sum in four has `y` close to `-x.hi`. The errors are the largest seen, not a bound.
-4. **One machine and one compiler:** Intel i5-8250U, clang through zig, Windows. The times and errors were not measured with GCC or MSVC.
-5. **Library version:** Multiprecision `develop` at commit `1c25586`, with the headers of Boost 1.86.
+4. **Two machines and two compilers:** clang through zig on Windows (Intel i5-8250U) and GCC 13.3 on Linux (a shared Xeon, one run). The two machines differ, so their times do not compare directly. MSVC was not tried.
+5. **Library version:** Steps 2 and 3 use Multiprecision `develop` at commit `1c25586` plus the pull request, with the headers of Boost 1.86; `libbench.cpp` gives the same errors and nearly the same times with the merged commit `0ced0a0`.
 6. **Reference not read.** These are the usual double-word formulas, described by Joldes, Muller and Popescu (2017); that paper was not read for this page.

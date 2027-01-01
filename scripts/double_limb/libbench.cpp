@@ -34,14 +34,13 @@ int main()
    long long bins[4][30] = {};
    for (int i = 0; i < n; ++i)
    {
-      const pair p { x[i].backend().crep().first, x[i].backend().crep().second };
       const ref truth[2] = { exact(x[i]) * ref(y[i]), exact(x[i]) + ref(y[i]) };
       const dd old[2] = { x[i] * dd(y[i]), x[i] + dd(y[i]) };
-      const pair now[2] = { limb::mul(p, y[i]), limb::add(p, y[i]) };
+      const dd now[2] = { x[i] * y[i], x[i] + y[i] };
       for (int op = 0; op < 2; ++op)
       {
          if (truth[op] == 0) continue;
-         const ref v[2] = { exact(old[op]), ref(now[op].hi) + ref(now[op].lo) };
+         const ref v[2] = { exact(old[op]), exact(now[op]) };
          for (int k = 0; k < 2; ++k)
          {
             const double e = static_cast<double>(abs((v[k] - truth[op]) / truth[op])) / u2;
