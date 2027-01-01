@@ -106,11 +106,11 @@ Relative errors; all rows are in `modified_clenshaw_log.csv`.
 
 The scaled recurrence written as a Boost.Math contribution is in [clenshaw.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/clenshaw.patch), made against `develop` at commit `82eda2293`. It has not been proposed to Boost.
 
-It adds `boost::math::tools::clenshaw_recurrence` and `clenshaw_recurrence_log`, a test, a compile test, the lines in `test/Jamfile.v2`, a QuickBook page and a release note. Apply it from the root of a Boost.Math clone with `git apply clenshaw.patch`.
+It adds `boost::math::tools::clenshaw_recurrence`, `clenshaw_recurrence_log` and `clenshaw_recurrence_minimal`, a test, a compile test, the lines in `test/Jamfile.v2`, a QuickBook page and a release note. Apply it from the root of a Boost.Math clone with `git apply clenshaw.patch`.
 
 GCC 13.3 on Kaggle, with Boost 1.89 for the other libraries, builds and runs both tests with no errors and no warnings in the new files in `c++17`, `gnu++17`, `c++20`, `c++23` and `gnu++23`. clang (`zig c++`) on Windows with `c++17` also runs the test with no errors.
 
-**It does not handle minimal solutions.** It does not contain `modified_clenshaw_minimal`. With the Bessel functions J_k(x), starting values J_0 and J_1, and c_k = 1/(k+1), the relative error in `double` is:
+**Minimal solutions need their own function.** `clenshaw_recurrence` is not suitable for a solution that decays while another one grows. With the Bessel functions J_k(x), starting values J_0 and J_1, and c_k = 1/(k+1), its relative error in `double` is:
 
 | x | n = 10 | n = 30 | n = 60 |
 |---:|---:|---:|---:|
@@ -120,6 +120,14 @@ GCC 13.3 on Kaggle, with Boost 1.89 for the other libraries, builds and runs bot
 | 40 | 3.8e-17 | 1.6e-16 | 4.4e-12 |
 
 No error is raised. The program is [bessel_limit.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/bessel_limit.cpp).
+
+`clenshaw_recurrence_minimal` is the function for this case. It is Miller's backward recurrence: the starting index comes from the recurrence itself, and the sum is normalized with p0 or p1, the larger of the two. It raises the evaluation error of the policy when no solution grows fast enough to find a start. p0 and p1 must belong to the minimal solution, which the function cannot check.
+
+The test compares it with Bessel sums in `cpp_bin_float_100` at x = 0.5, 2, 2.404825557695773, 4.5, 10, 40 and 100, with up to 61 terms. The tolerance is 100 ulp for `float`, `double` and `long double`: g++ 13 reaches 70 ulp in `double` at x = 100, where the terms are more than 20 times the sum.
+
+![ULP plot of the Bessel sum of 31 terms in double](assets/modified_clenshaw/clenshaw_minimal_bessel_double.svg)
+
+The plot is made by [ulp_minimal.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/ulp_minimal.cpp) with `ulps_plot.hpp`: 31 terms at 1,000 points from 0.5 to 40, against `cpp_bin_float_50`, with the vertical axis clipped at 50 ulp. It was built with clang.
 
 The two plots are made by [ulp.cpp](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/modified_clenshaw/boost/ulp.cpp) with `ulps_plot.hpp` of Boost.Math: a Legendre sum of 61 terms at 20,000 points from -0.99 to 0.99, against the forward sum in `cpp_bin_float_100`. The vertical axis is the error in ulp.
 

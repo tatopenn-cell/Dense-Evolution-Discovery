@@ -11,14 +11,14 @@ index d5918f297..4025f51a2 100644
  [/include internals/rational.qbk] [/moved to tools]
  [include internals/tuple.qbk]
 diff --git a/doc/overview/roadmap.qbk b/doc/overview/roadmap.qbk
-index 153eb57cb..17c882314 100644
+index 153eb57cb..b8326fa66 100644
 --- a/doc/overview/roadmap.qbk
 +++ b/doc/overview/roadmap.qbk
 @@ -26,6 +26,7 @@ as the policy asks (it used to return a real value whatever the policy), and the
  for the old geometric results).
  * [*Breaking change:] `boost/math/tools/signal_statistics.hpp`, deprecated since 2019, is removed: use `boost/math/statistics/signal_statistics.hpp`.
  `absolute_gini_coefficient` no longer accepts complex data.
-+* Add `tools::clenshaw_recurrence` and `tools::clenshaw_recurrence_log`: Clenshaw's recurrence for a sum over any three term recurrence, without overflow or underflow of the intermediate values, see [@https://github.com/boostorg/math/issues/303 303].
++* Add `tools::clenshaw_recurrence`, `tools::clenshaw_recurrence_log` and `tools::clenshaw_recurrence_minimal`: Clenshaw's recurrence for a sum over any three term recurrence, without overflow or underflow of the intermediate values, see [@https://github.com/boostorg/math/issues/303 303].
  * Add `padua_points`, `padua_lebesgue_weights` and `padua_interpolant`: the four families of Padua points on a rectangle with their cubature weights for the Chebyshev and the Lebesgue measures, and the interpolant of total degree n with its `integrate()`, see [@https://github.com/boostorg/math/issues/1713 1713].
  
  [h4 Math-4.2.1 (Boost-1.86)]
@@ -52,10 +52,10 @@ index 837f15238..10be21974 100644
     #test_tools_centered_continued_fraction_incl
 diff --git a/doc/internals/clenshaw.qbk b/doc/internals/clenshaw.qbk
 new file mode 100644
-index 000000000..bb8ba0a85
+index 000000000..45121832d
 --- /dev/null
 +++ b/doc/internals/clenshaw.qbk
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,75 @@
 +[/
 +Copyright Salvatore Pennacchio 2027.
 +Distributed under the Boost Software License, Version 1.0.
@@ -85,6 +85,12 @@ index 000000000..bb8ba0a85
 +   template <class Container, class Recurrence, class T, class ``__Policy``>
 +   T clenshaw_recurrence_log(const Container& c, Recurrence recurrence, const T& log_p0, const T& log_p1, int sign0, int sign1, const ``__Policy``&);
 +
++   template <class Container, class Recurrence, class T>
++   T clenshaw_recurrence_minimal(const Container& c, Recurrence recurrence, const T& p0, const T& p1);
++
++   template <class Container, class Recurrence, class T, class ``__Policy``>
++   T clenshaw_recurrence_minimal(const Container& c, Recurrence recurrence, const T& p0, const T& p1, const ``__Policy``&);
++
 +   }}} // namespaces
 +
 +[h4 Description]
@@ -107,17 +113,30 @@ index 000000000..bb8ba0a85
 +
 +The scaling is by powers of two, and the rounding error is that of Clenshaw's recurrence itself.
 +
-+[important This function is not suitable for a minimal solution of the recurrence, the one that decays while another solution grows,
++[important `clenshaw_recurrence` is not suitable for a minimal solution of the recurrence, the one that decays while another solution grows,
 +such as the Bessel functions /J[sub k](x)/ for /k > x/. The result can then be wrong by many orders of magnitude with no error raised:
-+with /c[sub k] = 1\/(k+1)/, /x = 0.5/ and 61 terms the relative error in `double` is about 10[super 97].]
++with /c[sub k] = 1\/(k+1)/, /x = 0.5/ and 61 terms the relative error in `double` is about 10[super 97]. Use `clenshaw_recurrence_minimal`.]
++
++[h4 Minimal solutions]
++
++`clenshaw_recurrence_minimal` takes the same arguments and uses Miller's backward recurrence. It first runs the recurrence
++forward from /n = c.size() - 1/ to find an index from which to start, then runs it backward to /k = 0/, building the sum on the way,
++and normalises with `p0` or `p1`, whichever is larger in absolute value.
++
++`p0` and `p1` must be the first two values of the minimal solution: the function can not check this, and with other values
++the result is meaningless. If no solution of the recurrence grows fast enough to find a starting index within the
++maximum number of series iterations of the policy, an __evaluation_error is raised. A zero /beta[sub k]/ raises a __domain_error.
++The error grows with the ratio between the sum of the absolute values of the terms and the sum itself, as for any summation.
++For Bessel functions with /c[sub k] = 1\/(k+1)/ and up to 61 terms it stayed below 100 ulp at the seven tested values of /x/ from 0.5 to 100, the largest at /x = 100/.
++The cost grows with the starting index, which is at least as large as the argument at which the solutions stop oscillating.
 +
 +[endsect] [/section:clenshaw]
 diff --git a/include/boost/math/tools/clenshaw.hpp b/include/boost/math/tools/clenshaw.hpp
 new file mode 100644
-index 000000000..17f659603
+index 000000000..167b68b48
 --- /dev/null
 +++ b/include/boost/math/tools/clenshaw.hpp
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,298 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -131,6 +150,7 @@ index 000000000..17f659603
 +#include <boost/math/policies/error_handling.hpp>
 +#include <boost/math/special_functions/fpclassify.hpp>
 +#include <boost/math/special_functions/trunc.hpp>
++#include <boost/math/tools/precision.hpp>
 +
 +#ifndef BOOST_MATH_BUILD_MODULE
 +#include <cmath>
@@ -219,6 +239,38 @@ index 000000000..17f659603
 +   return { b1, b2, c0, beta_next, exponent };
 +}
 +
++// Where the backward recurrence of a minimal solution has to start: the recurrence is run forward from n until the
++// dominant solution has grown by more than the precision of T. Returns 0 if it does not within max_steps.
++template <class T, class Recurrence>
++std::uintmax_t clenshaw_minimal_start(std::size_t n, Recurrence& recurrence, std::uintmax_t max_steps)
++{
++   BOOST_MATH_STD_USING
++   using std::get;
++   const long long needed = tools::digits<T>() + 8;
++   T y0(0), y1(1);
++   long long exponent = 0;
++   for (std::uintmax_t i = 1; i <= max_steps; ++i)
++   {
++      const std::uintmax_t k = n + i;
++      const auto r = recurrence(static_cast<int>(k));
++      const T y2 = static_cast<T>(get<0>(r)) * y1 + static_cast<T>(get<1>(r)) * y0;
++      y0 = y1;
++      y1 = y2;
++      if (!(BOOST_MATH_NAMESPACE::isfinite)(y1))
++         return k + 1;
++      if (y1 != 0)
++      {
++         const long long e = clenshaw_exponent(y1);
++         y0 = clenshaw_ldexp(y0, -e);
++         y1 = clenshaw_ldexp(y1, -e);
++         exponent += e;
++      }
++      if (exponent > needed)
++         return k + 1;
++   }
++   return 0;
++}
++
 +} // namespace detail
 +
 +BOOST_MATH_EXPORT template <class Container, class Recurrence, class T, class Policy>
@@ -302,16 +354,93 @@ index 000000000..17f659603
 +   return clenshaw_recurrence_log(c, recurrence, log_p0, log_p1, sign0, sign1, policies::policy<>());
 +}
 +
++// The same sum for a minimal solution, one that decays while another solution of the recurrence grows, such as the
++// Bessel functions J_k(x) for k > x. Miller's backward recurrence builds a sequence proportional to p_k and the sum in
++// one pass, and the result is normalised by p0 or p1, whichever is larger, so that a zero of one of them does no harm.
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T, class Policy>
++T clenshaw_recurrence_minimal(const Container& c, Recurrence recurrence, const T& p0, const T& p1, const Policy& pol)
++{
++   BOOST_MATH_STD_USING
++   using std::get;
++   static const char* function = "boost::math::tools::clenshaw_recurrence_minimal<%1%>";
++   if (c.size() == 0)
++      return T(0);
++   if (c.size() == 1)
++      return clenshaw_recurrence(c, recurrence, p0, p1, pol);
++   if ((p0 == 0) && (p1 == 0))
++      return T(0);
++   const std::size_t n = c.size() - 1;
++   const std::uintmax_t start = detail::clenshaw_minimal_start<T>(n, recurrence, policies::get_max_series_iterations<Policy>());
++   if (start == 0)
++      return policies::raise_evaluation_error<T>(function, "The recurrence has no dominant solution growing fast enough to start from, p1 = %1%", p1, pol);
++
++   // q_k * 2^exponent is proportional to p_k, and sum * 2^sum_exponent is the sum of c[k] q_k * 2^exponent
++   T q0(1), q1(0), q2(0), sum(0);
++   long long exponent = 0, sum_exponent = 0;
++   const auto add = [&](const T& ck)
++   {
++      if ((ck == 0) || (q0 == 0))
++         return;
++      const long long ec = (BOOST_MATH_NAMESPACE::isfinite)(ck) ? detail::clenshaw_exponent(ck) : 0;
++      const T term = detail::clenshaw_ldexp(ck, -ec) * q0;
++      const long long e = ec + exponent;
++      if ((sum == 0) || (e - sum_exponent > 16))
++      {
++         sum = detail::clenshaw_ldexp(sum, sum_exponent - e);
++         sum_exponent = e;
++      }
++      sum += detail::clenshaw_ldexp(term, e - sum_exponent);
++   };
++   if (start <= n)
++      add(static_cast<T>(c[static_cast<std::size_t>(start)]));
++   for (std::uintmax_t k = start; k-- > 0;)
++   {
++      const auto r = recurrence(static_cast<int>(k + 1));
++      const T alpha = static_cast<T>(get<0>(r));
++      const T beta = static_cast<T>(get<1>(r));
++      if (beta == 0)
++         return policies::raise_domain_error<T>(function, "The recurrence can not be run backward: beta is %1%", beta, pol);
++      q2 = q1;
++      q1 = q0;
++      q0 = (q2 - alpha * q1) / beta;
++      if ((q0 != 0) && (BOOST_MATH_NAMESPACE::isfinite)(q0))
++      {
++         const long long e = detail::clenshaw_exponent(q0);
++         q0 = detail::clenshaw_ldexp(q0, -e);
++         q1 = detail::clenshaw_ldexp(q1, -e);
++         exponent += e;
++      }
++      if (k <= n)
++         add(static_cast<T>(c[static_cast<std::size_t>(k)]));
++   }
++
++   const bool use_p1 = fabs(p1) > fabs(p0);
++   const T p = use_p1 ? p1 : p0;
++   const T q = use_p1 ? q1 : q0;
++   const long long ep = (BOOST_MATH_NAMESPACE::isfinite)(p) ? detail::clenshaw_exponent(p) : 0;
++   const T ratio = sum * (detail::clenshaw_ldexp(p, -ep) / q);
++   const T result = detail::clenshaw_ldexp(ratio, sum_exponent - exponent + ep);
++   if ((BOOST_MATH_NAMESPACE::isinf)(result) && (BOOST_MATH_NAMESPACE::isfinite)(ratio))
++      return (ratio < 0 ? -1 : 1) * policies::raise_overflow_error<T>(function, nullptr, pol);
++   return result;
++}
++
++BOOST_MATH_EXPORT template <class Container, class Recurrence, class T>
++inline T clenshaw_recurrence_minimal(const Container& c, Recurrence recurrence, const T& p0, const T& p1)
++{
++   return clenshaw_recurrence_minimal(c, recurrence, p0, p1, policies::policy<>());
++}
++
 +} // namespace tools
 +BOOST_MATH_NAMESPACE_END
 +
 +#endif
 diff --git a/test/compile_test/test_tools_clenshaw_incl.cpp b/test/compile_test/test_tools_clenshaw_incl.cpp
 new file mode 100644
-index 000000000..d4c8fec97
+index 000000000..521d7927e
 --- /dev/null
 +++ b/test/compile_test/test_tools_clenshaw_incl.cpp
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,44 @@
 +//  Copyright Salvatore Pennacchio 2027.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -345,6 +474,7 @@ index 000000000..d4c8fec97
 +{
 +   check_result<T>(boost::math::tools::clenshaw_recurrence(two_terms<T>(), chebyshev_coefficients<T>(), x, x));
 +   check_result<T>(boost::math::tools::clenshaw_recurrence_log(two_terms<T>(), chebyshev_coefficients<T>(), x, x));
++   check_result<T>(boost::math::tools::clenshaw_recurrence_minimal(two_terms<T>(), chebyshev_coefficients<T>(), x, x));
 +}
 +
 +void compile_and_link_test()
@@ -357,10 +487,10 @@ index 000000000..d4c8fec97
 +}
 diff --git a/test/test_clenshaw.cpp b/test/test_clenshaw.cpp
 new file mode 100644
-index 000000000..fde32b02a
+index 000000000..37828f2a7
 --- /dev/null
 +++ b/test/test_clenshaw.cpp
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,258 @@
 +//  Copyright Salvatore Pennacchio 2026.
 +//  Use, modification and distribution are subject to the
 +//  Boost Software License, Version 1.0. (See accompanying file
@@ -370,6 +500,7 @@ index 000000000..fde32b02a
 +
 +#include "math_unit_test.hpp"
 +#include <boost/math/tools/clenshaw.hpp>
++#include <boost/math/special_functions/bessel.hpp>
 +#include <boost/multiprecision/cpp_bin_float.hpp>
 +#include <cmath>
 +#include <limits>
@@ -380,6 +511,7 @@ index 000000000..fde32b02a
 +
 +using boost::math::tools::clenshaw_recurrence;
 +using boost::math::tools::clenshaw_recurrence_log;
++using boost::math::tools::clenshaw_recurrence_minimal;
 +using boost::multiprecision::cpp_bin_float_50;
 +using boost::multiprecision::cpp_bin_float_100;
 +
@@ -523,6 +655,64 @@ index 000000000..fde32b02a
 +   CHECK_EQUAL(std::numeric_limits<T>::infinity(), clenshaw_recurrence_log(big, r, T(0), T(log(T(3))), quiet));
 +}
 +
++// J_(k+1) = (2 k / x) J_k - J_(k-1)
++template <class T> struct bessel_j_t
++{
++   T x;
++   std::pair<T, T> operator()(int k) const { return std::pair<T, T>(T(2 * k) / x, T(-1)); }
++};
++
++template <class T>
++void test_minimal_bessel(int ulps)
++{
++   using wide = cpp_bin_float_100;
++   // 2.404825557695773 is next to a zero of J_0
++   const double points[] = { 0.5, 2.0, 2.404825557695773, 4.5, 10.0, 40.0, 100.0 };
++   const int lengths[] = { 0, 1, 10, 30, 60 };
++   for (double point : points)
++   {
++      const T x = static_cast<T>(point);
++      const wide wx = static_cast<wide>(x);
++      const T p0 = static_cast<T>(boost::math::cyl_bessel_j(0, wx));
++      const T p1 = static_cast<T>(boost::math::cyl_bessel_j(1, wx));
++      for (int n : lengths)
++      {
++         const std::vector<T> c = inverse_coefficients<T>(n);
++         wide expected = 0;
++         for (int k = 0; k <= n; ++k)
++            expected += static_cast<wide>(c[k]) * boost::math::cyl_bessel_j(k, wx);
++         CHECK_ULP_CLOSE(static_cast<T>(expected), clenshaw_recurrence_minimal(c, bessel_j_t<T>{x}, p0, p1), ulps);
++      }
++   }
++}
++
++template <class T>
++void test_minimal_edges()
++{
++   using std::ldexp;
++   const bessel_j_t<T> r{T(2)};
++   const std::vector<T> empty, one(1, T(5)), two{T(5), T(2)};
++   CHECK_EQUAL(T(0), clenshaw_recurrence_minimal(empty, r, T(1), T(3)));
++   CHECK_EQUAL(T(5), clenshaw_recurrence_minimal(one, r, T(1), T(3)));
++   CHECK_EQUAL(T(0), clenshaw_recurrence_minimal(two, r, T(0), T(0)));
++
++   // a tiny argument, where 2 k / x is huge: J_0 = 1, J_1 = x / 2, and J_2 = x^2 / 8 is far below one ulp
++   const T x = ldexp(T(1), -std::numeric_limits<T>::max_exponent / 2);
++   const std::vector<T> c = inverse_coefficients<T>(20);
++   CHECK_ULP_CLOSE(T(1), clenshaw_recurrence_minimal(c, bessel_j_t<T>{x}, T(1), x / 2), 4);
++
++   // coefficients near the top of the range
++   const T big = ldexp(T(1), std::numeric_limits<T>::max_exponent - 4);
++   const std::vector<T> large(11, big);
++   const T p0 = static_cast<T>(boost::math::cyl_bessel_j(0, cpp_bin_float_50(2)));
++   const T p1 = static_cast<T>(boost::math::cyl_bessel_j(1, cpp_bin_float_50(2)));
++   const std::vector<T> unit(11, T(1));
++   CHECK_ULP_CLOSE(big * clenshaw_recurrence_minimal(unit, r, p0, p1), clenshaw_recurrence_minimal(large, r, p0, p1), 4);
++
++   // Legendre polynomials inside (-1, 1) have no dominant solution
++   CHECK_THROW(clenshaw_recurrence_minimal(two, legendre_t<T>{T(0.5)}, T(1), T(0.5)), boost::math::evaluation_error);
++}
++
 +int main()
 +{
 +   test_families<float, cpp_bin_float_50>(100);
@@ -546,6 +736,16 @@ index 000000000..fde32b02a
 +   test_edges<float>();
 +   test_edges<double>();
 +   test_edges<long double>();
++
++   // The largest errors are at x = 100, where the terms are more than 20 times the sum: 70 ulp with g++ 13
++   test_minimal_bessel<float>(100);
++   test_minimal_bessel<double>(100);
++   test_minimal_bessel<long double>(100);
++   test_minimal_bessel<cpp_bin_float_50>(100);
++
++   test_minimal_edges<float>();
++   test_minimal_edges<double>();
++   test_minimal_edges<long double>();
 +
 +   return boost::math::test::report_errors();
 +}
