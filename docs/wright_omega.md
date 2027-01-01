@@ -79,7 +79,7 @@ In Boost.Math `develop` at commit `82eda2293`, in a namespace made with `BOOST_M
 
 `lambert_wm1_prime` has the same fault. The three forwarding lines of the macro all call `lambert_w0`.
 
-[lambert_policy_macro.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/wright_omega/boost/lambert_policy_macro.patch) corrects the three lines and adds the four Lambert functions to `test/test_policy_sf.cpp`. With clang (`zig c++`) and `c++17` on Windows the test has three failures before the change and none after. It was not run with GCC or MSVC, and it has not been proposed to Boost.
+[lambert_policy_macro.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/wright_omega/boost/lambert_policy_macro.patch) corrects the three lines and adds the four Lambert functions to `test/test_policy_sf.cpp`. With clang (`zig c++`) and `c++17` on Windows the test has three failures before the change and none after. It was not run with GCC or MSVC, and it has not been proposed to Boost. The two patches of this page change adjacent lines of `math_fwd.hpp`: to have both, apply this one first and then `git apply -C1 wright_omega.patch`.
 
 ## Details
 
