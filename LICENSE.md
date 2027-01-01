@@ -1,13 +1,13 @@
 # Business Source License 1.1 (BSL 1.1)
 
 **Software:** Dense-Evolution-Discovery
-**Licenziante:** Salvatore Pennacchio <jtatopenn@libero.it>
+**Licenziante:** Salvatore Pennacchio <tatopenn@gmail.com>
 
 La presente Business Source License (la "Licenza") si applica integralmente al codice sorgente, agli algoritmi, ai moduli software, ai file di configurazione e all'oggetto binario del software denominato "Dense-Evolution-Discovery" (il "Software").
 
 ## 1. Parametri della Licenza
 
-* **Licenziante:** Salvatore Pennacchio <jtatopenn@libero.it>
+* **Licenziante:** Salvatore Pennacchio <tatopenn@gmail.com>
 * **Software:** Dense-Evolution-Discovery (inclusi gli script, gli esperimenti, i dati, la documentazione e le opere derivate fornite dal Licenziante).
 * **Data di Modifica:** 1 Giugno 2029
 * **Licenza di Modifica:** Apache License, Versione 2.0 (o successive, a esclusiva discrezione del Licenziante).
@@ -18,7 +18,7 @@ La presente Business Source License (la "Licenza") si applica integralmente al c
 Il Licenziante concede al Licenziatario una licenza non esclusiva, valida in tutto il mondo, esente da royalty e revocabile unicamente in caso di violazione dei termini qui stabiliti, per l'uso, la riproduzione, la distribuzione, la modifica e la creazione di opere derivate del Software, per scopi non commerciali e nei limiti dell'Uso Consentito per la Produzione.
 
 **Condizione Tassativa di Attribuzione:** Qualsiasi copia, porzione, modulo o opera derivata del Software (incluse piattaforme terze, infrastrutture cloud, sistemi hardware o interfacce API che integrino o richiamino Dense-Evolution-Discovery) deve includere in modo visibile, inalterato e permanente il copyright originale e l'attribuzione esplicita al Licenziante nella forma:
-`© 2026 Salvatore Pennacchio <jtatopenn@libero.it> - Dense-Evolution-Discovery`.
+`© 2026 Salvatore Pennacchio <tatopenn@gmail.com> - Dense-Evolution-Discovery`.
 
 ## 3. Condizioni e Limiti Generali di Utilizzo
 
