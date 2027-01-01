@@ -4,3 +4,8 @@ result_failed  : true
 result_bounded : true
 result_escaped : true
 result_mirrored: true
+result_ml_erfc : true
+result_ml_table: true
+result_ml_low  : true
+result_ml_high : true
+result_ml_conj : true
