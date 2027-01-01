@@ -54,6 +54,14 @@ The error against ball arithmetic, on 300 random points with abs(z) ≤ 40 for e
 
 The 4000×4000 picture was drawn in five parts on Kaggle, each with one row in five, with four threads per part. The parts took between 28239 and 30167 seconds. `zoom.cpp` differs from `ml_fractal.cpp` in two points: it computes the coefficients of the series once, and it stops an orbit that no longer moves. On an 80×80 grid the two programs give the same pixels.
 
+## The same map in ckormanyos/mandelbrot
+
+![Escape-time picture in grey of the map E_0.8(z) + c: a dark half disc on the right with fan shaped bands and a lace like boundary](assets/mandelbrot_general_map/mittag_leffler_bw.png)
+
+The map is proposed as a C++ class for [ckormanyos/mandelbrot](https://github.com/ckormanyos/mandelbrot) in [pull request 217](https://github.com/ckormanyos/mandelbrot/pull/217), and this picture is drawn by it: `E_0.8(z) + c` for c from -1.5 to 2.5 and from -2 to 2, at most 100 iterations, with the black and white colours of that repository.
+
+The class uses other thresholds between the formulas than Step 3: the asymptotic expansion from abs(z)^(1/α) above 36, and outside the sector of the integral the series only up to 18. Its largest errors against ball arithmetic are between 2.8e-10 and 1.7e-8 for α = 0.3, 0.5, 0.8 and 0.95. These are measured on other points than the table of Step 3, up to abs(z) = 60, so the two sets of errors are not a direct comparison. The [code, the measurement and the program of the picture](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/tree/main/scripts/mandelbrot_general_map) are in the repository.
+
 ## Limits
 
 1. **Escape is decided by a rule,** not proved: z is in the sector where E_α grows and the size of the exponential term is above e⁵⁰.
