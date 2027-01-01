@@ -18,6 +18,10 @@ Steps 2 and 3 were built in C++20 and C++23 with zig/clang.
 
 ## Step 3: Mittag-Leffler
 
+![Escape-time picture in grey of the map E_0.8(z) + c: a dark half disc on the right with fan shaped bands and a lace like boundary](../../docs/assets/mandelbrot_general_map/mittag_leffler_bw.png)
+
+The map `E_0.8(z) + c` for c from -1.5 to 2.5 and from -2 to 2, at most 100 iterations, drawn by the new class through `generate_mandelbrot_image` with the black and white colours of the repository (`color_functions_bw`, histogram stretching). Black pixels outside the fractal have not escaped. The picture was drawn at 2048 x 2048 and reduced to 1024 x 1024. The program is `mittag_leffler_picture.cpp`, built in the repository as `build_all.sh` builds its test, with `-DPIXELS=2048 -DITERATIONS=100`, and run as `picture 0.8 0.5 0 2 out.jpg`.
+
 E_alpha is computed with the power series, the asymptotic expansion or a Mellin-Barnes integral, chosen by |w|^(1/alpha) and by the argument of w. The gamma factors of the integral depend only on alpha, so they are computed once, in the constructor. The error is |v - t| / (1 + |t|), on 400 points for each alpha (see the script for the region):
 
 | alpha | median | 99 % | largest | above 1e-8 |
