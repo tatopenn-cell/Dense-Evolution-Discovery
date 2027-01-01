@@ -134,9 +134,17 @@ The period `T(μ)` of the oscillation diverges as `μ → 1⁻`:
 
 ```
 μ = 0.500  →  T =  6.627
-μ = 0.845  →  T =  9.081
+μ = 0.845  →  T =  9.084
 μ = 0.999  →  T = 19.357   (diverging)
 ```
+
+In closed form, with the complete elliptic integral `K(m)` of parameter `m`:
+
+```
+T(μ) = 4 K(m) / √(2 − μ),      m = 1 / (2 − μ),      for 0 < μ < 1
+```
+
+The divergence as `μ → 1⁻` is logarithmic. In SciPy, `4 * ellipkm1((1 - mu) / (2 - mu)) / sqrt(2 - mu)` keeps its accuracy close to `μ = 1`.
 
 The transition at `μ = 1` is the critical point at which the geometry changes character. This is the same `μ = 1` that appears in the DVPT limit of the operator family, and the same critical value that separates the `sech` regime of DVPT from the AA regime of GDS.
 

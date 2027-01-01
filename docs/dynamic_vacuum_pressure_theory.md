@@ -434,9 +434,17 @@ The period `T(μ)` of the oscillation diverges as `μ → 1⁻`:
 
 ```
 μ = 0.500  →  T =  6.627
-μ = 0.845  →  T =  9.081
+μ = 0.845  →  T =  9.084
 μ = 0.999  →  T = 19.357   (diverging)
 ```
+
+In closed form, with the complete elliptic integral `K(m)` of parameter `m`:
+
+```
+T(μ) = 4 K(m) / √(2 − μ),      m = 1 / (2 − μ),      for 0 < μ < 1
+```
+
+The divergence as `μ → 1⁻` is logarithmic. In SciPy, `4 * ellipkm1((1 - mu) / (2 - mu)) / sqrt(2 - mu)` keeps its accuracy close to `μ = 1`.
 
 The transition at `μ = 1` is the critical point at which the geometry changes character — the same `μ = 1` that appears in the DVPT limit of the operator family.
 
@@ -848,7 +856,7 @@ Everything above is the theory. This section states plainly, separately, what wa
 - **The Level 5 attractor (§5).** `scripts/dvpt/vacuum_pressure_level5_attractor.py` was run on Kaggle in full, producing fresh figures directly. That re-run corrected the write-up: two of five initial conditions converge cleanly, one oscillates, one diverges, and the real grid-converged correlation is 0.995, not 0.9996. The design itself is sound; the description now reflects the actual output.
 - **The Pöschl–Teller recovery (§7.2).** Direct diagonalization on a symmetric lattice `r ∈ [−20, 20]`, `N = 2000`, using `scipy.linalg.eigh`: `E₀ = −1.000016`, correlation `1.00000000`.
 - **The Aubry–André recovery (§7.3).** Direct diagonalization on 400 sites with `α = 1/Φ`, `J = 1`, `r²` Jacobian weighting: IPR `0.004567 → 0.203739 → 0.932858`.
-- **The critical transition at μ = 1 (§7.4).** Period of the associated ODE computed numerically: `T(0.500) = 6.627`, `T(0.845) = 9.081`, `T(0.999) = 19.357`.
+- **The critical transition at μ = 1 (§7.4).** Period of the associated ODE computed numerically: `T(0.500) = 6.627`, `T(0.845) = 9.084`, `T(0.999) = 19.357`.
 - **Φ is not the unique invariant (§7.5).** Scan of `λ ∈ [1.5, 1.8]`: `λ_opt = 1.700`, `|λ_opt − Φ| = 0.082`.
 - **Montgomery–Odlyzko (§8.5).** First 100 zeros via `mpmath.zetazero(n)`, GUE reference ensemble of 30 matrices of dimension 300 via `scipy.linalg.eigh`, KS test against Wigner surmise: statistic `0.0743`, p-value `0.6179`.
 - **The entropy-modified Friedmann equation (§9).** Applying the Cai & Kim [31] first law with `S(Δ) = ln(2cosh Δ)` and `A₀ = 4G` was carried out symbolically (SymPy). The resulting equation is `Ḣ = −4πG(ρ + P)/tanh(Δ)`. The 4/3 enhancement factor appears at `Δ = arctanh(3/4) ≈ 0.97`. A direct numerical integration of the equation with `ρ = ρ₀/a³` shows that `H` drops to zero at `a ≈ 1.4–1.5`. This retires the earlier claimed `a⁻⁴` residual.
