@@ -1,0 +1,39 @@
+develop (c472c23), three runs, clang through zig, Windows, i5-8250U
+library_backend          3.88 ns
+add_library_number       4.14 ns
+pair_add                 11.95 ns
+pair_sub                 12.63 ns
+pair_mul                 15.34 ns
+pair_div                 16.96 ns
+library_backend          3.96 ns
+add_library_number       4.27 ns
+pair_add                 10.12 ns
+pair_sub                 10.50 ns
+pair_mul                 15.28 ns
+pair_div                 15.05 ns
+library_backend          4.27 ns
+add_library_number       4.50 ns
+pair_add                 10.88 ns
+pair_sub                 10.86 ns
+pair_mul                 14.77 ns
+pair_div                 15.60 ns
+
+with checks.patch
+library_backend          3.93 ns
+add_library_number       4.72 ns
+pair_add                 11.48 ns
+pair_sub                 11.37 ns
+pair_mul                 14.18 ns
+pair_div                 15.12 ns
+library_backend          4.16 ns
+add_library_number       4.84 ns
+pair_add                 12.20 ns
+pair_sub                 13.45 ns
+pair_mul                 17.33 ns
+pair_div                 18.10 ns
+library_backend          4.11 ns
+add_library_number       4.29 ns
+pair_add                 10.29 ns
+pair_sub                 10.50 ns
+pair_mul                 14.80 ns
+pair_div                 15.58 ns

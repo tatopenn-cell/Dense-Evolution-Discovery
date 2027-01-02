@@ -1,0 +1,52 @@
+0
+boost 0
+apply (0, '')
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Model name:                              Intel(R) Xeon(R) CPU @ 2.20GHz
+
+==== time g++ dev 0 
+library_backend          10.07 ns
+add_library_number       9.76 ns
+pair_add                 17.03 ns
+pair_sub                 13.05 ns
+pair_mul                 17.73 ns
+pair_div                 23.79 ns
+
+library_backend          10.06 ns
+add_library_number       9.66 ns
+pair_add                 17.49 ns
+pair_sub                 13.02 ns
+pair_mul                 17.72 ns
+pair_div                 23.75 ns
+
+==== time g++ new 0 
+library_backend          4.71 ns
+add_library_number       5.38 ns
+pair_add                 8.64 ns
+pair_sub                 8.62 ns
+pair_mul                 9.44 ns
+pair_div                 12.10 ns
+
+library_backend          4.63 ns
+add_library_number       5.38 ns
+pair_add                 8.67 ns
+pair_sub                 8.63 ns
+pair_mul                 9.44 ns
+pair_div                 12.12 ns
+
+==== same g++ dev 0 
+float        pairs 382900 hash d06ad05459ccdc0e
+double       pairs 382900 hash 1526b9955d0abd01
+long double  pairs 382900 hash e314bfa267710b9e
+
+==== same g++ new 0 
+float        pairs 382900 hash d06ad05459ccdc0e
+double       pairs 382900 hash 1526b9955d0abd01
+long double  pairs 382900 hash e314bfa267710b9e
+
+==== constexpr g++ c++14 dev 0 
+==== constexpr g++ c++14 new 0 
+==== constexpr g++ c++20 dev 0 
+==== constexpr g++ c++20 new 0 
+==== tests new gnu++14 21 of 21
+==== tests new gnu++20 21 of 21

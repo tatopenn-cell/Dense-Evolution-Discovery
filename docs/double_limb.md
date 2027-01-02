@@ -102,6 +102,48 @@ python cause.py path/to/multiprecision
 
 The script takes a clone at commit `0ced0a0` and prints all the rows from `cause.cpp`. The table is in `cause.csv`, and the output of both compilers, with the isolated checks and the machine code counts, in [`cause_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/cause_kaggle.txt).
 
+## Step 6: the change in three functions
+
+`fabs`, `isinf` and `fpclassify` call the standard function at run time with GCC. The patch is [`checks.patch`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks.patch), against `develop` at commit `c472c23`.
+
+```bash
+git clone https://github.com/boostorg/multiprecision && cd multiprecision && git checkout c472c23 && git apply ../checks.patch
+```
+
+During constant evaluation the functions of the library are used as before, as `floor` and `sqrt` of the same header already do. `float128` keeps the present code, and so do clang and MSVC.
+
+Times in ns with GCC 13.3 (`-O3 -march=native`, Kaggle, Intel Xeon at 2.20 GHz, the faster of two runs, `cause.cpp`):
+
+| operation | develop | with the patch |
+|---|---:|---:|
+| x · y, pair by double | 10.06 | 4.63 |
+| x + y, pair by double | 9.66 | 5.38 |
+| X + Y, pair by pair | 17.03 | 8.64 |
+| X − Y | 13.02 | 8.62 |
+| X · Y | 17.72 | 9.44 |
+| X / Y | 23.75 | 12.10 |
+
+**The results are the same, bit for bit.** `same.cpp` hashes `+ - * /`, the comparisons, `abs`, `fpclassify`, `isinf`, `isnan` and the sign on 382,900 pairs for each of `float`, `double` and `long double`, with zeros of both signs, subnormals, the largest values, infinities and NaN (all NaN counted as equal). The three hashes are equal before and after.
+
+```bash
+g++ -std=gnu++17 -O2 -Imultiprecision/include -Iboost same.cpp -lquadmath -o same && ./same
+```
+
+**Constant evaluation still works:** `cx.cpp` compiles with `-std=c++14` and `-std=c++20`, before and after.
+
+**Tests:** the 21 test programs of the `cpp_double` types that were run pass with `-std=gnu++14` and `-std=gnu++20`. The output is in [`checks_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks_kaggle.txt).
+
+**With clang nothing is meant to change,** because the new call is compiled only with GCC. A first version without that restriction made x + y with a `double` slower with clang, from about 4.2 to 5 ns. With the restriction, three runs on an Intel i5-8250U give the ranges below; they overlap, and the laptop varies by about 20 % from run to run ([`checks_clang.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks_clang.txt)).
+
+| operation | develop | with the patch |
+|---|---:|---:|
+| x · y, pair by double | 3.88 – 4.27 | 3.93 – 4.16 |
+| x + y, pair by double | 4.14 – 4.50 | 4.29 – 4.84 |
+| X + Y | 10.12 – 11.95 | 10.29 – 12.20 |
+| X · Y | 14.77 – 15.34 | 14.18 – 17.33 |
+
+The GCC run was made before the restriction to GCC was written; with GCC the restriction is true, so the compiled code is the same. `long double`, MSVC and `float128` were not timed.
+
 ## Limits
 
 1. **No special values.** `limb.hpp` does not treat zero with its sign, infinity, NaN, overflow or subnormal numbers.
