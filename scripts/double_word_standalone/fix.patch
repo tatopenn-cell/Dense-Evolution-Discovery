@@ -1,0 +1,177 @@
+diff --git a/include/boost/multiprecision/cpp_bin_float.hpp b/include/boost/multiprecision/cpp_bin_float.hpp
+index c5406ff..7942bd2 100644
+--- a/include/boost/multiprecision/cpp_bin_float.hpp
++++ b/include/boost/multiprecision/cpp_bin_float.hpp
+@@ -1835,7 +1835,7 @@ inline typename std::enable_if<std::is_floating_point<Float>::value>::type eval_
+    // allowing for a possibly denormalized result:
+    //
+    common_exp_type digits_to_round_to = float_digits;
+-   if (original_arg.exponent() < std::numeric_limits<Float>::min_exponent - 1)
++   if (original_arg.exponent() < (boost::multiprecision::detail::is_float128<Float>::value ? -16381 : std::numeric_limits<Float>::min_exponent) - 1)
+    {
+       common_exp_type diff = original_arg.exponent();
+       diff -= boost::multiprecision::detail::is_float128<Float>::value ? -16382 : std::numeric_limits<Float>::min_exponent - 1;
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_floor.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_floor.hpp
+index b4a560f..f7a12cd 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_floor.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_floor.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FLOOR_2024_12_30_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FLOOR_2024_12_30_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_limits.hpp>
+ 
+ #include <cmath>
+@@ -106,6 +107,9 @@ constexpr auto floor(Real x) -> Real
+    else
+    {
+       using std::floor;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::floor;
++      #endif
+ 
+       return floor(x);
+    }
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fma.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fma.hpp
+index 1ac41d6..729eee0 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fma.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fma.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FMA_2024_12_17_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FMA_2024_12_17_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <cmath>
+ #include <type_traits>
+ 
+@@ -53,6 +54,9 @@ constexpr auto fma(Real x, Real y, Real z) noexcept -> Real
+    else
+    {
+       using std::fma;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::fma;
++      #endif
+ 
+       return fma(x, y, z);
+    }
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_frexp.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_frexp.hpp
+index dcb9630..ead2c85 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_frexp.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_frexp.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FREXP_2023_01_07_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FREXP_2023_01_07_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <cmath>
+ #include <type_traits>
+ 
+@@ -83,6 +84,9 @@ constexpr auto frexp(Real arg, int* expptr) -> Real
+    {
+       // Default to the regular frexp function.
+       using std::frexp;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::frexp;
++      #endif
+ 
+       return frexp(arg, expptr);
+    }
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_ldexp.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_ldexp.hpp
+index 38ba034..e5802ec 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_ldexp.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_ldexp.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_LDEXP_2023_01_07_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_LDEXP_2023_01_07_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <cmath>
+ #include <type_traits>
+ 
+@@ -61,6 +62,9 @@ constexpr auto ldexp(Real arg, int expval) noexcept -> Real
+    else
+    {
+       using std::ldexp;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::ldexp;
++      #endif
+ 
+       return ldexp(arg, expval);
+    }
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_log.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_log.hpp
+index 644a023..38976d1 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_log.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_log.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_LOG_2024_12_30_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_LOG_2024_12_30_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_frexp.hpp>
+ #include <boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_limits.hpp>
+ 
+@@ -162,6 +163,9 @@ constexpr auto log(Real x) -> Real
+    else
+    {
+       using std::log;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::log;
++      #endif
+ 
+       return log(x);
+    }
+diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_sqrt.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_sqrt.hpp
+index 3906b98..b457cf5 100644
+--- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_sqrt.hpp
++++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_sqrt.hpp
+@@ -8,6 +8,7 @@
+ #ifndef BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_SQRT_2023_01_07_HPP
+ #define BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_SQRT_2023_01_07_HPP
+ 
++#include <boost/multiprecision/detail/float128_functions.hpp>
+ #include <cmath>
+ #include <type_traits>
+ 
+@@ -47,6 +48,9 @@ constexpr auto sqrt(Real x) noexcept -> Real
+    else
+    {
+       using std::sqrt;
++      #if defined(BOOST_HAS_FLOAT128)
++      using ::boost::multiprecision::float128_procs::sqrt;
++      #endif
+ 
+       return sqrt(x);
+    }
+diff --git a/include/boost/multiprecision/detail/float128_functions.hpp b/include/boost/multiprecision/detail/float128_functions.hpp
+index 5b6ebd3..5ccf40c 100644
+--- a/include/boost/multiprecision/detail/float128_functions.hpp
++++ b/include/boost/multiprecision/detail/float128_functions.hpp
+@@ -29,6 +29,9 @@ namespace float128_procs
+ extern "C" __float128 ldexpq(__float128, int) throw();
+ extern "C" __float128 frexpq(__float128, int*) throw();
+ extern "C" __float128 floorq(__float128) throw();
++extern "C" __float128 fmaq(__float128, __float128, __float128) throw();
++extern "C" __float128 sqrtq(__float128) throw();
++extern "C" __float128 logq(__float128) throw();
+ extern "C" __float128 nextafterq(__float128, __float128) throw();
+ extern "C" int        isinfq(__float128) throw();
+ extern "C" int        isnanq(__float128) throw();
+@@ -38,11 +41,17 @@ extern "C" __float128 strtoflt128(const char*, char**) throw();
+ using std::ldexp;
+ using std::frexp;
+ using std::floor;
++using std::fma;
++using std::sqrt;
++using std::log;
+ using std::nextafter;
+ #else
+ inline __float128 ldexp(__float128 f, int i) throw() { return ldexpq(f, i); }
+ inline __float128 frexp(__float128 f, int* p) throw() { return frexpq(f, p); }
+ inline __float128 floor(__float128 f) throw() { return floorq(f); }
++inline __float128 fma(__float128 a, __float128 b, __float128 c) throw() { return fmaq(a, b, c); }
++inline __float128 sqrt(__float128 f) throw() { return sqrtq(f); }
++inline __float128 log(__float128 f) throw() { return logq(f); }
+ inline __float128 nextafter(__float128 a, __float128 b) throw() { return nextafterq(a, b); }
+ #endif
+ }

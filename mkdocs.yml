@@ -101,6 +101,7 @@ nav:
       - "Arithmetic and linear algebra":
           - "A number made of two doubles, multiplied and added by one double": double_limb.md
           - "NaN at the top of the range in a number made of two doubles": double_word_split_overflow.md
+          - "A number made of two __float128, without Boost": double_word_float128_standalone.md
           - "The action of the matrix exponential on a vector": expmv.md
           - "Float32 sums over outer axes": float32_outer_sum.md
           - "Einsum on latticed tensors": sparse_latticed_tensors.md
