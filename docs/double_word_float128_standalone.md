@@ -40,15 +40,17 @@ In standalone mode `min_exponent` of `__float128` comes out as 0 in place of -16
 
 ## Details & Limits
 
-**Status: the full test of the fix is still running.** What is measured so far, with g++ 13.3 on `develop` (c472c234):
+Measured with g++ 13.3 on `develop` (c472c234):
 
 | build of `standalone_test_arithmetic_cpp_double_fp` | result |
 |---|---|
 | `develop`, `gnu++17` | does not compile, ambiguous calls |
 | `develop`, `gnu++23` | compiles, then `std::domain_error` |
 | with the six functions only, `gnu++17` | compiles, then `std::domain_error` |
-| with the six functions and the conversion line | running |
+| with the six functions and the conversion line, `gnu++17` and `gnu++23` | passes |
 
 The test passes with `c++17` on `develop` because it skips `cpp_double_float128` there. The two rows of the conversion table come from a program that converts the value alone, built with `-std=gnu++17`, with and without `BOOST_MP_STANDALONE`. That the zero `min_exponent` is the cause follows from the number of bits, 113 + (-2 + 16382) = 16493; the value itself was not printed.
 
-The patch is [fix.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_word_standalone/fix.patch). Not tried: clang and MSVC. It has not been proposed to Boost yet.
+With the fix, `test_cpp_double_fp_single_limb` and `test_round` for the double-fp types also pass with `gnu++17`.
+
+The patch is [fix.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_word_standalone/fix.patch). Not tried: clang and MSVC.
