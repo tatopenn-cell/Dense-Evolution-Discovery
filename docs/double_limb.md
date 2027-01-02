@@ -104,13 +104,15 @@ The script takes a clone at commit `0ced0a0` and prints all the rows from `cause
 
 ## Step 6: the change in three functions
 
-`fabs`, `isinf` and `fpclassify` call the standard function at run time with GCC. The patch is [`checks.patch`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks.patch), against `develop` at commit `c472c23`.
+`fabs`, `isinf` and `fpclassify` call the standard function at run time with GCC 9 and later. The patch is [`checks.patch`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks.patch), against `develop` at commit `c472c23`.
 
 ```bash
 git clone https://github.com/boostorg/multiprecision && cd multiprecision && git checkout c472c23 && git apply ../checks.patch
 ```
 
-During constant evaluation the functions of the library are used as before, as `floor` and `sqrt` of the same header already do. `float128` keeps the present code, and so do clang and MSVC.
+During constant evaluation the functions of the library are used as before, as `floor` and `sqrt` of the same header already do. `float128` keeps the present code, and so do clang, MSVC and GCC older than 9.
+
+**GCC 6 was found by the CI of the pull request, not by the tests below.** The first version of the patch was active with every GCC. With g++-6 (`-std=gnu++14`) the tests of the edge cases, of the special functions and `reduced_cpp_double_fp` failed in [boostorg/multiprecision#814](https://github.com/boostorg/multiprecision/pull/814). Up to GCC 8 the library detects constant evaluation with `__builtin_constant_p`; that this is the cause was not verified. The patch now starts at GCC 9, and below it the compiled code is the one of `develop`. Everything measured on this page is with GCC 13.3, where the new condition is true.
 
 Times in ns with GCC 13.3 (`-O3 -march=native`, Kaggle, Intel Xeon at 2.20 GHz, the faster of two runs, `cause.cpp`):
 
@@ -133,7 +135,7 @@ g++ -std=gnu++17 -O2 -Imultiprecision/include -Iboost same.cpp -lquadmath -o sam
 
 **Tests:** the 21 test programs of the `cpp_double` types that were run pass with `-std=gnu++14` and `-std=gnu++20`. The output is in [`checks_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks_kaggle.txt).
 
-**With clang nothing is meant to change,** because the new call is compiled only with GCC. A first version without that restriction made x + y with a `double` slower with clang, from about 4.2 to 5 ns. With the restriction, three runs on an Intel i5-8250U give the ranges below; they overlap, and the laptop varies by about 20 % from run to run ([`checks_clang.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks_clang.txt)).
+**With clang nothing is meant to change,** because the new call is compiled only with GCC 9 and later. A first version without that restriction made x + y with a `double` slower with clang, from about 4.2 to 5 ns. With the restriction, three runs on an Intel i5-8250U give the ranges below; they overlap, and the laptop varies by about 20 % from run to run ([`checks_clang.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_limb/checks_clang.txt)).
 
 | operation | develop | with the patch |
 |---|---:|---:|

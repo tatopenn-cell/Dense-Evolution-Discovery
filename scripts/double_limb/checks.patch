@@ -1,5 +1,5 @@
 diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fabs.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fabs.hpp
-index f71ef35..7cf429a 100644
+index f71ef35..b060d89 100644
 --- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fabs.hpp
 +++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fabs.hpp
 @@ -8,19 +8,52 @@
@@ -45,7 +45,7 @@ index f71ef35..7cf429a 100644
 +template <typename Real>
 +constexpr auto fabs(Real x) noexcept -> Real
 +{
-+   #if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
++   #if defined(__GNUC__) && (__GNUC__ >= 9) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
 +   if (!BOOST_MP_IS_CONST_EVALUATED(x))
 +   {
 +      return detail::fabs_run_time(x);
@@ -58,7 +58,7 @@ index f71ef35..7cf429a 100644
  } } } } } // namespace boost::multiprecision::backends::cpp_df_qf_detail::ccmath
  
 diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fpclassify.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fpclassify.hpp
-index d378094..a6e3e79 100644
+index d378094..decf1fa 100644
 --- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fpclassify.hpp
 +++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_fpclassify.hpp
 @@ -8,17 +8,21 @@
@@ -106,7 +106,7 @@ index d378094..a6e3e79 100644
 +template <typename Real>
 +constexpr auto fpclassify(Real x) noexcept -> int
 +{
-+   #if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
++   #if defined(__GNUC__) && (__GNUC__ >= 9) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
 +   if (!BOOST_MP_IS_CONST_EVALUATED(x))
 +   {
 +      return detail::fpclassify_run_time(x);
@@ -120,7 +120,7 @@ index d378094..a6e3e79 100644
  
  #endif // BOOST_MP_CPP_DF_QF_DETAIL_CCMATH_FPCLASSIFY_2024_12_26_HPP
 diff --git a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_isinf.hpp b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_isinf.hpp
-index fdd5ce2..f2e5420 100644
+index fdd5ce2..5c635dd 100644
 --- a/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_isinf.hpp
 +++ b/include/boost/multiprecision/cpp_df_qf/cpp_df_qf_detail_ccmath_isinf.hpp
 @@ -8,17 +8,50 @@
@@ -162,7 +162,7 @@ index fdd5ce2..f2e5420 100644
 +template <typename FloatingPointType>
 +constexpr auto isinf(FloatingPointType x) noexcept -> bool
 +{
-+   #if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
++   #if defined(__GNUC__) && (__GNUC__ >= 9) && !defined(__clang__) && !defined(__INTEL_COMPILER) && !defined(BOOST_MP_NO_CONSTEXPR_DETECTION) && !defined(BOOST_NO_CXX14_CONSTEXPR)
 +   if (!BOOST_MP_IS_CONST_EVALUATED(x))
 +   {
 +      return detail::isinf_run_time(x);
