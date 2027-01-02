@@ -53,4 +53,4 @@ The test passes with `c++17` on `develop` because it skips `cpp_double_float128`
 
 With the fix, `test_cpp_double_fp_single_limb` and `test_round` for the double-fp types also pass with `gnu++17`.
 
-The patch is [fix.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_word_standalone/fix.patch). Not tried: clang and MSVC.
+The patch is [fix.patch](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/double_word_standalone/fix.patch). Not tried: clang and MSVC. The fix is proposed in [boostorg/multiprecision#811](https://github.com/boostorg/multiprecision/pull/811).
