@@ -1,6 +1,20 @@
 # A Legendre series built from a function: value, derivative, integral
 
-A function on an interval [a, b] can be written as a sum of Legendre polynomials, f(x) ≈ c₀P₀(t) + c₁P₁(t) + …, where t maps [a, b] to [−1, 1]. Once the numbers c_k are known, the value, the derivative and the integral of f all come from them, without calling f again. This page is about a small C++ class that does it, `legendre_series`. It is a prototype, not part of any library.
+![Four panels: the function x sin 4x, its derivative and its primitive drawn from one series with the exact values on top, and the size of the coefficients of three other functions](assets/legendre_series/overview.png)
+
+The first three panels come from one object built from f(x) = x sin 4x on [-3, 3], with 45 coefficients: the value, the derivative and the primitive. The lines are the series and the circles the exact values; the largest relative error of the three curves is 3.7e-13. The last panel shows how fast the coefficients fall, for other functions on [-1, 1] (for the last two, which are even, only the even k are drawn). The faster they fall, the fewer are needed. For |x| they fall slowly, which is the first of the limits below; the bend of its last points is the error of the quadrature, not a property of |x|. The figure is drawn by `figure.cpp` and `figure.py` from `figure.csv`.
+
+## Where the question comes from
+
+The first item of the feature wishlist of Boost.Math, [boostorg/math#303](https://github.com/boostorg/math/issues/303), read on 2 January 2027:
+
+> Series in orthogonal bases beyond Chebyshev (Legendre first): build from a callable, evaluate, differentiate, integrate.
+
+This page is a first attempt at the Legendre case. It is not a pull request, and the item is open.
+
+## The class
+
+A function on an interval [a, b] can be written as a sum of Legendre polynomials, f(x) ≈ c₀P₀(t) + c₁P₁(t) + …, where t maps [a, b] to [−1, 1]. Once the numbers c_k are known, the value, the derivative and the integral of f all come from them, without calling f again. `legendre_series` is a small C++ class that does it. It is a prototype, not part of any library.
 
 ## Step 1: build it and evaluate it
 
@@ -90,7 +104,7 @@ The derivative loses accuracy as the number of coefficients grows: each differen
 
 ## Files
 
-[`legendre_series.hpp`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/legendre_series.hpp) · [`test_legendre_series.cpp`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/test_legendre_series.cpp) · [`gcc_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/gcc_kaggle.txt) · [`results.csv`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/results.csv) · [`make_csv.py`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/make_csv.py)
+[`legendre_series.hpp`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/legendre_series.hpp) · [`test_legendre_series.cpp`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/test_legendre_series.cpp) · [`gcc_kaggle.txt`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/gcc_kaggle.txt) · [`results.csv`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/results.csv) · [`make_csv.py`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/make_csv.py) · [`figure.cpp`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/figure.cpp) · [`figure.py`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/figure.py) · [`figure.csv`](https://github.com/tatopenn-cell/Dense-Evolution-Discovery/blob/main/scripts/legendre_series/figure.csv)
 
 To run the test, from `scripts/legendre_series`, with Boost installed:
 
@@ -101,4 +115,4 @@ g++ -std=c++17 -O2 -Imath/include -Imath/test test_legendre_series.cpp -lquadmat
 python make_csv.py
 ```
 
-`make_csv.py` rebuilds the tables from `gcc_kaggle.txt`. Nothing is random.
+`make_csv.py` rebuilds the tables from `gcc_kaggle.txt`. For the figure, compile `figure.cpp` with the same include paths, write its output to `figure.csv` and run `python figure.py` (the published data were made with clang through zig, on Windows). Nothing is random.
