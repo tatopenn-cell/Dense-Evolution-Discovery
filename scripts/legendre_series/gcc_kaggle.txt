@@ -1,0 +1,63 @@
+0c3d75233
+
+boost 0
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+==== build c++17 0 own warnings 0  
+==== run c++17 0
+float
+  exp        size  15  value       0.7  derivative        28.0  primitive      0.9  (eps)
+  exp [0,2]  size  15  value       1.1  derivative        10.7  primitive      0.6  (eps)
+  sin 10x    size  30  value       5.3  derivative        52.8  primitive      5.3  (eps)
+  x^5        size  14  value       2.6  derivative         9.2  primitive      2.3  (eps)
+  runge      size  75  value       5.3  derivative      4827.6  primitive      1.8  (eps)
+  abs        size 991  value    8198.5  (eps)
+double
+  exp        size  22  value      47.1  derivative      7188.4  primitive      2.6  (eps)
+  exp [0,2]  size  22  value      48.2  derivative      7197.1  primitive      1.9  (eps)
+  sin 10x    size  40  value      97.0  derivative      5115.2  primitive      9.5  (eps)
+  x^5        size  14  value       5.3  derivative        89.8  primitive      3.5  (eps)
+  runge      size 167  value     137.3  derivative    539047.1  primitive      2.7  (eps)
+long double
+  exp        size  24  value      23.5  derivative      4783.9  primitive      2.6  (eps)
+  exp [0,2]  size  24  value      23.3  derivative      4612.2  primitive      3.1  (eps)
+  sin 10x    size  44  value      84.0  derivative       628.8  primitive      4.1  (eps)
+  x^5        size  14  value      13.7  derivative       248.4  primitive      8.1  (eps)
+  runge      size 205  value      35.6  derivative    221968.6  primitive      2.7  (eps)
+cpp_bin_float_50
+  exp        size  43  value     371.6  derivative    192377.4  primitive      2.6  (eps)
+  exp [0,2]  size  43  value     368.7  derivative    190819.0  primitive      2.5  (eps)
+  sin 10x    size  76  value      72.0  derivative     30954.4  primitive      9.3  (eps)
+  x^5        size  14  value      92.7  derivative       762.3  primitive      8.1  (eps)
+  runge      size 565  value    1298.2  derivative  21164667.5  primitive      2.0  (eps)
+[32mNo errors detected.
+[0m
+==== build c++23 0 own warnings 0  
+==== run c++23 0
+float
+  exp        size  15  value       0.7  derivative        28.0  primitive      0.9  (eps)
+  exp [0,2]  size  15  value       1.1  derivative        10.7  primitive      0.6  (eps)
+  sin 10x    size  30  value       5.3  derivative        52.8  primitive      5.3  (eps)
+  x^5        size  14  value       2.6  derivative         9.2  primitive      2.3  (eps)
+  runge      size  75  value       5.3  derivative      4827.6  primitive      1.8  (eps)
+  abs        size 991  value    8198.5  (eps)
+double
+  exp        size  22  value      47.1  derivative      7188.4  primitive      2.6  (eps)
+  exp [0,2]  size  22  value      48.2  derivative      7197.1  primitive      1.9  (eps)
+  sin 10x    size  40  value      97.0  derivative      5115.2  primitive      9.5  (eps)
+  x^5        size  14  value       5.3  derivative        89.8  primitive      3.5  (eps)
+  runge      size 167  value     137.3  derivative    539047.1  primitive      2.7  (eps)
+long double
+  exp        size  24  value      23.5  derivative      4783.9  primitive      2.6  (eps)
+  exp [0,2]  size  24  value      23.3  derivative      4612.2  primitive      3.1  (eps)
+  sin 10x    size  44  value      84.0  derivative       628.8  primitive      4.1  (eps)
+  x^5        size  14  value      13.7  derivative       248.4  primitive      8.1  (eps)
+  runge      size 205  value      35.6  derivative    221968.6  primitive      2.7  (eps)
+cpp_bin_float_50
+  exp        size  43  value     371.6  derivative    192377.4  primitive      2.6  (eps)
+  exp [0,2]  size  43  value     368.7  derivative    190819.0  primitive      2.5  (eps)
+  sin 10x    size  76  value      72.0  derivative     30954.4  primitive      9.3  (eps)
+  x^5        size  14  value      92.7  derivative       762.3  primitive      8.1  (eps)
+  runge      size 565  value    1298.2  derivative  21164667.5  primitive      2.0  (eps)
+[32mNo errors detected.
+[0m

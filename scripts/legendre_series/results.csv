@@ -1,0 +1,22 @@
+type,function,coefficients,value_eps,derivative_eps,primitive_eps
+float,exp,15,0.7,28.0,0.9
+float,"exp [0,2]",15,1.1,10.7,0.6
+float,sin 10x,30,5.3,52.8,5.3
+float,x^5,14,2.6,9.2,2.3
+float,runge,75,5.3,4827.6,1.8
+float,abs,991,8198.5,,
+double,exp,22,47.1,7188.4,2.6
+double,"exp [0,2]",22,48.2,7197.1,1.9
+double,sin 10x,40,97.0,5115.2,9.5
+double,x^5,14,5.3,89.8,3.5
+double,runge,167,137.3,539047.1,2.7
+long double,exp,24,23.5,4783.9,2.6
+long double,"exp [0,2]",24,23.3,4612.2,3.1
+long double,sin 10x,44,84.0,628.8,4.1
+long double,x^5,14,13.7,248.4,8.1
+long double,runge,205,35.6,221968.6,2.7
+cpp_bin_float_50,exp,43,371.6,192377.4,2.6
+cpp_bin_float_50,"exp [0,2]",43,368.7,190819.0,2.5
+cpp_bin_float_50,sin 10x,76,72.0,30954.4,9.3
+cpp_bin_float_50,x^5,14,92.7,762.3,8.1
+cpp_bin_float_50,runge,565,1298.2,21164667.5,2.0
