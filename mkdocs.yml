@@ -101,6 +101,7 @@ nav:
           - "A time-fractional Black-Scholes price from one Fox H function": fractional_black_scholes.md
       - "Arithmetic and linear algebra":
           - "A number made of two doubles, multiplied and added by one double": double_limb.md
+          - "What the reduction of the argument costs in a number made of two values": double_word_trig_cost.md
           - "NaN at the top of the range in a number made of two doubles": double_word_split_overflow.md
           - "A number made of two quadruple precision values, without Boost": double_word_float128_standalone.md
           - "The action of the matrix exponential on a vector": expmv.md
